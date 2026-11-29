@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.6.0](https://github.com/ahstn/oceans-llm/compare/v1.5.0...v1.6.0) - 2026-11-29
+
+### :rocket: New features
+- *(admin-ui)* Paginate request logs, filter by cost, and search agent sessions by @ahstn in [#725](https://github.com/ahstn/oceans-llm/pull/725)
+
+### :bug: Bug fixes
+- *(admin-ui)* Bring dialogs and sheets in line with DESIGN.md by @ahstn in [#742](https://github.com/ahstn/oceans-llm/pull/742)
+- *(admin-ui)* Bring lagging pages in line with DESIGN.md by @ahstn in [#741](https://github.com/ahstn/oceans-llm/pull/741)
+- *(opencode)* Align the npm release with OpenCode 2.3.0 by @ahstn in [#735](https://github.com/ahstn/oceans-llm/pull/735)
+
+### Changed
+- *(deps)* Bump crc32fast from 1.5.5 to 1.5.6 by @dependabot[bot] in [#734](https://github.com/ahstn/oceans-llm/pull/734)
+- *(deps)* Bump hyper from 1.12.0 to 1.13.0 by @dependabot[bot] in [#733](https://github.com/ahstn/oceans-llm/pull/733)
+- *(deps)* Bump zip from 9.8.1 to 9.8.2 by @dependabot[bot] in [#727](https://github.com/ahstn/oceans-llm/pull/727)
+- *(admin)* Speed up usage, request log and observability pages on large datasets by @ahstn in [#739](https://github.com/ahstn/oceans-llm/pull/739)
+- *(deps)* Bump jdx/mise-action from 5.2.7 to 5.2.10 by @dependabot[bot] in [#738](https://github.com/ahstn/oceans-llm/pull/738)
+- *(deps)* Bump the utilities group across 1 directory with 2 updates by @dependabot[bot] in [#737](https://github.com/ahstn/oceans-llm/pull/737)
+- *(deps)* Bump the aws-sdk group across 1 directory with 3 updates by @dependabot[bot] in [#740](https://github.com/ahstn/oceans-llm/pull/740)
+
 ## [1.5.0](https://github.com/ahstn/oceans-llm/compare/v1.4.0...v1.5.0) - 2026-11-23
 
 ### :rocket: New features

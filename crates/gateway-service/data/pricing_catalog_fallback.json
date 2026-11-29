@@ -1,9 +1,9 @@
 {
   "metadata": {
     "source": "vendored_models_dev",
-    "etag": "\"46f5628d579322625e205b7a2ea1618d\"",
-    "fetched_at": "2026-11-23T01:01:36.726562455Z",
-    "checksum": "3403e082ccce44b8504b325e3c9d37b68798e0307a0b2518af1e5767197b2efa"
+    "etag": "\"9aafdb9c4650d3a5764255e70a30e5ec\"",
+    "fetched_at": "2026-11-29T21:18:20.085942Z",
+    "checksum": "64bc305fcaf2b2a2b13c3c217e711839df6967d427d335ab815c7546acf39c6e"
   },
   "providers": {
     "amazon-bedrock": {
@@ -831,7 +831,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2025-07-31",
+            "knowledge": "2025-01-31",
             "reasoning_options": [
               {
                 "type": "toggle"
@@ -1143,54 +1143,6 @@
               "text",
               "image",
               "video",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "apac.anthropic.claude-sonnet-4-20250514-v1:0": {
-          "id": "apac.anthropic.claude-sonnet-4-20250514-v1:0",
-          "display_name": "Claude Sonnet 4 (APAC)",
-          "release_date": "2025-05-22",
-          "last_updated": "2025-05-22",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": null,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2025-03-31",
-            "reasoning_options": [
-              {
-                "type": "toggle"
-              },
-              {
-                "min": 1024,
-                "type": "budget_tokens"
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "3.0000",
-            "output": "15.0000",
-            "cache_read": "0.3000",
-            "cache_write": "3.7500",
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 200000,
-            "input": null,
-            "output": 64000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
               "pdf"
             ],
             "output": [
@@ -1590,7 +1542,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2025-07-31",
+            "knowledge": "2025-01-31",
             "reasoning_options": [
               {
                 "type": "toggle"
@@ -1823,6 +1775,120 @@
               "text",
               "image",
               "video",
+              "pdf"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "ca.anthropic.claude-haiku-5-5": {
+          "id": "ca.anthropic.claude-haiku-5-5",
+          "display_name": "Claude Haiku 5.5 (Canada)",
+          "release_date": "2026-10-07",
+          "last_updated": "2026-10-07",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": true,
+            "temperature": false,
+            "knowledge": "2026-06",
+            "reasoning_options": [
+              {
+                "type": "toggle"
+              },
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.1100",
+            "output": "0.5500",
+            "cache_read": "0.0110",
+            "cache_write": "0.1375",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 100000,
+                "input": "0.5500",
+                "output": "2.7500",
+                "cache_read": "0.0550",
+                "cache_write": "0.6875"
+              }
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "input": null,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image",
+              "pdf"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "ca.anthropic.claude-sonnet-5-5": {
+          "id": "ca.anthropic.claude-sonnet-5-5",
+          "display_name": "Claude Sonnet 5.5 (Canada)",
+          "release_date": "2026-09-28",
+          "last_updated": "2026-09-28",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": true,
+            "temperature": false,
+            "knowledge": "2026-06",
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.2000",
+            "output": "11.0000",
+            "cache_read": "0.1100",
+            "cache_write": "2.7500",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 1000000,
+            "input": null,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image",
               "pdf"
             ],
             "output": [
@@ -2118,57 +2184,6 @@
               "text",
               "image",
               "video",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "eu.anthropic.claude-fable-5": {
-          "id": "eu.anthropic.claude-fable-5",
-          "display_name": "Claude Fable 5 (EU)",
-          "release_date": "2026-06-09",
-          "last_updated": "2026-06-09",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": false,
-            "knowledge": "2026-01-31",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh",
-                  "max"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "11.0000",
-            "output": "55.0000",
-            "cache_read": "1.1000",
-            "cache_write": "13.7500",
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1000000,
-            "input": null,
-            "output": 128000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
               "pdf"
             ],
             "output": [
@@ -2613,54 +2628,6 @@
             ]
           }
         },
-        "eu.anthropic.claude-sonnet-4-20250514-v1:0": {
-          "id": "eu.anthropic.claude-sonnet-4-20250514-v1:0",
-          "display_name": "Claude Sonnet 4 (EU)",
-          "release_date": "2025-05-22",
-          "last_updated": "2025-05-22",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": null,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2025-03-31",
-            "reasoning_options": [
-              {
-                "type": "toggle"
-              },
-              {
-                "min": 1024,
-                "type": "budget_tokens"
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "3.0000",
-            "output": "15.0000",
-            "cache_read": "0.3000",
-            "cache_write": "3.7500",
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 200000,
-            "input": null,
-            "output": 64000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "eu.anthropic.claude-sonnet-4-5-20250929-v1:0": {
           "id": "eu.anthropic.claude-sonnet-4-5-20250929-v1:0",
           "display_name": "Claude Sonnet 4.5 (EU)",
@@ -2672,7 +2639,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2025-07-31",
+            "knowledge": "2025-01-31",
             "reasoning_options": [
               {
                 "type": "toggle"
@@ -3553,54 +3520,6 @@
             ]
           }
         },
-        "global.anthropic.claude-sonnet-4-20250514-v1:0": {
-          "id": "global.anthropic.claude-sonnet-4-20250514-v1:0",
-          "display_name": "Claude Sonnet 4 (Global)",
-          "release_date": "2025-05-22",
-          "last_updated": "2025-05-22",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": null,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2025-03-31",
-            "reasoning_options": [
-              {
-                "type": "toggle"
-              },
-              {
-                "min": 1024,
-                "type": "budget_tokens"
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "3.0000",
-            "output": "15.0000",
-            "cache_read": "0.3000",
-            "cache_write": "3.7500",
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 200000,
-            "input": null,
-            "output": 64000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "global.anthropic.claude-sonnet-4-5-20250929-v1:0": {
           "id": "global.anthropic.claude-sonnet-4-5-20250929-v1:0",
           "display_name": "Claude Sonnet 4.5 (Global)",
@@ -3612,7 +3531,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2025-07-31",
+            "knowledge": "2025-01-31",
             "reasoning_options": [
               {
                 "type": "toggle"
@@ -4604,8 +4523,7 @@
           "modalities": {
             "input": [
               "text",
-              "image",
-              "pdf"
+              "image"
             ],
             "output": [
               "text"
@@ -5079,6 +4997,96 @@
             ]
           }
         },
+        "in.moonshotai.kimi-k3": {
+          "id": "in.moonshotai.kimi-k3",
+          "display_name": "Kimi K3 (India)",
+          "release_date": "2026-07-16",
+          "last_updated": "2026-07-16",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": true,
+            "temperature": false,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "3.3000",
+            "output": "16.5000",
+            "cache_read": "0.3300",
+            "cache_write": "4.1250",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 1048576,
+            "input": null,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "in.moonshotai.kimi-k3.1": {
+          "id": "in.moonshotai.kimi-k3.1",
+          "display_name": "Kimi K3.1 Pro Highspeed (India)",
+          "release_date": "2026-10-23",
+          "last_updated": "2026-10-23",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": true,
+            "temperature": false,
+            "knowledge": null,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "4.4000",
+            "output": "22.0000",
+            "cache_read": "0.2200",
+            "cache_write": "5.5000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 1048576,
+            "input": null,
+            "output": 1048576
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "in.openai.gpt-5.6-luna": {
           "id": "in.openai.gpt-5.6-luna",
           "display_name": "GPT-5.6 Luna (India)",
@@ -5471,60 +5479,6 @@
             ]
           }
         },
-        "jp.anthropic.claude-opus-5": {
-          "id": "jp.anthropic.claude-opus-5",
-          "display_name": "Claude Opus 5 (JP)",
-          "release_date": "2026-07-24",
-          "last_updated": "2026-07-24",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": false,
-            "knowledge": "2026-05",
-            "reasoning_options": [
-              {
-                "type": "toggle"
-              },
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh",
-                  "max"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "5.5000",
-            "output": "27.5000",
-            "cache_read": "0.5500",
-            "cache_write": "6.8750",
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1000000,
-            "input": null,
-            "output": 128000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "jp.anthropic.claude-opus-5-5": {
           "id": "jp.anthropic.claude-opus-5-5",
           "display_name": "Claude Opus 5.5 (JP)",
@@ -5587,7 +5541,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2025-07-31",
+            "knowledge": "2025-01-31",
             "reasoning_options": [
               {
                 "type": "toggle"
@@ -5661,60 +5615,6 @@
             "output": "16.5000",
             "cache_read": "0.3300",
             "cache_write": "4.1250",
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1000000,
-            "input": null,
-            "output": 128000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "jp.anthropic.claude-sonnet-5": {
-          "id": "jp.anthropic.claude-sonnet-5",
-          "display_name": "Claude Sonnet 5 (JP)",
-          "release_date": "2026-06-30",
-          "last_updated": "2026-06-30",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": false,
-            "knowledge": "2026-01-31",
-            "reasoning_options": [
-              {
-                "type": "toggle"
-              },
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh",
-                  "max"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "2.2000",
-            "output": "11.0000",
-            "cache_read": "0.2200",
-            "cache_write": "2.7500",
             "input_audio": null,
             "output_audio": null,
             "output_image": null
@@ -6246,7 +6146,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2024-11",
+            "knowledge": "2023-10",
             "reasoning_options": []
           },
           "cost": {
@@ -6661,7 +6561,7 @@
             "output_image": null
           },
           "limit": {
-            "context": 1000000,
+            "context": 1050000,
             "input": null,
             "output": 128000
           },
@@ -6712,7 +6612,7 @@
             "output_image": null
           },
           "limit": {
-            "context": 1000000,
+            "context": 1050000,
             "input": null,
             "output": 128000
           },
@@ -8126,47 +8026,6 @@
             ]
           }
         },
-        "us.amazon.nova-premier-v1:0": {
-          "id": "us.amazon.nova-premier-v1:0",
-          "display_name": "Nova Premier (US)",
-          "release_date": "2025-04-30",
-          "last_updated": "2025-04-30",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2024-10",
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "2.5000",
-            "output": "12.5000",
-            "cache_read": "0.6250",
-            "cache_write": "2.5000",
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1000000,
-            "input": null,
-            "output": 10000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "video",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "us.amazon.nova-pro-v1:0": {
           "id": "us.amazon.nova-pro-v1:0",
           "display_name": "Nova Pro (US)",
@@ -8846,54 +8705,6 @@
             ]
           }
         },
-        "us.anthropic.claude-sonnet-4-20250514-v1:0": {
-          "id": "us.anthropic.claude-sonnet-4-20250514-v1:0",
-          "display_name": "Claude Sonnet 4 (US)",
-          "release_date": "2025-05-22",
-          "last_updated": "2025-05-22",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": null,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2025-03-31",
-            "reasoning_options": [
-              {
-                "type": "toggle"
-              },
-              {
-                "min": 1024,
-                "type": "budget_tokens"
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "3.0000",
-            "output": "15.0000",
-            "cache_read": "0.3000",
-            "cache_write": "3.7500",
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 200000,
-            "input": null,
-            "output": 64000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "us.anthropic.claude-sonnet-4-5-20250929-v1:0": {
           "id": "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
           "display_name": "Claude Sonnet 4.5 (US)",
@@ -8905,7 +8716,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2025-07-31",
+            "knowledge": "2025-01-31",
             "reasoning_options": [
               {
                 "type": "toggle"
@@ -10242,8 +10053,7 @@
           "modalities": {
             "input": [
               "text",
-              "image",
-              "pdf"
+              "image"
             ],
             "output": [
               "text"
@@ -10293,6 +10103,45 @@
           "modalities": {
             "input": [
               "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "writer.palmyra-vision-7b": {
+          "id": "writer.palmyra-vision-7b",
+          "display_name": "Palmyra Vision 7B",
+          "release_date": "2026-03-26",
+          "last_updated": "2026-03-26",
+          "metadata": {
+            "reasoning": false,
+            "tool_call": false,
+            "structured_output": true,
+            "attachment": true,
+            "temperature": true,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.1500",
+            "output": "0.6000",
+            "cache_read": null,
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 4096,
+            "input": null,
+            "output": 4096
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
             ],
             "output": [
               "text"
@@ -10863,65 +10712,6 @@
             ]
           }
         },
-        "claude-opus-4.7": {
-          "id": "claude-opus-4.7",
-          "display_name": "Claude Opus 4.7",
-          "release_date": "2026-04-16",
-          "last_updated": "2026-04-16",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": null,
-            "attachment": true,
-            "temperature": false,
-            "knowledge": "2026-01-31",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh",
-                  "max"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "5.0000",
-            "output": "25.0000",
-            "cache_read": "0.5000",
-            "cache_write": "6.2500",
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null,
-            "service_tiers": {
-              "priority": {
-                "input": "30.0000",
-                "output": "150.0000",
-                "cache_read": "3.0000",
-                "cache_write": "37.5000"
-              }
-            }
-          },
-          "limit": {
-            "context": 200000,
-            "input": 168000,
-            "output": 32000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "claude-opus-4.8": {
           "id": "claude-opus-4.8",
           "display_name": "Claude Opus 4.8",
@@ -10968,57 +10758,6 @@
           "limit": {
             "context": 200000,
             "input": 168000,
-            "output": 64000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "claude-opus-5": {
-          "id": "claude-opus-5",
-          "display_name": "Claude Opus 5",
-          "release_date": "2026-07-24",
-          "last_updated": "2026-07-24",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": false,
-            "knowledge": "2026-05",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh",
-                  "max"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "5.0000",
-            "output": "25.0000",
-            "cache_read": "0.5000",
-            "cache_write": "6.2500",
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1000000,
-            "input": 936000,
             "output": 64000
           },
           "modalities": {
@@ -11234,166 +10973,6 @@
               "text",
               "image",
               "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "gemini-3.5-flash": {
-          "id": "gemini-3.5-flash",
-          "display_name": "Gemini 3.5 Flash",
-          "release_date": "2026-05-19",
-          "last_updated": "2026-05-19",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2025-01",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "minimal",
-                  "low",
-                  "medium",
-                  "high"
-                ]
-              },
-              {
-                "max": 24000,
-                "min": 256,
-                "type": "budget_tokens"
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "1.5000",
-            "output": "9.0000",
-            "cache_read": "0.1500",
-            "cache_write": null,
-            "input_audio": "1.5000",
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 200000,
-            "input": 128000,
-            "output": 64000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "video",
-              "audio",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "gemini-3.6-flash": {
-          "id": "gemini-3.6-flash",
-          "display_name": "Gemini 3.6 Flash",
-          "release_date": "2026-07-21",
-          "last_updated": "2026-07-21",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2026-03",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "minimal",
-                  "low",
-                  "medium",
-                  "high"
-                ]
-              },
-              {
-                "max": 32000,
-                "min": 256,
-                "type": "budget_tokens"
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.7500",
-            "output": "3.7500",
-            "cache_read": "0.0750",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1000000,
-            "input": 936000,
-            "output": 64000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "gemini-3.7-flash": {
-          "id": "gemini-3.7-flash",
-          "display_name": "Gemini 3.7 Flash",
-          "release_date": "2026-08-13",
-          "last_updated": "2026-08-13",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2026-03",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.7500",
-            "output": "3.7500",
-            "cache_read": "0.0750",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1000000,
-            "input": 936000,
-            "output": 64000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
             ],
             "output": [
               "text"
@@ -11647,54 +11226,6 @@
             ]
           }
         },
-        "gpt-5-mini": {
-          "id": "gpt-5-mini",
-          "display_name": "GPT-5 Mini",
-          "release_date": "2025-08-07",
-          "last_updated": "2025-08-07",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": false,
-            "knowledge": "2024-05-30",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.2500",
-            "output": "2.0000",
-            "cache_read": "0.0250",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 264000,
-            "input": 128000,
-            "output": 64000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "gpt-5.3-codex": {
           "id": "gpt-5.3-codex",
           "display_name": "GPT-5.3 Codex",
@@ -11745,116 +11276,6 @@
             ]
           }
         },
-        "gpt-5.4": {
-          "id": "gpt-5.4",
-          "display_name": "GPT-5.4",
-          "release_date": "2026-03-05",
-          "last_updated": "2026-03-05",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2025-08-31",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "none",
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "2.5000",
-            "output": "15.0000",
-            "cache_read": "0.2500",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null,
-            "tiers": [
-              {
-                "above_input_tokens": 272000,
-                "input": "5.0000",
-                "output": "22.5000",
-                "cache_read": "0.5000",
-                "cache_write": null
-              }
-            ]
-          },
-          "limit": {
-            "context": 1050000,
-            "input": 922000,
-            "output": 128000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "gpt-5.4-mini": {
-          "id": "gpt-5.4-mini",
-          "display_name": "GPT-5.4 mini",
-          "release_date": "2026-03-17",
-          "last_updated": "2026-03-17",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2025-08-31",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "none",
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.7500",
-            "output": "4.5000",
-            "cache_read": "0.0750",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 400000,
-            "input": 272000,
-            "output": 128000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "gpt-5.4-nano": {
           "id": "gpt-5.4-nano",
           "display_name": "GPT-5.4 nano",
@@ -11899,66 +11320,6 @@
             "input": [
               "text",
               "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "gpt-5.5": {
-          "id": "gpt-5.5",
-          "display_name": "GPT-5.5",
-          "release_date": "2026-04-23",
-          "last_updated": "2026-04-23",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2025-12-01",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "none",
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "5.0000",
-            "output": "30.0000",
-            "cache_read": "0.5000",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null,
-            "tiers": [
-              {
-                "above_input_tokens": 272000,
-                "input": "10.0000",
-                "output": "45.0000",
-                "cache_read": "1.0000",
-                "cache_write": null
-              }
-            ]
-          },
-          "limit": {
-            "context": 1050000,
-            "input": 922000,
-            "output": 128000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
             ],
             "output": [
               "text"
@@ -12068,67 +11429,6 @@
                 "output": "30.0000",
                 "cache_read": "0.8000",
                 "cache_write": "10.0000"
-              }
-            ]
-          },
-          "limit": {
-            "context": 1050000,
-            "input": 922000,
-            "output": 128000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "gpt-5.6-terra": {
-          "id": "gpt-5.6-terra",
-          "display_name": "GPT-5.6 Terra",
-          "release_date": "2026-07-09",
-          "last_updated": "2026-07-09",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2026-02-16",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "none",
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh",
-                  "max"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "2.0000",
-            "output": "12.0000",
-            "cache_read": "0.2000",
-            "cache_write": "2.5000",
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null,
-            "tiers": [
-              {
-                "above_input_tokens": 272000,
-                "input": "4.0000",
-                "output": "18.0000",
-                "cache_read": "0.4000",
-                "cache_write": "5.0000"
               }
             ]
           },
@@ -12733,45 +12033,6 @@
             "context": 500000,
             "input": 372000,
             "output": 128000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "kimi-k2.7-code": {
-          "id": "kimi-k2.7-code",
-          "display_name": "Kimi K2.7 Code",
-          "release_date": "2026-06-12",
-          "last_updated": "2026-06-12",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": false,
-            "knowledge": "2025-01",
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.9500",
-            "output": "4.0000",
-            "cache_read": "0.1900",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 256000,
-            "input": 224000,
-            "output": 32000
           },
           "modalities": {
             "input": [
@@ -13666,7 +12927,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2025-07-31",
+            "knowledge": "2025-01-31",
             "reasoning_options": [
               {
                 "min": 1024,
@@ -13942,18 +13203,18 @@
             ]
           }
         },
-        "deepseek-ai/deepseek-v3.1-maas": {
-          "id": "deepseek-ai/deepseek-v3.1-maas",
-          "display_name": "DeepSeek V3.1",
-          "release_date": "2025-08-28",
-          "last_updated": "2025-08-28",
+        "deepseek-ai/deepseek-v4.1-flash-1017-maas": {
+          "id": "deepseek-ai/deepseek-v4.1-flash-1017-maas",
+          "display_name": "DeepSeek V4.1 Flash 1017",
+          "release_date": "2026-10-17",
+          "last_updated": "2026-10-17",
           "metadata": {
             "reasoning": true,
             "tool_call": true,
             "structured_output": true,
-            "attachment": false,
+            "attachment": true,
             "temperature": true,
-            "knowledge": null,
+            "knowledge": "2025-05",
             "reasoning_options": [
               {
                 "type": "toggle"
@@ -13962,64 +13223,23 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.6000",
-            "output": "1.7000",
-            "cache_read": "0.0600",
+            "input": "0.3000",
+            "output": "1.2000",
+            "cache_read": "0.0060",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
             "output_image": null
           },
           "limit": {
-            "context": 163840,
+            "context": 1000000,
             "input": null,
-            "output": 32768
+            "output": 384000
           },
           "modalities": {
             "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "deepseek-ai/deepseek-v3.2-maas": {
-          "id": "deepseek-ai/deepseek-v3.2-maas",
-          "display_name": "DeepSeek V3.2",
-          "release_date": "2025-12-17",
-          "last_updated": "2026-04-04",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": false,
-            "temperature": true,
-            "knowledge": null,
-            "reasoning_options": [
-              {
-                "type": "toggle"
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.5600",
-            "output": "1.6800",
-            "cache_read": "0.0560",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 163840,
-            "input": null,
-            "output": 65536
-          },
-          "modalities": {
-            "input": [
-              "text"
+              "text",
+              "image"
             ],
             "output": [
               "text"
@@ -14080,15 +13300,15 @@
         "gemini-2.5-flash-image": {
           "id": "gemini-2.5-flash-image",
           "display_name": "Nano Banana",
-          "release_date": "2025-08-26",
-          "last_updated": "2025-08-26",
+          "release_date": "2025-10-02",
+          "last_updated": "2025-10-02",
           "metadata": {
             "reasoning": false,
             "tool_call": false,
             "structured_output": null,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2024-06",
+            "knowledge": "2025-06",
             "reasoning_options": []
           },
           "cost": {
@@ -14102,7 +13322,7 @@
             "output_image": null
           },
           "limit": {
-            "context": 32768,
+            "context": 65536,
             "input": null,
             "output": 32768
           },
@@ -14121,8 +13341,8 @@
         "gemini-2.5-flash-lite": {
           "id": "gemini-2.5-flash-lite",
           "display_name": "Gemini 2.5 Flash-Lite",
-          "release_date": "2025-06-17",
-          "last_updated": "2025-06-17",
+          "release_date": "2025-07-22",
+          "last_updated": "2025-07-22",
           "metadata": {
             "reasoning": true,
             "tool_call": true,
@@ -15134,8 +14354,8 @@
         "gemini-embedding-001": {
           "id": "gemini-embedding-001",
           "display_name": "Gemini Embedding 001",
-          "release_date": "2025-05-20",
-          "last_updated": "2025-05-20",
+          "release_date": "2025-07-14",
+          "last_updated": "2025-07-14",
           "metadata": {
             "reasoning": false,
             "tool_call": false,
@@ -15253,44 +14473,6 @@
             "input": [
               "text",
               "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "meta/llama-3.3-70b-instruct-maas": {
-          "id": "meta/llama-3.3-70b-instruct-maas",
-          "display_name": "Llama 3.3 70B Instruct",
-          "release_date": "2025-04-29",
-          "last_updated": "2025-04-29",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": false,
-            "temperature": true,
-            "knowledge": "2023-12",
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.7200",
-            "output": "0.7200",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 128000,
-            "input": null,
-            "output": 8192
-          },
-          "modalities": {
-            "input": [
-              "text"
             ],
             "output": [
               "text"
@@ -15453,44 +14635,6 @@
             ]
           }
         },
-        "moonshotai/kimi-k2-thinking-maas": {
-          "id": "moonshotai/kimi-k2-thinking-maas",
-          "display_name": "Kimi K2 Thinking",
-          "release_date": "2025-11-13",
-          "last_updated": "2025-11-13",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": false,
-            "temperature": true,
-            "knowledge": "2024-08",
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.6000",
-            "output": "2.5000",
-            "cache_read": "0.0600",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 262144,
-            "input": null,
-            "output": 262144
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "openai/gpt-oss-120b-maas": {
           "id": "openai/gpt-oss-120b-maas",
           "display_name": "GPT OSS 120B",
@@ -15528,91 +14672,6 @@
             "context": 131072,
             "input": null,
             "output": 131072
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "openai/gpt-oss-20b-maas": {
-          "id": "openai/gpt-oss-20b-maas",
-          "display_name": "GPT OSS 20B",
-          "release_date": "2025-08-05",
-          "last_updated": "2025-08-05",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": false,
-            "temperature": true,
-            "knowledge": null,
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.0700",
-            "output": "0.2500",
-            "cache_read": "0.0070",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 131072,
-            "input": null,
-            "output": 32768
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "qwen/qwen3-235b-a22b-instruct-2507-maas": {
-          "id": "qwen/qwen3-235b-a22b-instruct-2507-maas",
-          "display_name": "Qwen3 235B A22B Instruct",
-          "release_date": "2025-08-13",
-          "last_updated": "2025-08-13",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": false,
-            "temperature": true,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.2200",
-            "output": "0.8800",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 262144,
-            "input": null,
-            "output": 16384
           },
           "modalities": {
             "input": [
@@ -15944,90 +15003,6 @@
             "input": [
               "text",
               "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "zai-org/glm-4.7-maas": {
-          "id": "zai-org/glm-4.7-maas",
-          "display_name": "GLM-4.7",
-          "release_date": "2026-01-06",
-          "last_updated": "2026-01-06",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": false,
-            "temperature": true,
-            "knowledge": "2025-04",
-            "reasoning_options": [
-              {
-                "type": "toggle"
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.6000",
-            "output": "2.2000",
-            "cache_read": "0.0600",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 200000,
-            "input": null,
-            "output": 128000
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "zai-org/glm-5-maas": {
-          "id": "zai-org/glm-5-maas",
-          "display_name": "GLM-5",
-          "release_date": "2026-02-12",
-          "last_updated": "2026-02-12",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": false,
-            "temperature": true,
-            "knowledge": null,
-            "reasoning_options": [
-              {
-                "type": "toggle"
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "1.0000",
-            "output": "3.2000",
-            "cache_read": "0.1000",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 200000,
-            "input": null,
-            "output": 128000
-          },
-          "modalities": {
-            "input": [
-              "text"
             ],
             "output": [
               "text"
@@ -16762,7 +15737,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2025-07-31",
+            "knowledge": "2025-01-31",
             "reasoning_options": [
               {
                 "min": 1024,
@@ -17045,121 +16020,6 @@
             ]
           }
         },
-        "gpt-3.5-turbo": {
-          "id": "gpt-3.5-turbo",
-          "display_name": "GPT-3.5-turbo",
-          "release_date": "2023-03-01",
-          "last_updated": "2023-11-06",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": false,
-            "structured_output": false,
-            "attachment": false,
-            "temperature": true,
-            "knowledge": "2021-09-01",
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.5000",
-            "output": "1.5000",
-            "cache_read": "0.0000",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 16385,
-            "input": null,
-            "output": 4096
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "gpt-4": {
-          "id": "gpt-4",
-          "display_name": "GPT-4",
-          "release_date": "2023-11-06",
-          "last_updated": "2024-04-09",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": false,
-            "temperature": true,
-            "knowledge": "2023-11",
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "30.0000",
-            "output": "60.0000",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 8192,
-            "input": null,
-            "output": 8192
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "gpt-4-turbo": {
-          "id": "gpt-4-turbo",
-          "display_name": "GPT-4 Turbo",
-          "release_date": "2023-11-06",
-          "last_updated": "2024-04-09",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2023-12",
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "10.0000",
-            "output": "30.0000",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 128000,
-            "input": null,
-            "output": 4096
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "gpt-4.1": {
           "id": "gpt-4.1",
           "display_name": "GPT-4.1",
@@ -17256,53 +16116,6 @@
             ]
           }
         },
-        "gpt-4.1-nano": {
-          "id": "gpt-4.1-nano",
-          "display_name": "GPT-4.1 nano",
-          "release_date": "2025-04-14",
-          "last_updated": "2025-04-14",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2024-04",
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.1000",
-            "output": "0.4000",
-            "cache_read": "0.0250",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null,
-            "service_tiers": {
-              "priority": {
-                "input": "0.2000",
-                "output": "0.8000",
-                "cache_read": "0.0500",
-                "cache_write": null
-              }
-            }
-          },
-          "limit": {
-            "context": 1047576,
-            "input": null,
-            "output": 32768
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "gpt-4o": {
           "id": "gpt-4o",
           "display_name": "GPT-4o",
@@ -17345,53 +16158,6 @@
               "text",
               "image",
               "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "gpt-4o-2024-05-13": {
-          "id": "gpt-4o-2024-05-13",
-          "display_name": "GPT-4o (2024-05-13)",
-          "release_date": "2024-05-13",
-          "last_updated": "2024-05-13",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2023-09",
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "5.0000",
-            "output": "15.0000",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null,
-            "service_tiers": {
-              "priority": {
-                "input": "8.7500",
-                "output": "26.2500",
-                "cache_read": null,
-                "cache_write": null
-              }
-            }
-          },
-          "limit": {
-            "context": 128000,
-            "input": null,
-            "output": 4096
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
             ],
             "output": [
               "text"
@@ -17975,57 +16741,6 @@
             "context": 400000,
             "input": 272000,
             "output": 128000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "gpt-5.3-codex-spark": {
-          "id": "gpt-5.3-codex-spark",
-          "display_name": "GPT-5.3 Codex Spark",
-          "release_date": "2026-02-05",
-          "last_updated": "2026-02-05",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": false,
-            "knowledge": "2025-08-31",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "none",
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "1.7500",
-            "output": "14.0000",
-            "cache_read": "0.1750",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 128000,
-            "input": 100000,
-            "output": 32000
           },
           "modalities": {
             "input": [
@@ -18797,6 +17512,74 @@
             ]
           }
         },
+        "gpt-6-astra-healthcare": {
+          "id": "gpt-6-astra-healthcare",
+          "display_name": "GPT-6 Astra Healthcare",
+          "release_date": "2026-11-24",
+          "last_updated": "2026-11-24",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": true,
+            "temperature": false,
+            "knowledge": "2026-04-30",
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "10.0000",
+            "output": "50.0000",
+            "cache_read": "1.0000",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "20.0000",
+                "output": "75.0000",
+                "cache_read": "2.0000",
+                "cache_write": null
+              }
+            ],
+            "service_tiers": {
+              "priority": {
+                "input": "20.0000",
+                "output": "100.0000",
+                "cache_read": "2.0000",
+                "cache_write": null
+              }
+            }
+          },
+          "limit": {
+            "context": 1050000,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image",
+              "pdf"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "gpt-6-luna": {
           "id": "gpt-6-luna",
           "display_name": "GPT-6 Luna",
@@ -19027,6 +17810,74 @@
             ]
           }
         },
+        "gpt-6.1-sol-healthcare": {
+          "id": "gpt-6.1-sol-healthcare",
+          "display_name": "GPT-6.1 Sol Healthcare",
+          "release_date": "2026-11-24",
+          "last_updated": "2026-11-24",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": true,
+            "temperature": false,
+            "knowledge": "2026-04-30",
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.0000",
+            "output": "10.0000",
+            "cache_read": "0.1000",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "4.0000",
+                "output": "15.0000",
+                "cache_read": "0.2000",
+                "cache_write": null
+              }
+            ],
+            "service_tiers": {
+              "priority": {
+                "input": "4.0000",
+                "output": "20.0000",
+                "cache_read": "0.2000",
+                "cache_write": null
+              }
+            }
+          },
+          "limit": {
+            "context": 1050000,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image",
+              "pdf"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "gpt-6.1-terra": {
           "id": "gpt-6.1-terra",
           "display_name": "GPT-6.1 Terra",
@@ -19170,11 +18021,147 @@
             ]
           }
         },
+        "gpt-6.2-astra-healthcare": {
+          "id": "gpt-6.2-astra-healthcare",
+          "display_name": "GPT-6.2 Astra Healthcare",
+          "release_date": "2026-11-24",
+          "last_updated": "2026-11-24",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": true,
+            "temperature": false,
+            "knowledge": "2026-05-18",
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "8.0000",
+            "output": "40.0000",
+            "cache_read": "0.4000",
+            "cache_write": "10.0000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "16.0000",
+                "output": "60.0000",
+                "cache_read": "0.8000",
+                "cache_write": "20.0000"
+              }
+            ],
+            "service_tiers": {
+              "priority": {
+                "input": "16.0000",
+                "output": "80.0000",
+                "cache_read": "0.8000",
+                "cache_write": "20.0000"
+              }
+            }
+          },
+          "limit": {
+            "context": 1050000,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image",
+              "pdf"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "gpt-6.2-sol": {
           "id": "gpt-6.2-sol",
           "display_name": "GPT-6.2 Sol",
           "release_date": "2026-11-17",
           "last_updated": "2026-11-17",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": true,
+            "temperature": false,
+            "knowledge": "2026-06-01",
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.0000",
+            "output": "10.0000",
+            "cache_read": "0.1000",
+            "cache_write": "2.5000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "4.0000",
+                "output": "15.0000",
+                "cache_read": "0.2000",
+                "cache_write": "5.0000"
+              }
+            ],
+            "service_tiers": {
+              "priority": {
+                "input": "4.0000",
+                "output": "20.0000",
+                "cache_read": "0.2000",
+                "cache_write": "5.0000"
+              }
+            }
+          },
+          "limit": {
+            "context": 1050000,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image",
+              "pdf"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "gpt-6.2-sol-healthcare": {
+          "id": "gpt-6.2-sol-healthcare",
+          "display_name": "GPT-6.2 Sol Healthcare",
+          "release_date": "2026-11-24",
+          "last_updated": "2026-11-24",
           "metadata": {
             "reasoning": true,
             "tool_call": true,
@@ -19469,155 +18456,6 @@
             ]
           }
         },
-        "gpt-realtime-2.1": {
-          "id": "gpt-realtime-2.1",
-          "display_name": "GPT-Realtime-2.1",
-          "release_date": "2026-07-06",
-          "last_updated": "2026-07-06",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": true,
-            "temperature": false,
-            "knowledge": "2024-09-30",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "minimal",
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "4.0000",
-            "output": "24.0000",
-            "cache_read": "0.4000",
-            "cache_write": null,
-            "input_audio": "32.0000",
-            "output_audio": "64.0000",
-            "output_image": null
-          },
-          "limit": {
-            "context": 128000,
-            "input": 96000,
-            "output": 32000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "audio",
-              "image"
-            ],
-            "output": [
-              "text",
-              "audio"
-            ]
-          }
-        },
-        "o1": {
-          "id": "o1",
-          "display_name": "o1",
-          "release_date": "2024-12-05",
-          "last_updated": "2024-12-05",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": false,
-            "knowledge": "2023-09",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "15.0000",
-            "output": "60.0000",
-            "cache_read": "7.5000",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 200000,
-            "input": null,
-            "output": 100000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "o1-pro": {
-          "id": "o1-pro",
-          "display_name": "o1-pro",
-          "release_date": "2025-03-19",
-          "last_updated": "2025-03-19",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": false,
-            "knowledge": "2023-09",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "150.0000",
-            "output": "600.0000",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 200000,
-            "input": null,
-            "output": 100000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "o3": {
           "id": "o3",
           "display_name": "o3",
@@ -19681,53 +18519,6 @@
             ]
           }
         },
-        "o3-mini": {
-          "id": "o3-mini",
-          "display_name": "o3-mini",
-          "release_date": "2024-12-20",
-          "last_updated": "2025-01-29",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": false,
-            "temperature": false,
-            "knowledge": "2024-05",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "1.1000",
-            "output": "4.4000",
-            "cache_read": "0.5500",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 200000,
-            "input": null,
-            "output": 100000
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "o3-pro": {
           "id": "o3-pro",
           "display_name": "o3-pro",
@@ -19760,68 +18551,6 @@
             "input_audio": null,
             "output_audio": null,
             "output_image": null
-          },
-          "limit": {
-            "context": 200000,
-            "input": null,
-            "output": 100000
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "o4-mini": {
-          "id": "o4-mini",
-          "display_name": "o4-mini",
-          "release_date": "2025-04-16",
-          "last_updated": "2025-04-16",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": false,
-            "knowledge": "2024-05",
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high"
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "1.1000",
-            "output": "4.4000",
-            "cache_read": "0.2750",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null,
-            "service_tiers": {
-              "flex": {
-                "input": "0.5500",
-                "output": "2.2000",
-                "cache_read": "0.1375",
-                "cache_write": null
-              },
-              "priority": {
-                "input": "2.0000",
-                "output": "8.0000",
-                "cache_read": "0.5000",
-                "cache_write": null
-              }
-            }
           },
           "limit": {
             "context": 200000,
@@ -20815,7 +19544,7 @@
             "structured_output": null,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2025-07-31",
+            "knowledge": "2025-01-31",
             "reasoning_options": [
               {
                 "min": 1024,
@@ -20899,7 +19628,7 @@
           "limit": {
             "context": 1000000,
             "input": null,
-            "output": 64000
+            "output": 128000
           },
           "modalities": {
             "input": [
@@ -21963,11 +20692,11 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.0000",
-            "output": "10.0000",
-            "cache_read": "0.1000",
+            "input": "4.0000",
+            "output": "20.0000",
+            "cache_read": "0.2000",
             "cache_write": null,
-            "input_audio": "2.0000",
+            "input_audio": "4.0000",
             "output_audio": null,
             "output_image": null
           },
@@ -22014,11 +20743,11 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.0000",
-            "output": "10.0000",
-            "cache_read": "0.1000",
+            "input": "4.0000",
+            "output": "20.0000",
+            "cache_read": "0.2000",
             "cache_write": null,
-            "input_audio": "2.0000",
+            "input_audio": "4.0000",
             "output_audio": null,
             "output_image": null
           },
@@ -24157,8 +22886,7 @@
           "modalities": {
             "input": [
               "text",
-              "image",
-              "pdf"
+              "image"
             ],
             "output": [
               "text"
@@ -24208,8 +22936,8 @@
         "grok-code": {
           "id": "grok-code",
           "display_name": "Grok Code Fast 1",
-          "release_date": "2025-09-02",
-          "last_updated": "2025-09-02",
+          "release_date": "2025-08-28",
+          "last_updated": "2025-08-28",
           "metadata": {
             "reasoning": true,
             "tool_call": true,
@@ -24747,6 +23475,55 @@
             "output": "15.0000",
             "cache_read": "0.3000",
             "cache_write": "3.0000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 1048576,
+            "input": null,
+            "output": 1048576
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "kimi-k3.1-pro": {
+          "id": "kimi-k3.1-pro",
+          "display_name": "Kimi K3.1 Pro",
+          "release_date": "2026-10-23",
+          "last_updated": "2026-10-23",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": true,
+            "temperature": false,
+            "knowledge": null,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.0000",
+            "output": "10.0000",
+            "cache_read": "0.2000",
+            "cache_write": "2.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null
@@ -25729,8 +24506,8 @@
         "mistral-large-4": {
           "id": "mistral-large-4",
           "display_name": "Mistral Large 4",
-          "release_date": "2026-10-06",
-          "last_updated": "2026-10-06",
+          "release_date": "2026-10-05",
+          "last_updated": "2026-10-05",
           "metadata": {
             "reasoning": true,
             "tool_call": true,
@@ -26649,6 +25426,62 @@
             ]
           }
         },
+        "qwen4-max-free": {
+          "id": "qwen4-max-free",
+          "display_name": "Qwen4 Max Free",
+          "release_date": "2026-11-16",
+          "last_updated": "2026-11-16",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": true,
+            "temperature": true,
+            "knowledge": null,
+            "reasoning_options": [
+              {
+                "type": "toggle"
+              },
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "high",
+                  "xhigh"
+                ]
+              },
+              {
+                "max": 262144,
+                "type": "budget_tokens"
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.0000",
+            "output": "0.0000",
+            "cache_read": "0.0000",
+            "cache_write": "0.0000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 1000000,
+            "input": null,
+            "output": 262144
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "ring-2.6-1t-free": {
           "id": "ring-2.6-1t-free",
           "display_name": "Ring 2.6 1T Free",
@@ -26677,6 +25510,56 @@
             "context": 262000,
             "input": null,
             "output": 66000
+          },
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "seaglass-alpha-free": {
+          "id": "seaglass-alpha-free",
+          "display_name": "Seaglass Alpha Free",
+          "release_date": "2026-11-26",
+          "last_updated": "2026-11-26",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": false,
+            "temperature": true,
+            "knowledge": null,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.0000",
+            "output": "0.0000",
+            "cache_read": "0.0000",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 1048576,
+            "input": null,
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -28049,7 +26932,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2025-07-31",
+            "knowledge": "2025-01-31",
             "reasoning_options": [
               {
                 "type": "toggle"
@@ -28270,6 +27153,9 @@
               {
                 "type": "effort",
                 "values": [
+                  "none",
+                  "low",
+                  "medium",
                   "high"
                 ]
               }
@@ -28378,7 +27264,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 256000
           },
           "modalities": {
             "input": [
@@ -28437,7 +27323,7 @@
           },
           "limit": {
             "context": 262144,
-            "input": null,
+            "input": 224000,
             "output": 131072
           },
           "modalities": {
@@ -28497,7 +27383,7 @@
           },
           "limit": {
             "context": 262144,
-            "input": null,
+            "input": 224000,
             "output": 131072
           },
           "modalities": {
@@ -28890,7 +27776,7 @@
           "limit": {
             "context": 163840,
             "input": null,
-            "output": 147456
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -28917,8 +27803,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.5710",
-            "output": "2.2860",
+            "input": "0.5000",
+            "output": "2.1800",
             "cache_read": null,
             "cache_write": null,
             "input_audio": null,
@@ -28928,7 +27814,7 @@
           "limit": {
             "context": 163840,
             "input": null,
-            "output": 32000
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -29012,7 +27898,7 @@
           "limit": {
             "context": 163840,
             "input": null,
-            "output": 147456
+            "output": 64000
           },
           "modalities": {
             "input": [
@@ -29138,8 +28024,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0443",
-            "output": "0.3000",
+            "input": "0.0456",
+            "output": "0.2700",
             "cache_read": "0.0350",
             "cache_write": null,
             "input_audio": null,
@@ -29149,7 +28035,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 384000
           },
           "modalities": {
             "input": [
@@ -29234,8 +28120,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.9000",
-            "output": "1.5000",
+            "input": "0.8900",
+            "output": "1.5069",
             "cache_read": "0.2000",
             "cache_write": null,
             "input_audio": null,
@@ -29282,9 +28168,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "1.3200",
-            "output": "3.9600",
-            "cache_read": "0.0440",
+            "input": "0.0999",
+            "output": "5.0000",
+            "cache_read": "0.0999",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -29293,7 +28179,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 393216
           },
           "modalities": {
             "input": [
@@ -29330,9 +28216,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0498",
-            "output": "0.1992",
-            "cache_read": "0.0010",
+            "input": "0.0510",
+            "output": "0.5670",
+            "cache_read": "0.0180",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -29341,7 +28227,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 393216
+            "output": 384000
           },
           "modalities": {
             "input": [
@@ -29483,7 +28369,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -29546,15 +28432,15 @@
         "google/gemini-2.5-flash-image": {
           "id": "google/gemini-2.5-flash-image",
           "display_name": "Nano Banana",
-          "release_date": "2025-08-26",
-          "last_updated": "2025-08-26",
+          "release_date": "2025-10-02",
+          "last_updated": "2025-10-02",
           "metadata": {
             "reasoning": false,
             "tool_call": false,
             "structured_output": true,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2024-06",
+            "knowledge": "2025-06",
             "reasoning_options": []
           },
           "cost": {
@@ -29586,8 +28472,8 @@
         "google/gemini-2.5-flash-lite": {
           "id": "google/gemini-2.5-flash-lite",
           "display_name": "Gemini 2.5 Flash-Lite",
-          "release_date": "2025-06-17",
-          "last_updated": "2025-06-17",
+          "release_date": "2025-07-22",
+          "last_updated": "2025-07-22",
           "metadata": {
             "reasoning": true,
             "tool_call": true,
@@ -29972,7 +28858,7 @@
           "limit": {
             "context": 65536,
             "input": null,
-            "output": 58982
+            "output": 65536
           },
           "modalities": {
             "input": [
@@ -30076,12 +28962,12 @@
           "limit": {
             "context": 65536,
             "input": null,
-            "output": 58982
+            "output": 4096
           },
           "modalities": {
             "input": [
-              "text",
-              "image"
+              "image",
+              "text"
             ],
             "output": [
               "text",
@@ -30574,7 +29460,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 65536
           },
           "modalities": {
             "input": [
@@ -30627,7 +29513,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 65536
           },
           "modalities": {
             "input": [
@@ -30681,7 +29567,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 65536
           },
           "modalities": {
             "input": [
@@ -30735,7 +29621,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 65536
           },
           "modalities": {
             "input": [
@@ -30786,7 +29672,7 @@
           "limit": {
             "context": 65536,
             "input": null,
-            "output": 58982
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -31040,7 +29926,7 @@
           "limit": {
             "context": 131072,
             "input": null,
-            "output": 117964
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -31083,7 +29969,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -31335,7 +30221,7 @@
           "limit": {
             "context": 8192,
             "input": null,
-            "output": 7372
+            "output": 3200
           },
           "modalities": {
             "input": [
@@ -31401,7 +30287,7 @@
           "metadata": {
             "reasoning": true,
             "tool_call": true,
-            "structured_output": false,
+            "structured_output": true,
             "attachment": false,
             "temperature": true,
             "knowledge": null,
@@ -31482,8 +30368,8 @@
         "inclusionai/ling-3.0-tiny": {
           "id": "inclusionai/ling-3.0-tiny",
           "display_name": "Ling 3.0 Tiny",
-          "release_date": "2026-08-06",
-          "last_updated": "2026-08-06",
+          "release_date": "2026-08-07",
+          "last_updated": "2026-08-07",
           "metadata": {
             "reasoning": true,
             "tool_call": true,
@@ -31529,8 +30415,93 @@
           "metadata": {
             "reasoning": true,
             "tool_call": true,
-            "structured_output": false,
+            "structured_output": true,
             "attachment": false,
+            "temperature": true,
+            "knowledge": null,
+            "reasoning_options": [
+              {
+                "type": "toggle"
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.0750",
+            "output": "0.2250",
+            "cache_read": "0.0150",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 1048576,
+            "input": null,
+            "output": 262144
+          },
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "inclusionai/ling-3.2-flash": {
+          "id": "inclusionai/ling-3.2-flash",
+          "display_name": "Ling 3.2 Flash",
+          "release_date": "2026-11-05",
+          "last_updated": "2026-11-05",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": true,
+            "temperature": true,
+            "knowledge": null,
+            "reasoning_options": [
+              {
+                "type": "toggle"
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.3000",
+            "output": "0.9000",
+            "cache_read": "0.0600",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 1048576,
+            "input": null,
+            "output": 262144
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "inclusionai/lingsante-3.1-air-vl": {
+          "id": "inclusionai/lingsante-3.1-air-vl",
+          "display_name": "LingSante 3.1 Air VL",
+          "release_date": "2026-11-19",
+          "last_updated": "2026-11-19",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": true,
             "temperature": true,
             "knowledge": null,
             "reasoning_options": [
@@ -31550,51 +30521,9 @@
             "output_image": null
           },
           "limit": {
-            "context": 1000000,
+            "context": 131072,
             "input": null,
-            "output": 262144
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "inclusionai/ling-3.2-flash:free": {
-          "id": "inclusionai/ling-3.2-flash:free",
-          "display_name": "Ling 3.2 Flash (free)",
-          "release_date": "2026-11-13",
-          "last_updated": "2026-11-13",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": null,
-            "reasoning_options": [
-              {
-                "type": "toggle"
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.0000",
-            "output": "0.0000",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1048576,
-            "input": null,
-            "output": 262144
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -31930,9 +30859,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0200",
-            "output": "0.0400",
-            "cache_read": null,
+            "input": "0.0500",
+            "output": "0.0800",
+            "cache_read": "0.0250",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -31941,7 +30870,7 @@
           "limit": {
             "context": 131072,
             "input": null,
-            "output": 16384
+            "output": 4096
           },
           "modalities": {
             "input": [
@@ -31979,7 +30908,7 @@
           "limit": {
             "context": 131072,
             "input": null,
-            "output": 117964
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -32006,9 +30935,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.7100",
-            "output": "0.7100",
-            "cache_read": "0.7100",
+            "input": "0.5900",
+            "output": "0.7900",
+            "cache_read": "0.2950",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -32017,7 +30946,7 @@
           "limit": {
             "context": 131072,
             "input": null,
-            "output": 115200
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -32184,7 +31113,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 524288
           },
           "modalities": {
             "input": [
@@ -32225,8 +31154,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.3500",
-            "output": "1.5000",
+            "input": "0.3000",
+            "output": "1.2000",
             "cache_read": "0.0400",
             "cache_write": null,
             "input_audio": null,
@@ -32236,7 +31165,7 @@
           "limit": {
             "context": 131072,
             "input": null,
-            "output": 117964
+            "output": 16384
           },
           "modalities": {
             "input": [
@@ -32286,14 +31215,14 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 131072
           },
           "modalities": {
             "input": [
               "text",
               "image",
-              "pdf",
-              "video"
+              "video",
+              "pdf"
             ],
             "output": [
               "text"
@@ -32338,7 +31267,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -32443,7 +31372,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -32547,7 +31476,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -32601,7 +31530,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -32670,18 +31599,18 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.2700",
-            "output": "0.9500",
-            "cache_read": "0.0300",
+            "input": "0.3000",
+            "output": "1.2000",
+            "cache_read": "0.0600",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
             "output_image": null
           },
           "limit": {
-            "context": 198000,
+            "context": 65536,
             "input": null,
-            "output": 32768
+            "output": 65536
           },
           "modalities": {
             "input": [
@@ -32761,7 +31690,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 235929
+            "output": 262144
           },
           "modalities": {
             "input": [
@@ -32801,9 +31730,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.1350",
-            "output": "0.5400",
-            "cache_read": "0.0135",
+            "input": "0.0750",
+            "output": "0.3000",
+            "cache_read": "0.0075",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -32812,7 +31741,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 512000
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -33109,7 +32038,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": true,
-            "knowledge": "2024-11",
+            "knowledge": "2023-10",
             "reasoning_options": []
           },
           "cost": {
@@ -33141,8 +32070,8 @@
         "mistralai/mistral-large-4-0": {
           "id": "mistralai/mistral-large-4-0",
           "display_name": "Mistral Large 4",
-          "release_date": "2026-10-06",
-          "last_updated": "2026-10-06",
+          "release_date": "2026-10-05",
+          "last_updated": "2026-10-05",
           "metadata": {
             "reasoning": true,
             "tool_call": true,
@@ -33186,51 +32115,11 @@
             ]
           }
         },
-        "mistralai/mistral-medium-3": {
-          "id": "mistralai/mistral-medium-3",
-          "display_name": "Mistral Medium 3",
-          "release_date": "2025-05-07",
-          "last_updated": "2025-05-07",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2025-03-31",
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.4400",
-            "output": "2.2000",
-            "cache_read": "0.0440",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 131072,
-            "input": null,
-            "output": 104857
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "mistralai/mistral-medium-3-5": {
           "id": "mistralai/mistral-medium-3-5",
           "display_name": "Mistral Medium 3.5",
-          "release_date": "2026-04-30",
-          "last_updated": "2026-04-30",
+          "release_date": "2026-04-28",
+          "last_updated": "2026-04-28",
           "metadata": {
             "reasoning": true,
             "tool_call": true,
@@ -33262,46 +32151,6 @@
             "context": 262144,
             "input": null,
             "output": 209715
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "mistralai/mistral-medium-3.1": {
-          "id": "mistralai/mistral-medium-3.1",
-          "display_name": "Mistral Medium 3.1",
-          "release_date": "2025-08-12",
-          "last_updated": "2025-08-12",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2025-06-30",
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.4400",
-            "output": "2.2000",
-            "cache_read": "0.0440",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 131072,
-            "input": null,
-            "output": 104857
           },
           "modalities": {
             "input": [
@@ -33758,44 +32607,6 @@
             ]
           }
         },
-        "moonshotai/kimi-k2": {
-          "id": "moonshotai/kimi-k2",
-          "display_name": "Kimi K2 0711",
-          "release_date": "2025-07-11",
-          "last_updated": "2025-07-11",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": false,
-            "temperature": true,
-            "knowledge": "2024-12-31",
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.5700",
-            "output": "2.3000",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 131072,
-            "input": null,
-            "output": 98304
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "moonshotai/kimi-k2-0905": {
           "id": "moonshotai/kimi-k2-0905",
           "display_name": "Kimi K2 Instruct 0905",
@@ -33815,44 +32626,6 @@
             "input": "0.6000",
             "output": "2.5000",
             "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 262144,
-            "input": null,
-            "output": 98304
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "moonshotai/kimi-k2-thinking": {
-          "id": "moonshotai/kimi-k2-thinking",
-          "display_name": "Kimi K2 Thinking",
-          "release_date": "2025-11-06",
-          "last_updated": "2025-11-06",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": false,
-            "temperature": true,
-            "knowledge": "2024-08",
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.6000",
-            "output": "2.5000",
-            "cache_read": "0.1500",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -33892,9 +32665,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.5000",
-            "output": "2.5000",
-            "cache_read": "0.1500",
+            "input": "0.6000",
+            "output": "3.0000",
+            "cache_read": null,
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -33903,7 +32676,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -33946,7 +32719,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 262144
           },
           "modalities": {
             "input": [
@@ -33985,7 +32758,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 262144
           },
           "modalities": {
             "input": [
@@ -34034,7 +32807,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 1048576
           },
           "modalities": {
             "input": [
@@ -34073,9 +32846,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.2403",
-            "output": "8.4023",
-            "cache_read": "0.2000",
+            "input": "0.2530",
+            "output": "8.8000",
+            "cache_read": "0.1800",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -34084,7 +32857,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 1048576
           },
           "modalities": {
             "input": [
@@ -34431,7 +33204,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 262144
           },
           "modalities": {
             "input": [
@@ -34569,7 +33342,7 @@
           "cost": {
             "conditions": {},
             "input": "0.5000",
-            "output": "2.2000",
+            "output": "2.1500",
             "cache_read": "0.1000",
             "cache_write": null,
             "input_audio": null,
@@ -34579,7 +33352,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 16384
+            "output": 128000
           },
           "modalities": {
             "input": [
@@ -34671,7 +33444,7 @@
           "limit": {
             "context": 131072,
             "input": null,
-            "output": 117964
+            "output": 8192
           },
           "modalities": {
             "input": [
@@ -34703,9 +33476,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0700",
+            "input": "0.0500",
             "output": "0.2000",
-            "cache_read": "0.0400",
+            "cache_read": "0.0100",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -34714,7 +33487,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 235929
+            "output": 262144
           },
           "modalities": {
             "input": [
@@ -34788,7 +33561,7 @@
           "cost": {
             "conditions": {},
             "input": "0.1500",
-            "output": "0.4700",
+            "output": "0.4500",
             "cache_read": "0.0200",
             "cache_write": null,
             "input_audio": null,
@@ -34798,7 +33571,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -35076,7 +33849,7 @@
           "limit": {
             "context": 1047576,
             "input": null,
-            "output": 942818
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -36830,7 +35603,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": false,
-            "knowledge": null,
+            "knowledge": "2026-04-30",
             "reasoning_options": [
               {
                 "type": "effort",
@@ -36865,14 +35638,14 @@
           },
           "limit": {
             "context": 1050000,
-            "input": null,
+            "input": 922000,
             "output": 128000
           },
           "modalities": {
             "input": [
-              "pdf",
+              "text",
               "image",
-              "text"
+              "pdf"
             ],
             "output": [
               "text"
@@ -36951,7 +35724,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": false,
-            "knowledge": null,
+            "knowledge": "2026-05-18",
             "reasoning_options": [
               {
                 "type": "effort",
@@ -36987,14 +35760,14 @@
           },
           "limit": {
             "context": 1050000,
-            "input": null,
+            "input": 922000,
             "output": 128000
           },
           "modalities": {
             "input": [
-              "pdf",
+              "text",
               "image",
-              "text"
+              "pdf"
             ],
             "output": [
               "text"
@@ -37073,7 +35846,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": false,
-            "knowledge": null,
+            "knowledge": "2026-04-20",
             "reasoning_options": [
               {
                 "type": "effort",
@@ -37109,14 +35882,14 @@
           },
           "limit": {
             "context": 1050000,
-            "input": null,
+            "input": 922000,
             "output": 128000
           },
           "modalities": {
             "input": [
-              "pdf",
+              "text",
               "image",
-              "text"
+              "pdf"
             ],
             "output": [
               "text"
@@ -37194,7 +35967,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": false,
-            "knowledge": null,
+            "knowledge": "2026-04-30",
             "reasoning_options": [
               {
                 "type": "effort",
@@ -37229,14 +36002,14 @@
           },
           "limit": {
             "context": 1050000,
-            "input": null,
+            "input": 922000,
             "output": 128000
           },
           "modalities": {
             "input": [
-              "pdf",
+              "text",
               "image",
-              "text"
+              "pdf"
             ],
             "output": [
               "text"
@@ -37315,7 +36088,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": false,
-            "knowledge": null,
+            "knowledge": "2026-06-01",
             "reasoning_options": [
               {
                 "type": "effort",
@@ -37350,14 +36123,14 @@
           },
           "limit": {
             "context": 1050000,
-            "input": null,
+            "input": 922000,
             "output": 128000
           },
           "modalities": {
             "input": [
-              "pdf",
+              "text",
               "image",
-              "text"
+              "pdf"
             ],
             "output": [
               "text"
@@ -37435,7 +36208,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": false,
-            "knowledge": null,
+            "knowledge": "2026-05-18",
             "reasoning_options": [
               {
                 "type": "effort",
@@ -37470,14 +36243,14 @@
           },
           "limit": {
             "context": 1050000,
-            "input": null,
+            "input": 922000,
             "output": 128000
           },
           "modalities": {
             "input": [
-              "pdf",
+              "text",
               "image",
-              "text"
+              "pdf"
             ],
             "output": [
               "text"
@@ -37555,7 +36328,7 @@
             "structured_output": true,
             "attachment": true,
             "temperature": false,
-            "knowledge": null,
+            "knowledge": "2026-06-01",
             "reasoning_options": [
               {
                 "type": "effort",
@@ -37590,14 +36363,14 @@
           },
           "limit": {
             "context": 1050000,
-            "input": null,
+            "input": 922000,
             "output": 128000
           },
           "modalities": {
             "input": [
-              "pdf",
+              "text",
               "image",
-              "text"
+              "pdf"
             ],
             "output": [
               "text"
@@ -37760,7 +36533,7 @@
           "limit": {
             "context": 131072,
             "input": null,
-            "output": 117964
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -37796,9 +36569,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0300",
-            "output": "0.1300",
-            "cache_read": "0.0300",
+            "input": "0.0750",
+            "output": "0.3000",
+            "cache_read": "0.0375",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -37807,7 +36580,7 @@
           "limit": {
             "context": 131072,
             "input": null,
-            "output": 117964
+            "output": 65536
           },
           "modalities": {
             "input": [
@@ -38189,7 +36962,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 131072
+            "output": 943718
           },
           "modalities": {
             "input": [
@@ -38241,7 +37014,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 131072
+            "output": 943718
           },
           "modalities": {
             "input": [
@@ -38709,7 +37482,7 @@
           "limit": {
             "context": 32768,
             "input": null,
-            "output": 29491
+            "output": 8192
           },
           "modalities": {
             "input": [
@@ -38794,7 +37567,7 @@
           "limit": {
             "context": 128000,
             "input": null,
-            "output": 115200
+            "output": 8192
           },
           "modalities": {
             "input": [
@@ -38817,7 +37590,7 @@
             "structured_output": true,
             "attachment": false,
             "temperature": true,
-            "knowledge": "2025-03-31",
+            "knowledge": null,
             "reasoning_options": [
               {
                 "type": "toggle"
@@ -38874,44 +37647,6 @@
           },
           "limit": {
             "context": 262144,
-            "input": null,
-            "output": 117964
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "qwen/qwen3-235b-a22b-thinking-2507": {
-          "id": "qwen/qwen3-235b-a22b-thinking-2507",
-          "display_name": "Qwen3 235B-A22B Thinking 2507",
-          "release_date": "2025-07-25",
-          "last_updated": "2025-07-25",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": false,
-            "temperature": true,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.4500",
-            "output": "3.5000",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 128000,
             "input": null,
             "output": 16384
           },
@@ -38993,7 +37728,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 16384
           },
           "modalities": {
             "input": [
@@ -39111,7 +37846,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 65536
           },
           "modalities": {
             "input": [
@@ -39203,7 +37938,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 65536
           },
           "modalities": {
             "input": [
@@ -39241,7 +37976,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -39333,8 +38068,8 @@
         "qwen/qwen3-vl-8b-instruct": {
           "id": "qwen/qwen3-vl-8b-instruct",
           "display_name": "Qwen3 VL 8B Instruct",
-          "release_date": "2025-10-14",
-          "last_updated": "2025-10-14",
+          "release_date": "2025-10-15",
+          "last_updated": "2025-10-15",
           "metadata": {
             "reasoning": false,
             "tool_call": true,
@@ -39357,7 +38092,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -39521,9 +38256,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.4500",
-            "output": "3.0000",
-            "cache_read": "0.2200",
+            "input": "0.5000",
+            "output": "3.6000",
+            "cache_read": "0.3000",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -39532,7 +38267,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 81920
+            "output": 65536
           },
           "modalities": {
             "input": [
@@ -39565,9 +38300,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.1700",
-            "output": "0.2500",
-            "cache_read": null,
+            "input": "0.0780",
+            "output": "0.1140",
+            "cache_read": "0.0700",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -39576,7 +38311,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 40960
           },
           "modalities": {
             "input": [
@@ -39803,9 +38538,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0500",
-            "output": "0.7000",
-            "cache_read": "0.0250",
+            "input": "0.1000",
+            "output": "0.8900",
+            "cache_read": "0.0350",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -39814,7 +38549,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 65536
           },
           "modalities": {
             "input": [
@@ -40124,9 +38859,9 @@
             "output_image": null
           },
           "limit": {
-            "context": 1048576,
+            "context": 1000000,
             "input": null,
-            "output": 65536
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -40163,9 +38898,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0350",
-            "output": "1.5000",
-            "cache_read": "0.0175",
+            "input": "0.0600",
+            "output": "1.9600",
+            "cache_read": "0.0590",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -40174,7 +38909,7 @@
           "limit": {
             "context": 1024000,
             "input": null,
-            "output": 131072
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -40548,9 +39283,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.2500",
+            "input": "0.3000",
             "output": "1.0000",
-            "cache_read": "0.0500",
+            "cache_read": "0.0400",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -41168,9 +39903,9 @@
             "output_image": null
           },
           "limit": {
-            "context": 262144,
+            "context": 256000,
             "input": 256000,
-            "output": 230400
+            "output": 256000
           },
           "modalities": {
             "input": [
@@ -41371,9 +40106,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.1400",
-            "output": "0.5800",
-            "cache_read": "0.0350",
+            "input": "0.1320",
+            "output": "0.5280",
+            "cache_read": "0.0330",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -41382,7 +40117,7 @@
           "limit": {
             "context": 262144,
             "input": 192000,
-            "output": 235929
+            "output": 128000
           },
           "modalities": {
             "input": [
@@ -41428,7 +40163,7 @@
           },
           "limit": {
             "context": 1048576,
-            "input": 983010,
+            "input": 983040,
             "output": 65536
           },
           "modalities": {
@@ -41519,7 +40254,7 @@
           },
           "limit": {
             "context": 1048576,
-            "input": null,
+            "input": 983040,
             "output": 64000
           },
           "modalities": {
@@ -41682,9 +40417,9 @@
             "output_image": null
           },
           "limit": {
-            "context": 524288,
+            "context": 1048576,
             "input": null,
-            "output": 471859
+            "output": 524288
           },
           "modalities": {
             "input": [
@@ -41700,8 +40435,8 @@
         "thinkingmachines/inkling-2-mini": {
           "id": "thinkingmachines/inkling-2-mini",
           "display_name": "Inkling 2 Mini",
-          "release_date": "2026-11-21",
-          "last_updated": "2026-11-21",
+          "release_date": "2026-11-20",
+          "last_updated": "2026-11-20",
           "metadata": {
             "reasoning": true,
             "tool_call": true,
@@ -41725,9 +40460,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0750",
-            "output": "0.3000",
-            "cache_read": "0.0150",
+            "input": "0.0600",
+            "output": "0.2400",
+            "cache_read": "0.0120",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -41775,8 +40510,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.3000",
-            "output": "1.0000",
+            "input": "0.1500",
+            "output": "0.5000",
             "cache_read": "0.0300",
             "cache_write": null,
             "input_audio": null,
@@ -41786,7 +40521,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -41850,117 +40585,38 @@
             ]
           }
         },
-        "unbiased/pareto-26.10": {
-          "id": "unbiased/pareto-26.10",
-          "display_name": "Pareto 26.10",
-          "release_date": "2026-10-15",
-          "last_updated": "2026-10-15",
+        "tngtech/deepseek-r1t2-chimera": {
+          "id": "tngtech/deepseek-r1t2-chimera",
+          "display_name": "DeepSeek R1T2 Chimera",
+          "release_date": "2025-07-08",
+          "last_updated": "2025-07-08",
           "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": true,
+            "reasoning": true,
+            "tool_call": false,
+            "structured_output": true,
+            "attachment": false,
             "temperature": true,
-            "knowledge": null,
+            "knowledge": "2024-07-31",
             "reasoning_options": []
           },
           "cost": {
             "conditions": {},
-            "input": "0.8000",
-            "output": "3.2000",
-            "cache_read": "0.0300",
+            "input": "1.0000",
+            "output": "2.6250",
+            "cache_read": "0.0200",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
             "output_image": null
           },
           "limit": {
-            "context": 1048576,
+            "context": 131072,
             "input": null,
-            "output": 131072
+            "output": 32768
           },
           "modalities": {
             "input": [
-              "text",
-              "image"
-            ],
-            "output": [
               "text"
-            ]
-          }
-        },
-        "unbiased/pareto-26.10-preview": {
-          "id": "unbiased/pareto-26.10-preview",
-          "display_name": "Pareto 26.10 Preview",
-          "release_date": "2026-10-01",
-          "last_updated": "2026-10-01",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.8000",
-            "output": "3.2000",
-            "cache_read": "0.0300",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1048576,
-            "input": null,
-            "output": 131072
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "unbiased/pareto-26.9": {
-          "id": "unbiased/pareto-26.9",
-          "display_name": "Pareto 26.9",
-          "release_date": "2026-10-13",
-          "last_updated": "2026-10-13",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "2.5000",
-            "output": "7.5000",
-            "cache_read": "0.2500",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 262144,
-            "input": null,
-            "output": 131072
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
             ],
             "output": [
               "text"
@@ -42005,6 +40661,57 @@
             ]
           }
         },
+        "upstage/solar-mini-4-5": {
+          "id": "upstage/solar-mini-4-5",
+          "display_name": "Solar Mini 4.5 (Preview)",
+          "release_date": "2026-11-24",
+          "last_updated": "2026-11-24",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": false,
+            "temperature": true,
+            "knowledge": null,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.0100",
+            "output": "0.0400",
+            "cache_read": "0.0010",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 524288,
+            "input": null,
+            "output": 131072
+          },
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "upstage/solar-mini4": {
           "id": "upstage/solar-mini4",
           "display_name": "Solar Mini 4",
@@ -42037,6 +40744,57 @@
             "input": "0.0500",
             "output": "0.2000",
             "cache_read": "0.0050",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 524288,
+            "input": null,
+            "output": 131072
+          },
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "upstage/solar-pro-4-contributor": {
+          "id": "upstage/solar-pro-4-contributor",
+          "display_name": "Solar Pro 4 Contributor",
+          "release_date": "2026-11-24",
+          "last_updated": "2026-11-24",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": false,
+            "temperature": true,
+            "knowledge": null,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.0900",
+            "output": "0.3600",
+            "cache_read": "0.0180",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -42303,7 +41061,7 @@
           "limit": {
             "context": 1000000,
             "input": null,
-            "output": 900000
+            "output": 30000
           },
           "modalities": {
             "input": [
@@ -42361,7 +41119,7 @@
           "limit": {
             "context": 500000,
             "input": null,
-            "output": 450000
+            "output": 500000
           },
           "modalities": {
             "input": [
@@ -42420,7 +41178,7 @@
           "limit": {
             "context": 500000,
             "input": null,
-            "output": 450000
+            "output": 500000
           },
           "modalities": {
             "input": [
@@ -42479,100 +41237,13 @@
           "limit": {
             "context": 500000,
             "input": null,
-            "output": 450000
+            "output": 500000
           },
           "modalities": {
             "input": [
               "text",
               "image",
               "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "xiaomi/mimo-v2.5": {
-          "id": "xiaomi/mimo-v2.5",
-          "display_name": "MiMo-V2.5",
-          "release_date": "2026-04-22",
-          "last_updated": "2026-04-22",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": "2024-12",
-            "reasoning_options": [
-              {
-                "type": "toggle"
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.4000",
-            "output": "2.0000",
-            "cache_read": "0.0800",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1000000,
-            "input": null,
-            "output": 65536
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "audio",
-              "video"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "xiaomi/mimo-v2.5-pro": {
-          "id": "xiaomi/mimo-v2.5-pro",
-          "display_name": "MiMo-V2.5-Pro",
-          "release_date": "2026-04-22",
-          "last_updated": "2026-04-22",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": false,
-            "temperature": true,
-            "knowledge": "2024-12",
-            "reasoning_options": [
-              {
-                "type": "toggle"
-              }
-            ]
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.4800",
-            "output": "1.8000",
-            "cache_read": "0.0960",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 262144,
-            "input": null,
-            "output": 235929
-          },
-          "modalities": {
-            "input": [
-              "text"
             ],
             "output": [
               "text"
@@ -42611,6 +41282,51 @@
             "context": 1048576,
             "input": null,
             "output": 131072
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image",
+              "audio",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "xiaomi/mimo-v2.6-flash-mopd": {
+          "id": "xiaomi/mimo-v2.6-flash-mopd",
+          "display_name": "MiMo-V2.6-Flash-MOPD",
+          "release_date": "2026-09-27",
+          "last_updated": "2026-09-27",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": true,
+            "temperature": true,
+            "knowledge": null,
+            "reasoning_options": [
+              {
+                "type": "toggle"
+              }
+            ]
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.5000",
+            "output": "1.0000",
+            "cache_read": "0.0500",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 1048576,
+            "input": null,
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -42672,8 +41388,8 @@
         "xiaomi/mimo-v2.6-pro-ultraspeed": {
           "id": "xiaomi/mimo-v2.6-pro-ultraspeed",
           "display_name": "MiMo-V2.6-Pro-UltraSpeed",
-          "release_date": "2026-09-21",
-          "last_updated": "2026-09-21",
+          "release_date": "2026-09-22",
+          "last_updated": "2026-09-22",
           "metadata": {
             "reasoning": true,
             "tool_call": true,
@@ -42776,9 +41492,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.1300",
-            "output": "0.8500",
-            "cache_read": "0.0250",
+            "input": "0.2000",
+            "output": "1.1000",
+            "cache_read": "0.0300",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -42870,7 +41586,7 @@
             "output_image": null
           },
           "limit": {
-            "context": 204800,
+            "context": 202752,
             "input": null,
             "output": 131072
           },
@@ -42905,7 +41621,7 @@
             "conditions": {},
             "input": "0.3000",
             "output": "0.9000",
-            "cache_read": "0.0550",
+            "cache_read": "0.0500",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -42998,9 +41714,9 @@
             "output_image": null
           },
           "limit": {
-            "context": 200000,
+            "context": 131072,
             "input": null,
-            "output": 117964
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -43115,9 +41831,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "1.1900",
-            "output": "3.7400",
-            "cache_read": "0.6000",
+            "input": "1.4000",
+            "output": "4.4000",
+            "cache_read": "0.2600",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -43162,9 +41878,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.6200",
-            "output": "2.4200",
-            "cache_read": "0.1400",
+            "input": "0.0070",
+            "output": "6.8000",
+            "cache_read": "0.0060",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -43173,7 +41889,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -43220,7 +41936,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -43256,8 +41972,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0399",
-            "output": "0.0784",
+            "input": "0.1500",
+            "output": "0.5000",
             "cache_read": "0.0300",
             "cache_write": null,
             "input_audio": null,
@@ -43331,7 +42047,7 @@
         },
         "z-ai/glm-5.3-flashx-legal": {
           "id": "z-ai/glm-5.3-flashx-legal",
-          "display_name": "GLM 5.3 FlashX Legal",
+          "display_name": "GLM-5.3-FlashX-Legal",
           "release_date": "2026-11-02",
           "last_updated": "2026-11-02",
           "metadata": {
@@ -43758,9 +42474,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.1188",
+            "input": "0.0999",
             "output": "5.0000",
-            "cache_read": "0.1200",
+            "cache_read": "0.0999",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -43806,8 +42522,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0440",
-            "output": "0.1320",
+            "input": "0.0453",
+            "output": "0.1360",
             "cache_read": "0.0014",
             "cache_write": null,
             "input_audio": null,
@@ -43970,9 +42686,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.1824",
-            "output": "11.0055",
-            "cache_read": "0.1800",
+            "input": "0.1453",
+            "output": "12.2894",
+            "cache_read": "0.1400",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -44287,45 +43003,6 @@
             ]
           }
         },
-        "~unbiased/pareto-latest": {
-          "id": "~unbiased/pareto-latest",
-          "display_name": "Pareto Latest",
-          "release_date": "2026-10-13",
-          "last_updated": "2026-10-13",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": true,
-            "temperature": true,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.8000",
-            "output": "3.2000",
-            "cache_read": "0.0300",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1048576,
-            "input": null,
-            "output": 131072
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "~x-ai/grok-latest": {
           "id": "~x-ai/grok-latest",
           "display_name": "Grok Latest",
@@ -44410,8 +43087,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0399",
-            "output": "0.0784",
+            "input": "0.0356",
+            "output": "0.0815",
             "cache_read": "0.0300",
             "cache_write": null,
             "input_audio": null,

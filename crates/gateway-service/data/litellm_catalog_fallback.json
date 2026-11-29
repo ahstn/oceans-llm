@@ -1,9 +1,9 @@
 {
   "metadata": {
     "source": "vendored_litellm",
-    "etag": "\"5210955656eb727bcb7a0839ead18b544bb8dbd9b2148fff8eaa7a02a9d5ff47\"",
-    "fetched_at": "2026-11-22T10:24:58.629483Z",
-    "checksum": "421f1e943585e8dc71faa07c0974b87c7485b9c6d48a89305f6e1496963ccf89"
+    "etag": "\"921373a3dca07eb45c8ed2af0e10d8a041dd5864edf2d2d378328c3bee52442a\"",
+    "fetched_at": "2026-11-29T21:18:20.869982Z",
+    "checksum": "985e04f51314d7a8b477cc3d9946dbd2da998578524a22b26dc71758ca18c77b"
   },
   "providers": {
     "amazon-bedrock": {
@@ -35705,6 +35705,51 @@
             ]
           }
         },
+        "us-gov.openai.gpt-5.6-cyber": {
+          "id": "us-gov.openai.gpt-5.6-cyber",
+          "display_name": "us-gov.openai.gpt-5.6-cyber",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "16.8750",
+            "output": "101.2500",
+            "cache_read": "1.6875",
+            "cache_write": "21.0938",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "us-gov.openai.gpt-5.6-luna": {
           "id": "us-gov.openai.gpt-5.6-luna",
           "display_name": "us-gov.openai.gpt-5.6-luna",
@@ -45704,6 +45749,61 @@
             ]
           }
         },
+        "gemini-4-neon-cyber-permissive": {
+          "id": "gemini-4-neon-cyber-permissive",
+          "display_name": "gemini-4-neon-cyber-permissive",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": false,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "3.0000",
+            "output": "15.0000",
+            "cache_read": "0.1500",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "service_tiers": {
+              "priority": {
+                "input": "5.4000",
+                "output": "27.0000",
+                "cache_read": "0.2700",
+                "cache_write": null
+              }
+            }
+          },
+          "limit": {
+            "context": null,
+            "input": 1048576,
+            "output": 1048576
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image",
+              "audio",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "gemini-embedding-2": {
           "id": "gemini-embedding-2",
           "display_name": "gemini-embedding-2",
@@ -50135,7 +50235,7 @@
           },
           "limit": {
             "context": null,
-            "input": 400000,
+            "input": 272000,
             "output": 128000
           },
           "modalities": {
@@ -55123,6 +55223,77 @@
             ]
           }
         },
+        "gpt-6-astra-healthcare": {
+          "id": "gpt-6-astra-healthcare",
+          "display_name": "gpt-6-astra-healthcare",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": false,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "10.0000",
+            "output": "50.0000",
+            "cache_read": "1.0000",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "20.0000",
+                "output": "75.0000",
+                "cache_read": "2.0000",
+                "cache_write": null
+              }
+            ],
+            "service_tiers": {
+              "priority": {
+                "input": "20.0000",
+                "output": "100.0000",
+                "cache_read": "2.0000",
+                "cache_write": null,
+                "context_tiers": [
+                  {
+                    "above_input_tokens": 272000,
+                    "input": "40.0000",
+                    "output": "150.0000",
+                    "cache_read": "4.0000",
+                    "cache_write": null
+                  }
+                ]
+              }
+            }
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "gpt-6-astra-law": {
           "id": "gpt-6-astra-law",
           "display_name": "gpt-6-astra-law",
@@ -55553,6 +55724,77 @@
             ]
           }
         },
+        "gpt-6.1-sol-healthcare": {
+          "id": "gpt-6.1-sol-healthcare",
+          "display_name": "gpt-6.1-sol-healthcare",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": false,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.0000",
+            "output": "10.0000",
+            "cache_read": "0.1000",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "4.0000",
+                "output": "15.0000",
+                "cache_read": "0.2000",
+                "cache_write": null
+              }
+            ],
+            "service_tiers": {
+              "priority": {
+                "input": "4.0000",
+                "output": "20.0000",
+                "cache_read": "0.2000",
+                "cache_write": null,
+                "context_tiers": [
+                  {
+                    "above_input_tokens": 272000,
+                    "input": "8.0000",
+                    "output": "30.0000",
+                    "cache_read": "0.4000",
+                    "cache_write": null
+                  }
+                ]
+              }
+            }
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "gpt-6.1-terra": {
           "id": "gpt-6.1-terra",
           "display_name": "gpt-6.1-terra",
@@ -55725,6 +55967,77 @@
             ]
           }
         },
+        "gpt-6.2-astra-healthcare": {
+          "id": "gpt-6.2-astra-healthcare",
+          "display_name": "gpt-6.2-astra-healthcare",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": false,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "8.0000",
+            "output": "40.0000",
+            "cache_read": "0.4000",
+            "cache_write": "10.0000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "16.0000",
+                "output": "60.0000",
+                "cache_read": "0.8000",
+                "cache_write": "20.0000"
+              }
+            ],
+            "service_tiers": {
+              "priority": {
+                "input": "16.0000",
+                "output": "80.0000",
+                "cache_read": "0.8000",
+                "cache_write": null,
+                "context_tiers": [
+                  {
+                    "above_input_tokens": 272000,
+                    "input": "32.0000",
+                    "output": "120.0000",
+                    "cache_read": "1.6000",
+                    "cache_write": null
+                  }
+                ]
+              }
+            }
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "gpt-6.2-astra-law": {
           "id": "gpt-6.2-astra-law",
           "display_name": "gpt-6.2-astra-law",
@@ -55845,6 +56158,77 @@
                     "output": "45.0000",
                     "cache_read": "0.6000",
                     "cache_write": "15.0000"
+                  }
+                ]
+              }
+            }
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "gpt-6.2-sol-healthcare": {
+          "id": "gpt-6.2-sol-healthcare",
+          "display_name": "gpt-6.2-sol-healthcare",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": false,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.0000",
+            "output": "10.0000",
+            "cache_read": "0.1000",
+            "cache_write": "2.5000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "4.0000",
+                "output": "15.0000",
+                "cache_read": "0.2000",
+                "cache_write": "5.0000"
+              }
+            ],
+            "service_tiers": {
+              "priority": {
+                "input": "4.0000",
+                "output": "20.0000",
+                "cache_read": "0.2000",
+                "cache_write": null,
+                "context_tiers": [
+                  {
+                    "above_input_tokens": 272000,
+                    "input": "8.0000",
+                    "output": "30.0000",
+                    "cache_read": "0.4000",
+                    "cache_write": null
                   }
                 ]
               }

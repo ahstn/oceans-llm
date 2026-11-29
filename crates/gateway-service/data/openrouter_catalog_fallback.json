@@ -2,8 +2,8 @@
   "metadata": {
     "source": "vendored_openrouter",
     "etag": null,
-    "fetched_at": "2026-11-23T01:01:37.766684772Z",
-    "checksum": "dab856f3f485593b88c6aeb47d3fdf7c5f5c6afceaf5640ce0d2cef9c41aac10"
+    "fetched_at": "2026-11-29T21:18:21.310042Z",
+    "checksum": "05b71c7b6cb76159ff482d3ef944c98eb164884f58f95aa0f01b920f9a4da831"
   },
   "providers": {
     "openrouter": {
@@ -705,6 +705,44 @@
             ],
             "output": [
               "embeddings"
+            ]
+          }
+        },
+        "antdigital/lingdt-decision-fast-1.0:free": {
+          "id": "antdigital/lingdt-decision-fast-1.0:free",
+          "display_name": "Ant Digital: LingDT Decision Fast 1.0 (free)",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": false,
+            "tool_call": false,
+            "structured_output": false,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.0000",
+            "output": "0.0000",
+            "cache_read": null,
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 32768,
+            "input": null,
+            "output": 29491
+          },
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "decisions"
             ]
           }
         },
@@ -3071,6 +3109,44 @@
             ]
           }
         },
+        "bytedance-seed/seed-tts-3-0": {
+          "id": "bytedance-seed/seed-tts-3-0",
+          "display_name": "ByteDance Seed: Seed-TTS 3.0",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": false,
+            "tool_call": false,
+            "structured_output": false,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "20.0000",
+            "output": "0.0000",
+            "cache_read": null,
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 0,
+            "input": null,
+            "output": 0
+          },
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "speech"
+            ]
+          }
+        },
         "bytedance-seed/seedream-4.5": {
           "id": "bytedance-seed/seedream-4.5",
           "display_name": "ByteDance Seed: Seedream 4.5",
@@ -3672,7 +3748,7 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0190",
+            "input": "0.0380",
             "output": "0.0000",
             "cache_read": null,
             "cache_write": null,
@@ -4477,8 +4553,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.5710",
-            "output": "2.2860",
+            "input": "0.5000",
+            "output": "2.1800",
             "cache_read": null,
             "cache_write": null,
             "input_audio": null,
@@ -4488,7 +4564,7 @@
           "limit": {
             "context": 163840,
             "input": null,
-            "output": 32000
+            "output": 147456
           },
           "modalities": {
             "input": [
@@ -4667,8 +4743,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0443",
-            "output": "0.3000",
+            "input": "0.0456",
+            "output": "0.2700",
             "cache_read": "0.0350",
             "cache_write": null,
             "input_audio": null,
@@ -4782,8 +4858,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.9000",
-            "output": "1.5000",
+            "input": "0.8900",
+            "output": "1.5069",
             "cache_read": "0.2000",
             "cache_write": null,
             "input_audio": null,
@@ -4820,9 +4896,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "1.3200",
-            "output": "3.9600",
-            "cache_read": "0.0440",
+            "input": "0.0999",
+            "output": "5.0000",
+            "cache_read": "0.0999",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -4831,7 +4907,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 393216
           },
           "modalities": {
             "input": [
@@ -4858,9 +4934,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0498",
-            "output": "0.1992",
-            "cache_read": "0.0010",
+            "input": "0.0510",
+            "output": "0.5670",
+            "cache_read": "0.0180",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -4869,7 +4945,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 393216
+            "output": 943718
           },
           "modalities": {
             "input": [
@@ -8604,7 +8680,7 @@
         },
         "heygen/heygen-decision-1": {
           "id": "heygen/heygen-decision-1",
-          "display_name": "HeyGen: HeyGen Decision",
+          "display_name": "HeyGen: HeyGen Decision 1",
           "release_date": "",
           "last_updated": "",
           "metadata": {
@@ -8645,7 +8721,7 @@
         },
         "heygen/heygen-decision-1-turbo": {
           "id": "heygen/heygen-decision-1-turbo",
-          "display_name": "HeyGen: HeyGen Decision Turbo",
+          "display_name": "HeyGen: HeyGen Decision 1 Turbo",
           "release_date": "",
           "last_updated": "",
           "metadata": {
@@ -8885,7 +8961,7 @@
           "metadata": {
             "reasoning": true,
             "tool_call": true,
-            "structured_output": false,
+            "structured_output": true,
             "attachment": null,
             "temperature": null,
             "knowledge": null,
@@ -9001,7 +9077,84 @@
           "metadata": {
             "reasoning": true,
             "tool_call": true,
-            "structured_output": false,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.0750",
+            "output": "0.2250",
+            "cache_read": "0.0150",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 1048576,
+            "input": null,
+            "output": 262144
+          },
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "inclusionai/ling-3.2-flash": {
+          "id": "inclusionai/ling-3.2-flash",
+          "display_name": "inclusionAI: Ling 3.2 Flash",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.3000",
+            "output": "0.9000",
+            "cache_read": "0.0600",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 1048576,
+            "input": null,
+            "output": 262144
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "inclusionai/lingsante-3.1-air-vl": {
+          "id": "inclusionai/lingsante-3.1-air-vl",
+          "display_name": "inclusionAI: LingSante 3.1 Air VL",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
             "attachment": null,
             "temperature": null,
             "knowledge": null,
@@ -9018,47 +9171,9 @@
             "output_image": null
           },
           "limit": {
-            "context": 1000000,
+            "context": 131072,
             "input": null,
-            "output": 262144
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "inclusionai/ling-3.2-flash:free": {
-          "id": "inclusionai/ling-3.2-flash:free",
-          "display_name": "inclusionAI: Ling 3.2 Flash (free)",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.0000",
-            "output": "0.0000",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1048576,
-            "input": null,
-            "output": 262144
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -9555,45 +9670,6 @@
             ]
           }
         },
-        "liquid/d1.1": {
-          "id": "liquid/d1.1",
-          "display_name": "LiquidAI: d1.1",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": false,
-            "structured_output": false,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.0200",
-            "output": "0.0000",
-            "cache_read": "0.0200",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 65536,
-            "input": null,
-            "output": 58982
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "decisions"
-            ]
-          }
-        },
         "liquid/d1.2": {
           "id": "liquid/d1.2",
           "display_name": "LiquidAI: d1.2",
@@ -9878,9 +9954,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0200",
-            "output": "0.0400",
-            "cache_read": null,
+            "input": "0.0500",
+            "output": "0.0800",
+            "cache_read": "0.0250",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -9889,7 +9965,7 @@
           "limit": {
             "context": 131072,
             "input": null,
-            "output": 16384
+            "output": 117964
           },
           "modalities": {
             "input": [
@@ -9954,9 +10030,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.7100",
-            "output": "0.7100",
-            "cache_read": "0.7100",
+            "input": "0.5900",
+            "output": "0.7900",
+            "cache_read": "0.2950",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -9965,7 +10041,7 @@
           "limit": {
             "context": 131072,
             "input": null,
-            "output": 115200
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -10151,8 +10227,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.3500",
-            "output": "1.5000",
+            "input": "0.3000",
+            "output": "1.2000",
             "cache_read": "0.0400",
             "cache_write": null,
             "input_audio": null,
@@ -10162,7 +10238,7 @@
           "limit": {
             "context": 131072,
             "input": null,
-            "output": 117964
+            "output": 16384
           },
           "modalities": {
             "input": [
@@ -10582,96 +10658,6 @@
             ],
             "output": [
               "text"
-            ]
-          }
-        },
-        "microsoft/mai-image-2.5": {
-          "id": "microsoft/mai-image-2.5",
-          "display_name": "Microsoft AI: MAI-Image-2.5",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": false,
-            "structured_output": false,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": [],
-            "api_endpoints": {
-              "chat_completions": false,
-              "responses": false,
-              "embeddings": false,
-              "images": true
-            }
-          },
-          "cost": {
-            "conditions": {},
-            "input": "5.0000",
-            "output": "0.0000",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": "47.0000"
-          },
-          "limit": {
-            "context": 4096,
-            "input": null,
-            "output": 1024
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "image"
-            ]
-          }
-        },
-        "microsoft/mai-image-2.5-pro": {
-          "id": "microsoft/mai-image-2.5-pro",
-          "display_name": "Microsoft AI: MAI-Image-2.5 Pro",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": false,
-            "structured_output": false,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": [],
-            "api_endpoints": {
-              "chat_completions": false,
-              "responses": false,
-              "embeddings": false,
-              "images": true
-            }
-          },
-          "cost": {
-            "conditions": {},
-            "input": "5.0000",
-            "output": "0.0000",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": "108.0000"
-          },
-          "limit": {
-            "context": 4096,
-            "input": null,
-            "output": 1024
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "image"
             ]
           }
         },
@@ -11423,18 +11409,18 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.2700",
-            "output": "0.9500",
-            "cache_read": "0.0300",
+            "input": "0.3000",
+            "output": "1.2000",
+            "cache_read": "0.0600",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
             "output_image": null
           },
           "limit": {
-            "context": 198000,
+            "context": 65536,
             "input": null,
-            "output": 32768
+            "output": 58982
           },
           "modalities": {
             "input": [
@@ -11718,6 +11704,45 @@
             ]
           }
         },
+        "mistralai/codestral-2508:batch": {
+          "id": "mistralai/codestral-2508:batch",
+          "display_name": "Mistral: Codestral 2508 (batch)",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": false,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.1500",
+            "output": "0.4500",
+            "cache_read": "0.0150",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 256000,
+            "input": null,
+            "output": 204800
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "pdf"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "mistralai/codestral-embed-2505": {
           "id": "mistralai/codestral-embed-2505",
           "display_name": "Mistral: Codestral Embed 2505",
@@ -11912,6 +11937,45 @@
             ]
           }
         },
+        "mistralai/ministral-8b-2512:batch": {
+          "id": "mistralai/ministral-8b-2512:batch",
+          "display_name": "Mistral: Ministral 3 8B 2512 (batch)",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": false,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.0750",
+            "output": "0.0750",
+            "cache_read": "0.0075",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 262144,
+            "input": null,
+            "output": 209715
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "mistralai/mistral-embed-2312": {
           "id": "mistralai/mistral-embed-2312",
           "display_name": "Mistral: Mistral Embed 2312",
@@ -12068,6 +12132,46 @@
             ]
           }
         },
+        "mistralai/mistral-large-2512:batch": {
+          "id": "mistralai/mistral-large-2512:batch",
+          "display_name": "Mistral: Mistral Large 3 2512 (batch)",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": false,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.2500",
+            "output": "0.7500",
+            "cache_read": "0.0250",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 262144,
+            "input": null,
+            "output": 209715
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image",
+              "pdf"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "mistralai/mistral-large-4-0": {
           "id": "mistralai/mistral-large-4-0",
           "display_name": "Mistral: Mistral Large 4",
@@ -12101,46 +12205,6 @@
             "input": [
               "text",
               "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "mistralai/mistral-medium-3": {
-          "id": "mistralai/mistral-medium-3",
-          "display_name": "Mistral: Mistral Medium 3",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.4400",
-            "output": "2.2000",
-            "cache_read": "0.0440",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 131072,
-            "input": null,
-            "output": 104857
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
             ],
             "output": [
               "text"
@@ -12215,46 +12279,6 @@
             "context": 262144,
             "input": null,
             "output": 209715
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "mistralai/mistral-medium-3.1": {
-          "id": "mistralai/mistral-medium-3.1",
-          "display_name": "Mistral: Mistral Medium 3.1",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.4400",
-            "output": "2.2000",
-            "cache_read": "0.0440",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 131072,
-            "input": null,
-            "output": 104857
           },
           "modalities": {
             "input": [
@@ -12401,6 +12425,45 @@
             "input": "0.1500",
             "output": "0.6000",
             "cache_read": "0.0150",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 262144,
+            "input": null,
+            "output": 209715
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "mistralai/mistral-small-2603:batch": {
+          "id": "mistralai/mistral-small-2603:batch",
+          "display_name": "Mistral: Mistral Small 4 (batch)",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.0750",
+            "output": "0.3000",
+            "cache_read": "0.0075",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -13342,44 +13405,6 @@
             ]
           }
         },
-        "moonshotai/kimi-k2": {
-          "id": "moonshotai/kimi-k2",
-          "display_name": "MoonshotAI: Kimi K2 0711",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.5700",
-            "output": "2.3000",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 131072,
-            "input": null,
-            "output": 98304
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "moonshotai/kimi-k2-0905": {
           "id": "moonshotai/kimi-k2-0905",
           "display_name": "MoonshotAI: Kimi K2 0905",
@@ -13418,44 +13443,6 @@
             ]
           }
         },
-        "moonshotai/kimi-k2-thinking": {
-          "id": "moonshotai/kimi-k2-thinking",
-          "display_name": "MoonshotAI: Kimi K2 Thinking",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.6000",
-            "output": "2.5000",
-            "cache_read": "0.1500",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 262144,
-            "input": null,
-            "output": 98304
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "moonshotai/kimi-k2.5": {
           "id": "moonshotai/kimi-k2.5",
           "display_name": "MoonshotAI: Kimi K2.5",
@@ -13472,9 +13459,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.5000",
-            "output": "2.5000",
-            "cache_read": "0.1500",
+            "input": "0.6000",
+            "output": "3.0000",
+            "cache_read": null,
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -13483,7 +13470,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -13629,9 +13616,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.2403",
-            "output": "8.4023",
-            "cache_read": "0.2000",
+            "input": "0.2530",
+            "output": "8.8000",
+            "cache_read": "0.1800",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -14443,7 +14430,7 @@
           "cost": {
             "conditions": {},
             "input": "0.5000",
-            "output": "2.2000",
+            "output": "2.1500",
             "cache_read": "0.1000",
             "cache_write": null,
             "input_audio": null,
@@ -14453,7 +14440,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 16384
+            "output": 235929
           },
           "modalities": {
             "input": [
@@ -14789,7 +14776,7 @@
           "cost": {
             "conditions": {},
             "input": "0.1500",
-            "output": "0.4700",
+            "output": "0.4500",
             "cache_read": "0.0200",
             "cache_write": null,
             "input_audio": null,
@@ -14799,7 +14786,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 943718
+            "output": 131072
           },
           "modalities": {
             "input": [
@@ -19320,9 +19307,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0300",
-            "output": "0.1300",
-            "cache_read": "0.0300",
+            "input": "0.0750",
+            "output": "0.3000",
+            "cache_read": "0.0375",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -19331,7 +19318,7 @@
           "limit": {
             "context": 131072,
             "input": null,
-            "output": 117964
+            "output": 65536
           },
           "modalities": {
             "input": [
@@ -20344,7 +20331,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 131072
+            "output": 943718
           },
           "modalities": {
             "input": [
@@ -20383,7 +20370,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 131072
+            "output": 943718
           },
           "modalities": {
             "input": [
@@ -21543,44 +21530,6 @@
             ]
           }
         },
-        "qwen/qwen3-235b-a22b-thinking-2507": {
-          "id": "qwen/qwen3-235b-a22b-thinking-2507",
-          "display_name": "Qwen: Qwen3 235B A22B Thinking 2507",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.4500",
-            "output": "3.5000",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 128000,
-            "input": null,
-            "output": 16384
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "qwen/qwen3-30b-a3b": {
           "id": "qwen/qwen3-30b-a3b",
           "display_name": "Qwen: Qwen3 30B A3B",
@@ -22404,9 +22353,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.4500",
-            "output": "3.0000",
-            "cache_read": "0.2200",
+            "input": "0.5000",
+            "output": "3.6000",
+            "cache_read": "0.3000",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -22415,7 +22364,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 81920
+            "output": 235929
           },
           "modalities": {
             "input": [
@@ -22444,9 +22393,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.1700",
-            "output": "0.2500",
-            "cache_read": null,
+            "input": "0.0780",
+            "output": "0.1140",
+            "cache_read": "0.0700",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -22455,7 +22404,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 40960
           },
           "modalities": {
             "input": [
@@ -22644,9 +22593,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0500",
-            "output": "0.7000",
-            "cache_read": "0.0250",
+            "input": "0.1000",
+            "output": "0.8900",
+            "cache_read": "0.0350",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -22929,9 +22878,9 @@
             "output_image": null
           },
           "limit": {
-            "context": 1048576,
+            "context": 1000000,
             "input": null,
-            "output": 65536
+            "output": 900000
           },
           "modalities": {
             "input": [
@@ -22958,9 +22907,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0350",
-            "output": "1.5000",
-            "cache_read": "0.0175",
+            "input": "0.0600",
+            "output": "1.9600",
+            "cache_read": "0.0590",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -22969,7 +22918,7 @@
           "limit": {
             "context": 1024000,
             "input": null,
-            "output": 131072
+            "output": 235929
           },
           "modalities": {
             "input": [
@@ -23840,50 +23789,6 @@
             ]
           }
         },
-        "recraft/recraft-v4.1-flash-v2:free": {
-          "id": "recraft/recraft-v4.1-flash-v2:free",
-          "display_name": "Recraft: Recraft V4.1 Flash V2 (free)",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": false,
-            "structured_output": false,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": [],
-            "api_endpoints": {
-              "chat_completions": false,
-              "responses": false,
-              "embeddings": false,
-              "images": true
-            }
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.0000",
-            "output": "0.0000",
-            "cache_read": null,
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 65536,
-            "input": null,
-            "output": 58982
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "image"
-            ]
-          }
-        },
         "recraft/recraft-v4.1-pro": {
           "id": "recraft/recraft-v4.1-pro",
           "display_name": "Recraft: Recraft V4.1 Pro",
@@ -24163,9 +24068,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.2500",
+            "input": "0.3000",
             "output": "1.0000",
-            "cache_read": "0.0500",
+            "cache_read": "0.0400",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -24174,7 +24079,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 131072
+            "output": 943718
           },
           "modalities": {
             "input": [
@@ -25480,7 +25385,7 @@
             "output_image": null
           },
           "limit": {
-            "context": 262144,
+            "context": 256000,
             "input": null,
             "output": 230400
           },
@@ -25793,9 +25698,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.1400",
-            "output": "0.5800",
-            "cache_read": "0.0350",
+            "input": "0.0825",
+            "output": "0.3300",
+            "cache_read": "0.0206",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -25804,7 +25709,7 @@
           "limit": {
             "context": 262144,
             "input": null,
-            "output": 235929
+            "output": 128000
           },
           "modalities": {
             "input": [
@@ -25909,9 +25814,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.8340",
-            "output": "2.5010",
-            "cache_read": "0.0420",
+            "input": "0.7506",
+            "output": "2.2509",
+            "cache_read": "0.0378",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -26146,7 +26051,7 @@
             "output_image": null
           },
           "limit": {
-            "context": 524288,
+            "context": 1048576,
             "input": null,
             "output": 471859
           },
@@ -26177,9 +26082,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0750",
-            "output": "0.3000",
-            "cache_read": "0.0150",
+            "input": "0.0600",
+            "output": "0.2400",
+            "cache_read": "0.0120",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -26216,8 +26121,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.3000",
-            "output": "1.0000",
+            "input": "0.1500",
+            "output": "0.5000",
             "cache_read": "0.0300",
             "cache_write": null,
             "input_audio": null,
@@ -26313,6 +26218,44 @@
               "text",
               "image",
               "audio"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "tngtech/deepseek-r1t2-chimera": {
+          "id": "tngtech/deepseek-r1t2-chimera",
+          "display_name": "TNG: DeepSeek R1T2 Chimera",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": false,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "1.0000",
+            "output": "2.6250",
+            "cache_read": "0.0200",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 131072,
+            "input": null,
+            "output": 32768
+          },
+          "modalities": {
+            "input": [
+              "text"
             ],
             "output": [
               "text"
@@ -26477,123 +26420,6 @@
             ]
           }
         },
-        "unbiased/pareto-26.10": {
-          "id": "unbiased/pareto-26.10",
-          "display_name": "Pareto 26.10",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.8000",
-            "output": "3.2000",
-            "cache_read": "0.0300",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1048576,
-            "input": null,
-            "output": 131072
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "unbiased/pareto-26.10-preview": {
-          "id": "unbiased/pareto-26.10-preview",
-          "display_name": "Pareto 26.10 Preview",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.8000",
-            "output": "3.2000",
-            "cache_read": "0.0300",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1048576,
-            "input": null,
-            "output": 131072
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "unbiased/pareto-26.9": {
-          "id": "unbiased/pareto-26.9",
-          "display_name": "Pareto 26.9",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": false,
-            "tool_call": true,
-            "structured_output": false,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "2.5000",
-            "output": "7.5000",
-            "cache_read": "0.2500",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 262144,
-            "input": null,
-            "output": 131072
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "undi95/remm-slerp-l2-13b": {
           "id": "undi95/remm-slerp-l2-13b",
           "display_name": "ReMM SLERP 13B",
@@ -26708,6 +26534,44 @@
             ]
           }
         },
+        "upstage/solar-mini-4-5": {
+          "id": "upstage/solar-mini-4-5",
+          "display_name": "Upstage: Solar Mini 4.5 (Preview)",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.0100",
+            "output": "0.0400",
+            "cache_read": "0.0010",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 524288,
+            "input": null,
+            "output": 131072
+          },
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "upstage/solar-mini4": {
           "id": "upstage/solar-mini4",
           "display_name": "Upstage: Solar Mini 4",
@@ -26727,6 +26591,44 @@
             "input": "0.0500",
             "output": "0.2000",
             "cache_read": "0.0050",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 524288,
+            "input": null,
+            "output": 131072
+          },
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "upstage/solar-pro-4-contributor": {
+          "id": "upstage/solar-pro-4-contributor",
+          "display_name": "Upstage: Solar Pro 4 Contributor",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.0900",
+            "output": "0.3600",
+            "cache_read": "0.0180",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -27420,85 +27322,6 @@
             ]
           }
         },
-        "xiaomi/mimo-v2.5": {
-          "id": "xiaomi/mimo-v2.5",
-          "display_name": "Xiaomi: MiMo-V2.5",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.4000",
-            "output": "2.0000",
-            "cache_read": "0.0800",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 1000000,
-            "input": null,
-            "output": 65536
-          },
-          "modalities": {
-            "input": [
-              "text",
-              "audio",
-              "image",
-              "video"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "xiaomi/mimo-v2.5-pro": {
-          "id": "xiaomi/mimo-v2.5-pro",
-          "display_name": "Xiaomi: MiMo-V2.5-Pro",
-          "release_date": "",
-          "last_updated": "",
-          "metadata": {
-            "reasoning": true,
-            "tool_call": true,
-            "structured_output": true,
-            "attachment": null,
-            "temperature": null,
-            "knowledge": null,
-            "reasoning_options": []
-          },
-          "cost": {
-            "conditions": {},
-            "input": "0.4800",
-            "output": "1.8000",
-            "cache_read": "0.0960",
-            "cache_write": null,
-            "input_audio": null,
-            "output_audio": null,
-            "output_image": null
-          },
-          "limit": {
-            "context": 262144,
-            "input": null,
-            "output": 235929
-          },
-          "modalities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "xiaomi/mimo-v2.6-flash": {
           "id": "xiaomi/mimo-v2.6-flash",
           "display_name": "Xiaomi: MiMo-V2.6-Flash",
@@ -27527,6 +27350,47 @@
             "context": 1048576,
             "input": null,
             "output": 131072
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image",
+              "video",
+              "audio"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "xiaomi/mimo-v2.6-flash-mopd": {
+          "id": "xiaomi/mimo-v2.6-flash-mopd",
+          "display_name": "Xiaomi: MiMo-V2.6-Flash-MOPD",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.5000",
+            "output": "1.0000",
+            "cache_read": "0.0500",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": 1048576,
+            "input": null,
+            "output": 32768
           },
           "modalities": {
             "input": [
@@ -27676,9 +27540,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.1300",
-            "output": "0.8500",
-            "cache_read": "0.0250",
+            "input": "0.2000",
+            "output": "1.1000",
+            "cache_read": "0.0300",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -27762,7 +27626,7 @@
             "output_image": null
           },
           "limit": {
-            "context": 204800,
+            "context": 202752,
             "input": null,
             "output": 131072
           },
@@ -27793,7 +27657,7 @@
             "conditions": {},
             "input": "0.3000",
             "output": "0.9000",
-            "cache_read": "0.0550",
+            "cache_read": "0.0500",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -27878,7 +27742,7 @@
             "output_image": null
           },
           "limit": {
-            "context": 200000,
+            "context": 131072,
             "input": null,
             "output": 117964
           },
@@ -27983,9 +27847,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "1.1900",
-            "output": "3.7400",
-            "cache_read": "0.6000",
+            "input": "1.4000",
+            "output": "4.4000",
+            "cache_read": "0.2600",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -28021,9 +27885,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.6200",
-            "output": "2.4200",
-            "cache_read": "0.1400",
+            "input": "0.0070",
+            "output": "6.8000",
+            "cache_read": "0.0060",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -28135,8 +27999,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0399",
-            "output": "0.0784",
+            "input": "0.1500",
+            "output": "0.5000",
             "cache_read": "0.0300",
             "cache_write": null,
             "input_audio": null,
@@ -28146,7 +28010,7 @@
           "limit": {
             "context": 1048576,
             "input": null,
-            "output": 131072
+            "output": 943717
           },
           "modalities": {
             "input": [
@@ -28610,9 +28474,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.1188",
+            "input": "0.0999",
             "output": "5.0000",
-            "cache_read": "0.1200",
+            "cache_read": "0.0999",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -28648,8 +28512,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0440",
-            "output": "0.1320",
+            "input": "0.0453",
+            "output": "0.1360",
             "cache_read": "0.0014",
             "cache_write": null,
             "input_audio": null,
@@ -28848,9 +28712,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.1824",
-            "output": "11.0055",
-            "cache_read": "0.1800",
+            "input": "0.1453",
+            "output": "12.2894",
+            "cache_read": "0.1400",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -29196,7 +29060,7 @@
           "last_updated": "",
           "metadata": {
             "reasoning": false,
-            "tool_call": true,
+            "tool_call": false,
             "structured_output": false,
             "attachment": null,
             "temperature": null,
@@ -29205,18 +29069,18 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.8000",
-            "output": "3.2000",
-            "cache_read": "0.0300",
+            "input": null,
+            "output": null,
+            "cache_read": null,
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
             "output_image": null
           },
           "limit": {
-            "context": 1048576,
+            "context": 262144,
             "input": null,
-            "output": 131072
+            "output": null
           },
           "modalities": {
             "input": [
@@ -29284,8 +29148,8 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.0399",
-            "output": "0.0784",
+            "input": "0.0356",
+            "output": "0.0815",
             "cache_read": "0.0300",
             "cache_write": null,
             "input_audio": null,

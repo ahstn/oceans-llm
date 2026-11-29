@@ -5,7 +5,7 @@
     "benchmark_source_url": "https://artificialanalysis.ai",
     "retrieved_via": "openrouter",
     "source_url": "https://openrouter.ai/api/v1/models?sort=intelligence-high-to-low&limit=200",
-    "updated_at": "2026-11-21T22:34:18Z"
+    "updated_at": "2026-11-29T21:18:18Z"
   },
   "models": {
     "amazon/nova-2-lite-v1": {
@@ -42,11 +42,11 @@
       "name": "Anthropic: Claude Fable 5.2",
       "canonical_slug": "anthropic/claude-fable-5.2-20261109",
       "artificial_analysis": {
-        "intelligence_index": 64.6,
+        "intelligence_index": 64.8,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-11T09:48:41Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "anthropic/claude-haiku-4.5": {
       "name": "Anthropic: Claude Haiku 4.5",
@@ -182,11 +182,11 @@
       "name": "Anthropic: Claude Sonnet 5.5",
       "canonical_slug": "anthropic/claude-sonnet-5.5-20260928",
       "artificial_analysis": {
-        "intelligence_index": 54.5,
+        "intelligence_index": 54.7,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-11T09:48:41Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "arcee-ai/trinity-large-thinking": {
       "name": "Arcee AI: Trinity Large Thinking",
@@ -352,11 +352,11 @@
       "name": "DeepSeek: DeepSeek V4.1 Flash 1017",
       "canonical_slug": "deepseek/deepseek-v4.1-flash-20261017",
       "artificial_analysis": {
-        "intelligence_index": 32.6,
+        "intelligence_index": 32.4,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-21T22:34:18Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "google/gemini-2.5-flash": {
       "name": "Google: Gemini 2.5 Flash",
@@ -452,51 +452,51 @@
       "name": "Google: Gemini 3.8 Flash",
       "canonical_slug": "google/gemini-3.8-flash-20260902",
       "artificial_analysis": {
-        "intelligence_index": 30.8,
+        "intelligence_index": 30.7,
         "coding_index": 76.3,
         "agentic_index": 40.2
       },
-      "updated_at": "2026-11-11T09:48:41Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "google/gemini-4-argon": {
       "name": "Google: Gemini 4 Argon",
       "canonical_slug": "google/gemini-4-argon-20261013",
       "artificial_analysis": {
-        "intelligence_index": 50.4,
+        "intelligence_index": 50.5,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-10-31T20:47:07Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "google/gemini-4-carbon": {
       "name": "Google: Gemini 4 Carbon",
       "canonical_slug": "google/gemini-4-carbon-20261110",
       "artificial_analysis": {
-        "intelligence_index": 60.0,
+        "intelligence_index": 60.1,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-11T09:48:41Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "google/gemini-4-hydrogen": {
       "name": "Google: Gemini 4 Hydrogen",
       "canonical_slug": "google/gemini-4-hydrogen-20261112",
       "artificial_analysis": {
-        "intelligence_index": 53.9,
+        "intelligence_index": 54.1,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-16T00:00:37Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "google/gemini-4-neon": {
       "name": "Google: Gemini 4 Neon",
       "canonical_slug": "google/gemini-4-neon-20261118",
       "artificial_analysis": {
-        "intelligence_index": 61.4,
+        "intelligence_index": 61.5,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-21T22:34:18Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "google/gemma-3-12b-it": {
       "name": "Google: Gemma 3 12B",
@@ -532,11 +532,11 @@
       "name": "Google: Gemma 4 26B A4B ",
       "canonical_slug": "google/gemma-4-26b-a4b-it-20260403",
       "artificial_analysis": {
-        "intelligence_index": 16.7,
+        "intelligence_index": 4.0,
         "coding_index": 39.3,
         "agentic_index": 2.9
       },
-      "updated_at": "2026-10-18T12:23:11Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "google/gemma-4-31b-it": {
       "name": "Google: Gemma 4 31B",
@@ -612,11 +612,11 @@
       "name": "inclusionAI: Ling 3.1 Flash",
       "canonical_slug": "inclusionai/ling-3.1-flash-20261002",
       "artificial_analysis": {
-        "intelligence_index": 29.6,
+        "intelligence_index": 29.7,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-16T00:00:37Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "liquid/lfm-2.5-2.6b": {
       "name": "LiquidAI: LFM2.5-2.6B",
@@ -692,11 +692,11 @@
       "name": "Meta: Muse Ember",
       "canonical_slug": "meta/muse-ember-20261109",
       "artificial_analysis": {
-        "intelligence_index": 36.0,
+        "intelligence_index": 36.1,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-21T22:34:18Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "meta/muse-glimmer-30b": {
       "name": "Meta: Muse Glimmer 30B",
@@ -752,11 +752,11 @@
       "name": "Meta: Muse Wonder",
       "canonical_slug": "meta/muse-wonder-20261012",
       "artificial_analysis": {
-        "intelligence_index": 43.6,
+        "intelligence_index": 43.7,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-11T09:48:41Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "minimax/minimax-m2": {
       "name": "MiniMax: MiniMax M2",
@@ -802,11 +802,11 @@
       "name": "MiniMax: MiniMax M3",
       "canonical_slug": "minimax/minimax-m3-20260531",
       "artificial_analysis": {
-        "intelligence_index": 18.9,
+        "intelligence_index": 19.0,
         "coding_index": 58.6,
         "agentic_index": 29.5
       },
-      "updated_at": "2026-11-11T09:48:41Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "minimax/minimax-m3.1-flash": {
       "name": "MiniMax: MiniMax M3.1 Flash",
@@ -962,11 +962,11 @@
       "name": "MoonshotAI: Kimi K3.1 Pro",
       "canonical_slug": "moonshotai/kimi-k3.1-pro-20261023",
       "artificial_analysis": {
-        "intelligence_index": 46.5,
+        "intelligence_index": 46.6,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-11T09:48:41Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "nvidia/nemotron-3-nano-30b-a3b": {
       "name": "NVIDIA: Nemotron 3 Nano 30B A3B",
@@ -1182,11 +1182,11 @@
       "name": "OpenAI: GPT-5.6 Terra",
       "canonical_slug": "openai/gpt-5.6-terra-20260709",
       "artificial_analysis": {
-        "intelligence_index": 32.3,
+        "intelligence_index": 32.2,
         "coding_index": 76.7,
         "agentic_index": 43.2
       },
-      "updated_at": "2026-11-11T09:48:41Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "openai/gpt-6-astra": {
       "name": "OpenAI: GPT-6 Astra",
@@ -1212,41 +1212,41 @@
       "name": "OpenAI: GPT-6 Sol",
       "canonical_slug": "openai/gpt-6-sol-20260922",
       "artificial_analysis": {
-        "intelligence_index": 44.2,
+        "intelligence_index": 44.1,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-11T09:48:41Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "openai/gpt-6.1-sol": {
       "name": "OpenAI: GPT-6.1 Sol",
       "canonical_slug": "openai/gpt-6.1-sol-20260929",
       "artificial_analysis": {
-        "intelligence_index": 54.6,
+        "intelligence_index": 54.7,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-11T09:48:41Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "openai/gpt-6.1-terra": {
       "name": "OpenAI: GPT-6.1 Terra",
       "canonical_slug": "openai/gpt-6.1-terra-20261026",
       "artificial_analysis": {
-        "intelligence_index": 51.3,
+        "intelligence_index": 51.4,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-11T09:48:41Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "openai/gpt-6.2-astra": {
       "name": "OpenAI: GPT-6.2 Astra",
       "canonical_slug": "openai/gpt-6.2-astra-20261117",
       "artificial_analysis": {
-        "intelligence_index": 62.1,
+        "intelligence_index": 62.2,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-21T22:34:18Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "openai/gpt-6.2-sol": {
       "name": "OpenAI: GPT-6.2 Sol",
@@ -1522,11 +1522,11 @@
       "name": "Qwen: Qwen3.8 Flash",
       "canonical_slug": "qwen/qwen3.8-flash-20260826",
       "artificial_analysis": {
-        "intelligence_index": 28.6,
+        "intelligence_index": 28.5,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-21T22:34:18Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "qwen/qwen3.8-max-0902": {
       "name": "Qwen: Qwen3.8 Max (0902)",
@@ -1542,11 +1542,11 @@
       "name": "Qwen: Qwen4 Max",
       "canonical_slug": "qwen/qwen4-max-20261115",
       "artificial_analysis": {
-        "intelligence_index": 42.9,
+        "intelligence_index": 42.8,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-21T22:34:18Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "reflection/beam-1.0-501b-a23b": {
       "name": "Reflection: Beam 1.0 501B A23B",
@@ -1632,11 +1632,11 @@
       "name": "Thinking Machines: Inkling 2 Small",
       "canonical_slug": "thinkingmachines/inkling-2-small-20261107",
       "artificial_analysis": {
-        "intelligence_index": 30.6,
+        "intelligence_index": 30.7,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-16T00:00:37Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "thinkingmachines/inkling-small": {
       "name": "Thinking Machines: Inkling Small",
@@ -1722,11 +1722,11 @@
       "name": "SpaceXSI: Grok 4.7",
       "canonical_slug": "x-ai/grok-4.7-20260916",
       "artificial_analysis": {
-        "intelligence_index": 35.5,
+        "intelligence_index": 35.4,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-11-11T09:48:41Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "x-ai/grok-build-0.1": {
       "name": "SpaceXAI: Grok Build 0.1",
@@ -1762,11 +1762,11 @@
       "name": "Xiaomi: MiMo-V2.6-Flash",
       "canonical_slug": "xiaomi/mimo-v2.6-flash-20260921",
       "artificial_analysis": {
-        "intelligence_index": 26.7,
+        "intelligence_index": 26.8,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-10-31T20:47:07Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "xiaomi/mimo-v2.6-pro": {
       "name": "Xiaomi: MiMo-V2.6-Pro",
@@ -1862,21 +1862,21 @@
       "name": "Z.ai: GLM 5.3",
       "canonical_slug": "z-ai/glm-5.3-20260816",
       "artificial_analysis": {
-        "intelligence_index": 31.7,
+        "intelligence_index": 31.6,
         "coding_index": 74.8,
         "agentic_index": 53.1
       },
-      "updated_at": "2026-10-31T20:47:07Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "z-ai/glm-5.3-flash": {
       "name": "Z.ai: GLM 5.3 Flash",
       "canonical_slug": "z-ai/glm-5.3-flash-20260826",
       "artificial_analysis": {
-        "intelligence_index": 27.8,
+        "intelligence_index": 27.7,
         "coding_index": 71.5,
         "agentic_index": 50.9
       },
-      "updated_at": "2026-10-31T20:47:07Z"
+      "updated_at": "2026-11-29T21:18:18Z"
     },
     "z-ai/glm-5v-turbo": {
       "name": "Z.ai: GLM 5V Turbo",
