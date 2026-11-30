@@ -24,11 +24,11 @@
     "typebox": "1.4.7"
   },
   "devDependencies": {
-    "@types/node": "26.6.6",
-    "bun-types": "1.4.4",
+    "@types/node": "26.6.11",
+    "bun-types": "1.4.5",
     "typescript": "7.0.2",
-    "oxlint": "1.93.0",
-    "oxfmt": "0.78.0",
-    "oxlint-tsgolint": "7.0.2007"
+    "oxlint": "1.95.0",
+    "oxfmt": "0.80.0",
+    "oxlint-tsgolint": "7.0.2009"
   }
 }
