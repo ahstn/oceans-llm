@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 
+import { preloadChartKit } from '@/lib/chart-kit'
 import { KpiCard } from '@/components/data/kpi-card'
 import { PageHeader } from '@/components/layout/page-header'
 import { Badge } from '@/components/ui/badge'
@@ -39,7 +40,10 @@ import { ModelShareBarChart } from './-usage-costs/token-charts'
 import { modelTokenChart, ownerCacheRows } from './-usage-costs/token-series'
 
 export const Route = createFileRoute('/observability/usage-costs')({
-  loader: () => getUsageCosts(),
+  loader: () => {
+    preloadChartKit()
+    return getUsageCosts()
+  },
   component: UsageCostsPage,
 })
 

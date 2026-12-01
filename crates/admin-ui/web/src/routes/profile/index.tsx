@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 
+import { preloadChartKit } from '@/lib/chart-kit'
 import { PageHeader } from '@/components/layout/page-header'
 import { GeneratedAvatar } from '@/components/ui/generated-avatar'
 import {
@@ -36,7 +37,10 @@ import {
 import { RangeToggle } from './-components/range-toggle'
 
 export const Route = createFileRoute('/profile/')({
-  loader: () => loadProfilePage(),
+  loader: () => {
+    preloadChartKit()
+    return loadProfilePage()
+  },
   component: ProfileOverviewPage,
 })
 

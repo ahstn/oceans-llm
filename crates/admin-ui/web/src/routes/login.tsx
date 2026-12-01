@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 
 import { AppIcon } from '@/components/icons/app-icon'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { AuthLayout } from '@/components/layout/auth-layout'
+import { AuthLayout, AuthLayoutPending } from '@/components/layout/auth-layout'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import {
@@ -46,6 +46,7 @@ export const Route = createFileRoute('/login')({
     }
   },
   component: LoginPage,
+  pendingComponent: AuthLayoutPending,
 })
 
 export function LoginPage() {

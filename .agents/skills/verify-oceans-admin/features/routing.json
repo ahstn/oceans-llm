@@ -125,6 +125,7 @@
         "crates/admin-ui/web/src/components/data/**",
         "crates/admin-ui/web/src/routes/__root.tsx",
         "crates/admin-ui/web/src/routes/-auth-routing.ts",
+        "crates/admin-ui/web/src/routes/-session-reuse.ts",
         "crates/admin-ui/web/src/router.tsx",
         "crates/admin-ui/web/src/routeTree.gen.ts",
         "crates/admin-ui/web/src/server/**",

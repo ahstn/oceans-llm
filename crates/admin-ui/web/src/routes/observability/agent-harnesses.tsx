@@ -2,6 +2,7 @@ import { Suspense, lazy, useState, useTransition } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { toast } from 'sonner'
 
+import { preloadChartKit } from '@/lib/chart-kit'
 import { AgentHarnessLabel } from '@/components/icons/agent-harness-icon'
 import { PageHeader } from '@/components/layout/page-header'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -28,6 +29,7 @@ import { formatBucketDay, utcDayTicks } from './-bucket-axis'
 
 export const Route = createFileRoute('/observability/agent-harnesses')({
   loader: async ({ context }) => {
+    preloadChartKit()
     // With every Attribution report tab turned off, attribution is off for this gateway, so the
     // page reads no report and leaves the section out.
     const attributionEnabled = (context.session?.capabilities.attribution_tabs ?? []).some(

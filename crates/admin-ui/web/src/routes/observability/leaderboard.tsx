@@ -2,6 +2,7 @@ import { lazy, Suspense, useState, useTransition } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { toast } from 'sonner'
 
+import { preloadChartKit } from '@/lib/chart-kit'
 import { CompactCount } from '@/components/data/compact-count'
 import { AgentHarnessLabel } from '@/components/icons/agent-harness-icon'
 import { PageHeader } from '@/components/layout/page-header'
@@ -23,7 +24,10 @@ import type { LeaderboardRange, LeaderboardLeaderView, LeaderboardView } from '@
 import { formatBucketDay, utcDayTicks } from './-bucket-axis'
 
 export const Route = createFileRoute('/observability/leaderboard')({
-  loader: () => getObservabilityLeaderboard({ data: { range: '7d' } }),
+  loader: () => {
+    preloadChartKit()
+    return getObservabilityLeaderboard({ data: { range: '7d' } })
+  },
   component: ObservabilityLeaderboardPage,
 })
 

@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
+import { DEFAULT_ATTRIBUTION_WINDOW } from './-attribution/shared'
 import { CONCEPT_WINDOWS, type ConceptWindow } from './-attribution-concepts/metrics'
 import { ReadinessBadge } from '@/components/attribution/parts'
 import { READINESS, type Readiness } from '@/components/attribution/format'
@@ -106,7 +107,10 @@ export const Route = createFileRoute('/observability/attribution_/concepts')({
   // Off unless `attribution.pages.concepts` is on in the gateway config.
   beforeLoad: ({ context }) => {
     if (!context.session?.capabilities.attribution_tabs.includes('concepts')) {
-      throw redirect({ to: '/observability/attribution', search: { days: 30 } })
+      throw redirect({
+        to: '/observability/attribution',
+        search: { days: DEFAULT_ATTRIBUTION_WINDOW },
+      })
     }
   },
   component: AttributionConceptsPage,

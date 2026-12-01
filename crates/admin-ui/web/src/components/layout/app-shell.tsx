@@ -1,4 +1,4 @@
-import { useTransition, type ReactNode } from 'react'
+import { useEffect, useTransition, type ReactNode } from 'react'
 import { Link, useMatches, useRouterState } from '@tanstack/react-router'
 import { toast } from 'sonner'
 
@@ -9,6 +9,7 @@ import {
   getAdminNavSections,
   normalizeAdminPath,
 } from '@/components/layout/admin-nav'
+import { NavigationProgress } from '@/components/layout/navigation-progress'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -19,7 +20,8 @@ import {
 } from '@/components/ui/breadcrumb'
 import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
-import { logoutAdminSession } from '@/server/admin-data.functions'
+import { announceSignOut, onSignOutElsewhere } from '@/lib/session-broadcast'
+import { getAuthSession, logoutAdminSession } from '@/server/admin-data.functions'
 import type { AuthSessionView } from '@/types/api'
 
 interface AppShellProps {
@@ -42,14 +44,28 @@ export function AppShell({ children, session, oceansVersion }: AppShellProps) {
   const activeSection = getActiveNavSection(currentPath, navSections)
   const activeItem = getActiveNavItem(currentPath, navSections)
 
+  // A sign-out in another tab reloads this one. The reload reads the session on the server, which
+  // sends it to sign-in, and drops the cached session and page data along with the page.
+  useEffect(() => onSignOutElsewhere(() => window.location.reload()), [])
+
   function handleSignOut() {
     startSignOut(async () => {
       try {
         await logoutAdminSession()
-        window.location.replace('/admin/login')
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Unable to sign out')
+        // The request can fail after the gateway has ended the session, for example when the
+        // response is lost. Only a session read that finds no session counts as signed out.
+        const signedOut = await getAuthSession().then(
+          (response) => !response.data,
+          () => false,
+        )
+        if (!signedOut) {
+          toast.error(error instanceof Error ? error.message : 'Unable to sign out')
+          return
+        }
       }
+      announceSignOut()
+      window.location.replace('/admin/login')
     })
   }
 
@@ -85,6 +101,7 @@ export function AppShell({ children, session, oceansVersion }: AppShellProps) {
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
+          <NavigationProgress />
         </header>
 
         <main className="min-h-0 min-w-0 flex-1 overflow-auto">

@@ -17,10 +17,29 @@ import {
   weeklyLeadTimes,
 } from '@/routes/observability/-attribution/insights'
 
+import { normalizeAttributionSearch } from '@/routes/observability/-attribution/shared'
+
 import { deployBand, failBand, leadBand } from '@/components/attribution/delivery-bands'
 import { canonicalHarness, harnessLabel } from '@/components/attribution/format'
 
 import { platformAdminSession } from './auth-session'
+
+describe('attribution search', () => {
+  it('opens on the last 7 days when the URL names no window', () => {
+    expect(normalizeAttributionSearch({})).toEqual({ days: 7 })
+  })
+
+  it('falls back to 7 days for a window the page does not offer', () => {
+    for (const days of [14, 'abc', null, { days: 30 }]) {
+      expect(normalizeAttributionSearch({ days }).days).toBe(7)
+    }
+  })
+
+  it('keeps an offered window, including one that arrives as a string', () => {
+    expect(normalizeAttributionSearch({ days: 30 }).days).toBe(30)
+    expect(normalizeAttributionSearch({ days: '90' }).days).toBe(90)
+  })
+})
 
 describe('attribution report input', () => {
   const admin = platformAdminSession()

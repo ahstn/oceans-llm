@@ -7,7 +7,8 @@ export const ATTRIBUTION_DOCS_URL = 'https://oceans-llm.com/harnesses/git-ai-att
 
 export const ATTRIBUTION_WINDOWS = [7, 30, 90] as const
 export type AttributionWindowDays = (typeof ATTRIBUTION_WINDOWS)[number]
-const DEFAULT_ATTRIBUTION_WINDOW: AttributionWindowDays = 30
+/** The window a bare `/observability/attribution` opens on, matching the gateway's own default. */
+export const DEFAULT_ATTRIBUTION_WINDOW: AttributionWindowDays = 7
 
 /** Route search: the tab, the report window and the optional user and repository filters. */
 export type AttributionSearch = {
