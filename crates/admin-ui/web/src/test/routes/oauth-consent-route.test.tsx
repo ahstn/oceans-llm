@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { OauthAuthorizationRequestView } from '@/types/api'
-import { OauthConsentPage } from '@/routes/oauth/consent'
+import { OauthConsentPage } from '@/routes/oauth/-consent-page'
 
 // Hoisted with the mocks: the route module reads it as it loads.
 const routeMock = vi.hoisted(() => ({
@@ -13,7 +13,7 @@ const decideMock = vi.fn()
 const toastMock = vi.hoisted(() => ({ error: vi.fn() }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: () => routeMock,
 }))
 
 vi.mock('sonner', () => ({ toast: toastMock }))

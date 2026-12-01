@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { SkillOwnerActions, VersionMetadata } from './$id'
+import { SkillOwnerActions, VersionMetadata } from './-skill-page'
 import { SkillInstructions } from './-files'
 import { SkillUploadDialog } from './-upload-dialog'
 import type { SkillSummary, SkillVersionDetail } from '@/types/skills-api'

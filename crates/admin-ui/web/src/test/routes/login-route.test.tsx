@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ssoErrorMessage } from '@/routes/-login-messages'
-import { LoginPage } from '@/routes/login'
+import { LoginPage } from '@/routes/-login-page'
 
 // Hoisted with the mocks: the route module reads it as it loads.
 const routeMock = vi.hoisted(() => ({
@@ -10,7 +10,7 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: () => routeMock,
 }))
 
 vi.mock('sonner', () => ({

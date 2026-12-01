@@ -9,7 +9,7 @@ import {
   emptyPolicyForm,
   policyInputFromForm,
 } from '@/routes/rate-limits/-policy-model'
-import { RateLimitsPage } from '@/routes/rate-limits'
+import { RateLimitsPage } from '@/routes/rate-limits/-page'
 
 const invalidateMock = vi.fn()
 const addRateLimitPolicyMock = vi.fn()
@@ -63,7 +63,7 @@ class ResizeObserverMock {
 vi.stubGlobal('ResizeObserver', ResizeObserverMock)
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => ({ useLoaderData: () => loaderData }),
+  getRouteApi: () => ({ useLoaderData: () => loaderData }),
   useRouter: () => ({ navigate: vi.fn(), invalidate: invalidateMock }),
 }))
 

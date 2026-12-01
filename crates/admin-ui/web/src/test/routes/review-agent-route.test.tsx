@@ -6,7 +6,7 @@ import type {
   ReviewAgentRepositoryView,
   ReviewAgentRunView,
 } from '@/types/api'
-import { ReviewAgentPage } from '@/routes/review-agent'
+import { ReviewAgentPage } from '@/routes/-review-agent/page'
 
 // Hoisted with the mocks: the route module reads it as it loads.
 const routeMock = vi.hoisted(() => ({
@@ -24,7 +24,7 @@ const renderWorkflowMock = vi.fn()
 const updateRepoMock = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: () => routeMock,
   useRouter: () => routerMock,
 }))
 

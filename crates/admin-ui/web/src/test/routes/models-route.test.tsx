@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { ModelsPage } from '@/routes/models'
+import { ModelsPage } from '@/routes/-models-page'
+import '@/routes/models'
 import type { ModelPageView } from '@/types/api'
 
 type ClientConfigSetup = ModelPageView['items'][number]['client_configurations'][number]['setup']
@@ -129,6 +130,7 @@ vi.mock('@tanstack/react-router', () => {
       routeConfig.validateSearch = config.validateSearch
       return routeMock
     },
+    getRouteApi: () => routeMock,
     useLocation: () => currentMockLocation(),
     useRouterState: ({ select }: { select: (state: { status: string }) => unknown }) =>
       select({ status: routeMock.routerStatus() }),

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GuardrailSettingsPage } from '@/routes/guardrails'
+import { GuardrailSettingsPage } from '@/routes/-guardrails-page'
 import {
   SecretRedactionEditor,
   IntegrationsEditor,
@@ -13,7 +13,7 @@ const navigateMock = vi.fn()
 const routeMock = vi.hoisted(() => ({ useLoaderData: vi.fn() }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: () => routeMock,
   useRouter: () => ({ navigate: navigateMock }),
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
     <a href={to}>{children}</a>

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { McpInvocationView } from '@/types/api'
-import { McpInvocationsPage } from '@/routes/observability/mcp-invocations'
+import { McpInvocationsPage } from '@/routes/observability/-mcp-invocations-page'
 
 const getObservabilityMcpInvocationDetailMock = vi.fn()
 const navigateMock = vi.fn()
@@ -14,7 +14,7 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: () => routeMock,
   useRouter: () => ({
     navigate: navigateMock,
   }),

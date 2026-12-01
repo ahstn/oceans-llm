@@ -1,6 +1,4 @@
-import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
-
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { isPlatformAdminSession } from '@/routes/-auth-routing'
 import {
   getApiKeys,
@@ -13,18 +11,9 @@ import {
 } from '@/server/admin-data.functions'
 import type { AdminTeamOption, ApiKeyOwnerUserView, AuthSessionView } from '@/types/api'
 import { getMcpTagRules } from '@/server/mcp-policy-data.functions'
-import { AccessTab } from './-access-tab'
-import { ServersTab } from './-servers-tab'
-import { McpHeader } from './-navigation'
-import type { McpWorkspaceScope } from './-scope'
-import { normalizeToolsetsSearch, type ToolsetsSearch } from './-search'
-
-type McpTab = 'servers' | 'toolsets' | 'access'
-
-type McpSearch = ToolsetsSearch & {
-  tab: McpTab
-  server_id?: string
-}
+import { normalizeToolsetsSearch } from './-search'
+import { normalizeMcpSearch } from './-workspace-search'
+import { McpWorkspacePage } from './-page'
 
 export const Route = createFileRoute('/mcp/')({
   validateSearch: (search: Record<string, unknown>) => normalizeMcpSearch(search),
@@ -83,110 +72,6 @@ export const Route = createFileRoute('/mcp/')({
   },
   component: McpWorkspacePage,
 })
-
-export function McpWorkspacePage() {
-  const data = Route.useLoaderData()
-  const search = Route.useSearch()
-  const router = useRouter()
-
-  const selectedServerId = search.server_id ?? null
-  const scope: McpWorkspaceScope = {
-    platformAdmin: data.platformAdmin,
-    canPublish: data.canPublish,
-    teamId: data.teamId,
-    teams: data.platformAdmin ? data.teams : [],
-    readOnly: data.readOnly,
-  }
-  // Access rules are for admins.
-  const tab = data.readOnly ? 'servers' : search.tab
-
-  function applySearch(next: Partial<McpSearch>) {
-    void router.navigate({ to: '/mcp', search: normalizeMcpSearch({ ...search, ...next }) })
-  }
-
-  function handleAddToToolset(toolIds: string[]) {
-    void router.navigate({ to: '/mcp/toolsets', search: { tool_ids: toolIds } })
-  }
-
-  const workspaceContent =
-    tab === 'servers' ? (
-      <ServersTab
-        servers={data.servers}
-        recommended={data.recommended}
-        selectedServerId={selectedServerId}
-        scope={scope}
-        onSelectServer={(serverId) => applySearch({ server_id: serverId ?? undefined })}
-        onAddToToolset={handleAddToToolset}
-        renderHeader={(actions) => (
-          <McpHeader
-            current="servers"
-            description={
-              data.readOnly
-                ? 'The MCP servers your access lets you connect to.'
-                : 'Manage the connections that bring tools into your gateway.'
-            }
-            actions={actions}
-            showToolsets={data.platformAdmin}
-            showAccess={!data.readOnly}
-          />
-        )}
-      />
-    ) : (
-      <Card className="min-w-0">
-        <CardHeader>
-          <CardTitle>Access rules</CardTitle>
-          <CardDescription>
-            Choose which people and accounts can use each tool or group of tools.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="min-w-0">
-          {tab === 'access' ? (
-            <AccessTab
-              grants={data.grants}
-              tagRules={data.tagRules}
-              servers={data.servers}
-              toolsets={data.toolsets}
-              subjects={{
-                apiKeys: data.apiKeys,
-                users: data.users,
-                serviceAccounts: data.serviceAccounts,
-                teams: data.teams,
-              }}
-              scope={scope}
-            />
-          ) : null}
-        </CardContent>
-      </Card>
-    )
-
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-6">
-      {tab === 'access' ? (
-        <McpHeader
-          current="access"
-          description={
-            data.platformAdmin
-              ? 'Manage who can use your MCP tools and tool sets.'
-              : "Manage who in your team can use your team's MCP tools."
-          }
-          showToolsets={data.platformAdmin}
-          showAccess={!data.readOnly}
-        />
-      ) : null}
-      {workspaceContent}
-    </div>
-  )
-}
-
-function normalizeMcpSearch(search: Record<string, unknown>): McpSearch {
-  const tab = search.tab
-  return {
-    ...normalizeToolsetsSearch(search),
-    tab: tab === 'toolsets' || tab === 'access' ? tab : 'servers',
-    server_id:
-      typeof search.server_id === 'string' && search.server_id ? search.server_id : undefined,
-  }
-}
 
 type McpSubjectDirectory = {
   teams: AdminTeamOption[]

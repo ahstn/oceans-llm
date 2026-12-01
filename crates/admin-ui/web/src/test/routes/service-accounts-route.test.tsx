@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { platformAdminSession, regularUserSession } from '@/test/auth-session'
 import type { ApiKeysPayload, ServiceAccountsPayload } from '@/types/api'
-import { ServiceAccountsPage } from '@/routes/identity/service-accounts'
+import { ServiceAccountsPage } from '@/routes/identity/-service-accounts-page'
 
 // Hoisted with the mocks: the route module reads it as it loads.
 const routeMock = vi.hoisted(() => ({
@@ -13,7 +13,7 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: () => routeMock,
   Link: ({
     to,
     search,

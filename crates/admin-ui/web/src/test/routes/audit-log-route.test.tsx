@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AuditLogPage } from '@/routes/observability/audit-log'
+import { AuditLogPage } from '@/routes/observability/-audit-log-page'
 
 const navigateMock = vi.fn()
 // Hoisted with the mocks: the route module reads it as it loads.
@@ -11,7 +11,7 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: () => routeMock,
   useRouter: () => ({ navigate: navigateMock }),
 }))
 

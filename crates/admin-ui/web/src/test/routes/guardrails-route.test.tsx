@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GuardrailsPage } from '@/routes/observability/guardrails'
+import { GuardrailsPage } from '@/routes/observability/-guardrails-page'
 
 const navigateMock = vi.fn()
 let routeSearch = ''
@@ -11,7 +11,7 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: () => routeMock,
   useRouter: () => ({ navigate: navigateMock }),
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
     <a href={to}>{children}</a>

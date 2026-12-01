@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-libra
 import { cloneElement, type ReactElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { AgentHarnessesPage } from '@/routes/observability/agent-harnesses'
+import { AgentHarnessesPage } from '@/routes/observability/-agent-harnesses/page'
 import { getAttribution } from '@/server/admin-data.functions'
 
 const refreshObservabilityHarnessUsageMock = vi.fn()
@@ -13,7 +13,7 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: () => routeMock,
 }))
 
 vi.mock('recharts', () => ({
@@ -242,7 +242,7 @@ describe('AgentHarnessesPage', () => {
       },
     })
 
-    const { AgentHarnessesPage } = await import('@/routes/observability/agent-harnesses')
+    const { AgentHarnessesPage } = await import('@/routes/observability/-agent-harnesses/page')
 
     const view = render(<AgentHarnessesPage />)
     const scope = within(view.container)

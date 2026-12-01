@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ApiKeysPayload } from '@/types/api'
-import { ApiKeysPage } from '@/routes/api-keys'
+import { ApiKeysPage } from '@/routes/api-keys/-page'
 
 // Hoisted with the mocks: the route module reads it as it loads.
 const routeMock = vi.hoisted(() => ({
@@ -29,7 +29,7 @@ const updateGatewayApiKeyScopesMock = vi.fn()
 const writeClipboardTextMock = vi.fn(async () => {})
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: () => routeMock,
   useRouter: () => routerMock,
 }))
 
