@@ -1,0 +1,21 @@
+.agents/skills/verify-oceans-admin/features/password-sign-in.md
+  s_cae78910fb767d::t_1f6c04d84f2116 39-41
+crates/admin-ui/web/src/components/layout/app-shell.test.tsx
+  s_cae78910fb767d::t_5a7de69f656d4e 32-38,54,183,202,221
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "84ec467bcc574dd38daf4cbc6d4ff9c37fc49eee",
+  "prompts": {},
+  "sessions": {
+    "s_cae78910fb767d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b252e6de-199c-440e-ac9c-8cc267bc148e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
