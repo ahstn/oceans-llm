@@ -29,6 +29,13 @@ vi.mock('@/server/admin-data.functions', () => ({
   getAuthSession: () => getAuthSession(),
 }))
 
+const announceSignOut = vi.fn()
+
+vi.mock('@/lib/session-broadcast', () => ({
+  announceSignOut: () => announceSignOut(),
+  onSignOutElsewhere: () => () => undefined,
+}))
+
 vi.mock('sonner', async (importOriginal) => ({
   ...(await importOriginal<typeof import('sonner')>()),
   toast: { error: (message: string) => toastError(message) },
@@ -44,6 +51,7 @@ describe('AppShell', () => {
     logoutAdminSession.mockResolvedValue({ data: { status: 'ok' } })
     getAuthSession.mockReset()
     toastError.mockReset()
+    announceSignOut.mockReset()
     replaceLocation.mockReset()
     Object.defineProperty(window, 'location', {
       configurable: true,
@@ -172,6 +180,7 @@ describe('AppShell', () => {
       expect(logoutAdminSession).toHaveBeenCalledTimes(1)
       expect(replaceLocation).toHaveBeenCalledWith('/admin/login')
     })
+    expect(announceSignOut).toHaveBeenCalledOnce()
   })
 
   it('finishes signing out when the logout request fails after the session ended', async () => {
@@ -190,6 +199,7 @@ describe('AppShell', () => {
 
     await waitFor(() => expect(replaceLocation).toHaveBeenCalledWith('/admin/login'))
     expect(toastError).not.toHaveBeenCalled()
+    expect(announceSignOut).toHaveBeenCalledOnce()
   })
 
   it('stays signed in and shows the error when the session is still active', async () => {
@@ -208,6 +218,7 @@ describe('AppShell', () => {
 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('Network error'))
     expect(replaceLocation).not.toHaveBeenCalled()
+    expect(announceSignOut).not.toHaveBeenCalled()
   })
 
   it('shows self-service credentials, models, and observability links to regular users', () => {

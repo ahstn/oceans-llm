@@ -36,6 +36,9 @@ Preconditions:
 - **Session confirmation.** Fetch `/api/v1/auth/session` from the browser context. The response reports `admin@local`, `platform_admin`, and `must_change_password: false`.
 - **Sign out.** Open the button whose accessible name contains `admin@local`, then choose the `Sign out` menu item. The browser returns to `/admin/login`, and `/api/v1/auth/session` returns `data: null`.
 - **Sign out in another tab.** Sign in again and open a second page in the same browser context on `/admin/models`. Sign out from the first page. Without any action on it, the second page reloads within a second and lands on `/admin/login?redirect=%2Fmodels%3Fpage%3D1%26page_size%3D30`. Tabs reuse a session read for 30s, so without this the second page could keep navigating on a dead session.
+- **Failed sign-out.** With the same two pages, make the first page's logout request fail using Playwright `page.route` on its `logoutAdminSession` server-function POST.
+  - If `route.fetch()` runs before `route.abort()`, the gateway has ended the session. Both pages land on `/admin/login`, with no error toast.
+  - If `route.abort()` runs alone, the session stays. The first page shows an error toast and stays put. The second page doesn't reload, and `/api/v1/auth/session` still returns `admin@local`.
 - **Failure path (optional).** A wrong password shows an error toast and stays on `/admin/login`.
 - **Proof.** Capture sign-in before submission, the requested page after submission, and the sign-out page. Record the session response without its cookie.
 
