@@ -1,0 +1,23 @@
+crates/admin-ui/web/e2e/admin-static-assets.e2e.ts
+  s_fc12880257e1f7::t_79f9a385b84784 123-132
+crates/admin-ui/web/src/routes/__root.tsx
+  s_fc12880257e1f7::t_92794a2cff0598 21-22
+docs/adr/2026-12-01-admin-ui-production-assets.md
+  s_fc12880257e1f7::t_c2fbd896eafaaa 13,41-42,54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c624e0db6b3ad1b0888391b2d54a0598b5ab2f00",
+  "prompts": {},
+  "sessions": {
+    "s_fc12880257e1f7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a233ba-579c-7491-86a1-6ddb53f41ab3",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
