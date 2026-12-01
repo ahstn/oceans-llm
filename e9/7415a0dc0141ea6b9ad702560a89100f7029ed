@@ -1,0 +1,19 @@
+.agents/skills/verify-oceans-admin/features/routing.json
+  s_cae78910fb767d::t_05ddfaec113dfe 128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e97415a0dc0141ea6b9ad702560a89100f7029ed",
+  "prompts": {},
+  "sessions": {
+    "s_cae78910fb767d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b252e6de-199c-440e-ac9c-8cc267bc148e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
