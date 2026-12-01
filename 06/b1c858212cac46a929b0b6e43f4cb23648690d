@@ -1,0 +1,100 @@
+crates/admin-ui/web/src/components/layout/auth-layout.tsx
+  s_7fd78f87a3e7f4::t_5354c406ad034f 5,59-68
+  s_7fd78f87a3e7f4::t_3d2aa6e120317f 69-71
+crates/admin-ui/web/src/routes/observability/agent-harnesses.tsx
+  s_7fd78f87a3e7f4::t_2c82c815033858 2,8
+crates/admin-ui/web/src/components/layout/navigation-progress.tsx
+  s_7fd78f87a3e7f4::t_5354c406ad034f 1-24
+.agents/skills/verify-oceans-admin/features/routing.json
+  s_7fd78f87a3e7f4::t_5354c406ad034f 128
+crates/admin-ui/web/src/routes/invite.$token.tsx
+  s_7fd78f87a3e7f4::t_5354c406ad034f 6,16
+crates/admin-ui/web/src/routes/observability/leaderboard.tsx
+  s_7fd78f87a3e7f4::t_2c82c815033858 2,7-10
+crates/admin-ui/web/src/components/layout/app-shell.test.tsx
+  s_7fd78f87a3e7f4::t_5354c406ad034f 23,25,29-41,52-54,183-221
+docs/public/r/registry.json
+  s_7fd78f87a3e7f4::t_5354c406ad034f 89-90,159-164
+  s_7fd78f87a3e7f4::t_872efead71a6a6 165-166
+crates/admin-ui/web/src/test/session-reuse.test.ts
+  s_7fd78f87a3e7f4::t_5354c406ad034f 1-58
+crates/admin-ui/web/src/routes/observability/attribution_.concepts.tsx
+  s_7fd78f87a3e7f4::t_5354c406ad034f 3,21-24
+crates/admin-ui/web/src/test/session-broadcast.test.ts
+  s_7fd78f87a3e7f4::t_5354c406ad034f 1-58
+scripts/build-shadcn-theme.mjs
+  s_7fd78f87a3e7f4::t_5354c406ad034f 92-99,107
+crates/admin-ui/web/src/styles/globals.css
+  s_7fd78f87a3e7f4::t_5354c406ad034f 321-322,333-335,340-348
+.agents/skills/verify-oceans-admin/features/attribution.md
+  s_7fd78f87a3e7f4::t_5354c406ad034f 37,43-44,60
+crates/admin-ui/web/src/routes/observability/-attribution/shared.ts
+  s_7fd78f87a3e7f4::t_5354c406ad034f 10-11
+crates/admin-ui/web/src/routes/profile/index.tsx
+  s_7fd78f87a3e7f4::t_2c82c815033858 2,7-10
+crates/admin-ui/web/src/routes/__root.tsx
+  s_7fd78f87a3e7f4::t_5354c406ad034f 30-39,46
+crates/admin-ui/web/src/router.tsx
+  s_7fd78f87a3e7f4::t_5354c406ad034f 5,16-24
+crates/admin-ui/web/src/lib/chart-kit.ts
+  s_7fd78f87a3e7f4::t_5354c406ad034f 1-11
+registry.json
+  s_7fd78f87a3e7f4::t_5354c406ad034f 89-90,159-164
+  s_7fd78f87a3e7f4::t_aa62c97865ba67 165-166
+crates/admin-ui/web/src/routes/-session-reuse.ts
+  s_7fd78f87a3e7f4::t_5354c406ad034f 1-30
+docs/adr/2026-12-01-admin-ui-navigation-loading.md
+  s_7fd78f87a3e7f4::t_5354c406ad034f 1-86
+docs/public/r/oceans-theme.json
+  s_7fd78f87a3e7f4::t_5354c406ad034f 83-84,153-158
+  s_7fd78f87a3e7f4::t_654f5a4bfa5fe8 159-160
+crates/admin-ui/web/src/lib/session-broadcast.ts
+  s_7fd78f87a3e7f4::t_5354c406ad034f 1-31
+crates/admin-ui/web/src/routes/login.tsx
+  s_7fd78f87a3e7f4::t_2c82c815033858 2,29
+crates/admin-ui/web/package.json
+  s_7fd78f87a3e7f4::t_5354c406ad034f 27,32-33,36,38,49-50,53,65,68-70,72,78
+crates/admin-ui/web/src/components/layout/navigation-progress.test.tsx
+  s_7fd78f87a3e7f4::t_5354c406ad034f 1-51
+DESIGN.md
+  s_7fd78f87a3e7f4::t_5354c406ad034f 277,417
+crates/admin-ui/web/src/components/layout/route-pending.tsx
+  s_7fd78f87a3e7f4::t_5354c406ad034f 1-32
+.agents/skills/verify-oceans-admin/features/password-sign-in.md
+  s_7fd78f87a3e7f4::t_5354c406ad034f 38-41
+crates/admin-ui/web/src/routes/observability/usage-costs.tsx
+  s_7fd78f87a3e7f4::t_2c82c815033858 2,7-10
+docs/package.json
+  s_7fd78f87a3e7f4::t_5354c406ad034f 29
+crates/admin-ui/web/src/test/attribution-insights.test.ts
+  s_7fd78f87a3e7f4::t_5354c406ad034f 20-21,27-42
+  s_7fd78f87a3e7f4::t_9fa4a95c6d0e30 43
+actions/review-agent/package.json
+  s_7fd78f87a3e7f4::t_5354c406ad034f 18-22,27-28,30-32
+crates/admin-ui/web/src/components/layout/app-shell.tsx
+  s_7fd78f87a3e7f4::t_5354c406ad034f 1,12,23-24,47-50,56-65,67-68,104
+Cargo.lock
+  s_7fd78f87a3e7f4::t_1731c60041187e 1705,2681,2683,3062,3064,3140,3775,4176,4245,4934,4937,5708,6153,6155
+actions/review-agent/bun.lock
+  s_7fd78f87a3e7f4::t_9bb3f458c12803 10-14,19-23,53,81,83,85,87,89,91,93,95,149,183,185,187,189,191,193,195,197,199,201,203,205,207,209,211,213,215,217,219,221,223,225,227,229,231,233,235,237,239,241,243,245,247,249,251,253,255,257,259,261,263,265,267,269,305,387,695,699,701,703,717,719,721,877-878,883,907
+crates/admin-ui/web/bun.lock
+  s_7fd78f87a3e7f4::t_0b90f9f06f8a36 12,17-18,21,23,34-35,38,50,53-55,57,63,182-183,198,260,262,264,266,268,270,272,274,276,278,280,282,284,286,288,290,292,294,296,298,300,302,304,306,308,310,312,314,316,318,320,322,324,326,328,330,332,334,336,338,340,342,344,346,514,600,602,604,606,612,616,624,628,630,642,652,662,736,738,766,774,784,788,908,1110,1194,1220,1222,1224,1260,1304,1348,1364,1376,1410,1418,1440,1480,1498,1506,1560-1563,1580-1581,1586,1636-1637,1650-1651,1656-1659,1680-1689
+docs/bun.lock
+  s_7fd78f87a3e7f4::t_6f7e11e49cf960 20,1059
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "06b1c858212cac46a929b0b6e43f4cb23648690d",
+  "prompts": {},
+  "sessions": {
+    "s_7fd78f87a3e7f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "90fac265-cbe0-4bda-a416-f1b57f4b843b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
