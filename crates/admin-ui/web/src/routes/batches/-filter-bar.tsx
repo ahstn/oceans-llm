@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import {
   Calendar04Icon,
   CalendarAdd01Icon,
@@ -13,9 +12,11 @@ import {
   type FilterGroup,
   type FilterPatch,
 } from '@/components/data/filter-fields'
-import { FilterToolbar } from '@/components/data/filter-toolbar'
+import { useLoadedFilterOptions } from '@/components/data/filter-options'
+import { FilterToolbar, type CatalogOptionsHook } from '@/components/data/filter-toolbar'
 import { formatStatus } from '@/routes/batches/-utils'
-import type { BatchFiltersInput, BatchStatus, ServiceAccountView, UserView } from '@/types/api'
+import { getServiceAccounts, getUsers } from '@/server/admin-data.functions'
+import type { BatchFiltersInput, BatchStatus } from '@/types/api'
 
 const batchStatuses: BatchStatus[] = [
   'queued',
@@ -77,53 +78,56 @@ const dateGroup: FilterGroup<BatchFilterParam> = {
   ],
 }
 
-/** The batch filter groups. Owner fields list the loaded users and service accounts. */
-function batchFilterGroups(
-  users: UserView[],
-  serviceAccounts: ServiceAccountView[],
-  canFilterAcrossUsers: boolean,
-): FilterGroup<BatchFilterParam>[] {
-  const ownerGroup: FilterGroup<BatchFilterParam> = {
-    label: 'Owner',
-    fields: [
-      {
-        key: 'user_id',
-        params: ['user_id'],
-        label: 'User',
-        icon: UserIcon,
-        placeholder: 'Select a user',
-        picker: {
-          source: users.map((user) => ({ value: user.id, label: user.name, hint: user.email })),
-          searchPlaceholder: 'Search users…',
-          customValue: strictValue,
-        },
+const ownerGroup: FilterGroup<BatchFilterParam> = {
+  label: 'Owner',
+  fields: [
+    {
+      key: 'user_id',
+      params: ['user_id'],
+      label: 'User',
+      icon: UserIcon,
+      placeholder: 'Select a user',
+      picker: {
+        source: 'users',
+        searchPlaceholder: 'Search users…',
+        customValue: strictValue,
       },
-      {
-        key: 'service_account_id',
-        params: ['service_account_id'],
-        label: 'Service account',
-        icon: UserAccountIcon,
-        placeholder: 'Select a service account',
-        picker: {
-          source: serviceAccounts.map((account) => ({ value: account.id, label: account.name })),
-          searchPlaceholder: 'Search service accounts…',
-          customValue: strictValue,
-        },
+    },
+    {
+      key: 'service_account_id',
+      params: ['service_account_id'],
+      label: 'Service account',
+      icon: UserAccountIcon,
+      placeholder: 'Select a service account',
+      picker: {
+        source: 'serviceAccounts',
+        searchPlaceholder: 'Search service accounts…',
+        customValue: strictValue,
       },
-    ],
+    },
+  ],
+}
+const batchGroup: FilterGroup<BatchFilterParam> = { label: 'Batch', fields: [statusField] }
+
+const useBatchOwnerOptions: CatalogOptionsHook = (shows) => {
+  const users = useLoadedFilterOptions(shows('users'), async (signal) => {
+    const { data } = await getUsers({ signal })
+    return data.users.map((user) => ({ value: user.id, label: user.name, hint: user.email }))
+  })
+  const accounts = useLoadedFilterOptions(shows('serviceAccounts'), async (signal) => {
+    const { data } = await getServiceAccounts({ signal })
+    return data.service_accounts.map((account) => ({ value: account.id, label: account.name }))
+  })
+  return (source) => {
+    if (source === 'users') return users
+    if (source === 'serviceAccounts') return accounts
+    return undefined
   }
-  return [
-    { label: 'Batch', fields: [statusField] },
-    ...(canFilterAcrossUsers ? [ownerGroup] : []),
-    dateGroup,
-  ]
 }
 
 /** DESIGN.md's filter toolbar over the gateway's batch filters. Each change applies at once. */
 export function BatchFilterBar({
   filters,
-  users,
-  serviceAccounts,
   canFilterAcrossUsers,
   shownCount,
   totalCount,
@@ -131,21 +135,16 @@ export function BatchFilterBar({
   onApply,
 }: {
   filters: BatchFiltersInput
-  users: UserView[]
-  serviceAccounts: ServiceAccountView[]
   canFilterAcrossUsers: boolean
   shownCount: number
   totalCount: number
   pending: boolean
   onApply: (patch: BatchFilterPatch) => void
 }) {
-  const groups = useMemo(
-    () => batchFilterGroups(users, serviceAccounts, canFilterAcrossUsers),
-    [users, serviceAccounts, canFilterAcrossUsers],
-  )
   return (
     <FilterToolbar
-      groups={groups}
+      groups={canFilterAcrossUsers ? [batchGroup, ownerGroup, dateGroup] : [batchGroup, dateGroup]}
+      useCatalogOptions={useBatchOwnerOptions}
       filters={filters}
       shownCount={shownCount}
       totalCount={totalCount}

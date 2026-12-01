@@ -12,9 +12,12 @@ const cancelGatewayBatchMock = vi.fn()
 const getBatchResultPageMock = vi.fn()
 const invalidateMock = vi.fn()
 const navigateMock = vi.fn()
+const getUsersMock = vi.fn()
+const getServiceAccountsMock = vi.fn()
 
 // Hoisted with the mocks: the page module calls `getRouteApi` as it loads.
 const routeMock = vi.hoisted(() => ({
+  id: '/batches',
   useLoaderData: vi.fn(),
   useRouteContext: vi.fn(),
   useSearch: vi.fn(),
@@ -35,8 +38,8 @@ vi.mock('@/server/admin-data.functions', () => ({
   cancelGatewayBatch: (...args: unknown[]) => cancelGatewayBatchMock(...args),
   getBatchResultPage: (...args: unknown[]) => getBatchResultPageMock(...args),
   getBatches: vi.fn(),
-  getServiceAccounts: vi.fn(),
-  getUsers: vi.fn(),
+  getServiceAccounts: (...args: unknown[]) => getServiceAccountsMock(...args),
+  getUsers: (...args: unknown[]) => getUsersMock(...args),
 }))
 
 const completedBatch: BatchView = {
@@ -149,25 +152,18 @@ describe('BatchesPage', () => {
     )
     routeMock.useRouteContext.mockReturnValue({ session: platformAdminSession() })
     routeMock.useLoaderData.mockReturnValue({
-      batchPage: {
-        items: [completedBatch, queuedBatch],
-        page: 1,
-        page_size: 30,
-        total: 2,
+      items: [completedBatch, queuedBatch],
+      page: 1,
+      page_size: 30,
+      total: 2,
+    })
+    getUsersMock.mockReset().mockResolvedValue({
+      data: {
+        users: [{ id: 'user_alice', name: 'Alice Platform Lead', email: 'alice@platform.local' }],
       },
-      users: [
-        {
-          id: 'user_alice',
-          name: 'Alice Platform Lead',
-          email: 'alice@platform.local',
-        },
-      ],
-      serviceAccounts: [
-        {
-          id: 'service_account_ci',
-          name: 'Local CI Runner',
-        },
-      ],
+    })
+    getServiceAccountsMock.mockReset().mockResolvedValue({
+      data: { service_accounts: [{ id: 'service_account_ci', name: 'Local CI Runner' }] },
     })
   })
 
@@ -206,7 +202,7 @@ describe('BatchesPage', () => {
     })
   })
 
-  it('shows URL filters as chips with readable values', () => {
+  it('loads only the owner list used by a URL filter', async () => {
     routeMock.useSearch.mockReturnValue({
       page: 1,
       page_size: 30,
@@ -218,7 +214,11 @@ describe('BatchesPage', () => {
 
     const chips = within(screen.getByTestId('batch-filter-chips'))
     expect(chips.getByTestId('batch-filter-status')).toHaveTextContent('In Progress')
-    expect(chips.getByTestId('batch-filter-user-id')).toHaveTextContent('Alice Platform Lead')
+    await waitFor(() =>
+      expect(chips.getByTestId('batch-filter-user-id')).toHaveTextContent('Alice Platform Lead'),
+    )
+    expect(getUsersMock).toHaveBeenCalledTimes(1)
+    expect(getServiceAccountsMock).not.toHaveBeenCalled()
   })
 
   it('does not offer cross-user filters to a non-platform session', async () => {
@@ -231,6 +231,26 @@ describe('BatchesPage', () => {
     expect(screen.getByRole('menuitem', { name: 'Created after' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'User' })).not.toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Service account' })).not.toBeInTheDocument()
+  })
+
+  it('refreshes only batches on demand and while active work is visible', () => {
+    vi.useFakeTimers()
+    try {
+      render(<BatchesPage />)
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+      act(() => {
+        vi.advanceTimersByTime(5000)
+      })
+      expect(invalidateMock).toHaveBeenCalledTimes(2)
+      for (const [{ filter }] of invalidateMock.mock.calls) {
+        expect(filter({ routeId: '/batches' })).toBe(true)
+        expect(filter({ routeId: '/models' })).toBe(false)
+      }
+      expect(getUsersMock).not.toHaveBeenCalled()
+      expect(getServiceAccountsMock).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('loads normalized response details in the batch sheet', async () => {

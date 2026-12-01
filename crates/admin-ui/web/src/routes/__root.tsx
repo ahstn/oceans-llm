@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 import type { ReactNode } from 'react'
-import type { QueryClient } from '@tanstack/react-query'
+import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'
 import { createIsomorphicFn } from '@tanstack/react-start'
 import {
   HeadContent,
@@ -45,35 +45,23 @@ const loadAuthSession = createIsomorphicFn()
   })
   .client(readClientSession)
 
-// The gateway version only changes on deploy, and a full page load reads it again on the
-// server, so the browser asks for it once per page load instead of on every navigation.
-let clientOceansVersion: Promise<string | null> | null = null
+// The version belongs to the deployment. A fresh document gets a fresh QueryClient.
+const gatewayVersionQuery = queryOptions({
+  queryKey: ['gateway-version'],
+  queryFn: () => getOceansVersion(),
+  staleTime: (query) => (query.state.data ? Infinity : 0),
+  retry: false,
+})
 
-const loadOceansVersion = createIsomorphicFn()
-  .server(async () => {
-    const { getGatewayVersion } = await import('@/server/admin-data.server')
-    return getGatewayVersion()
-  })
-  .client(() => {
-    clientOceansVersion ??= getOceansVersion().then(
-      (version) => {
-        if (version === null) clientOceansVersion = null
-        return version
-      },
-      (error: unknown) => {
-        clientOceansVersion = null
-        throw error
-      },
-    )
-    return clientOceansVersion
-  })
+// SSR runs this loader alongside the page loader and hydrates the result into the browser.
+const prefetchGatewayVersion = createIsomorphicFn().server((queryClient: QueryClient) =>
+  queryClient.prefetchQuery(gatewayVersionQuery),
+)
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   beforeLoad: async ({ location }) => {
     const currentPath = normalizeAdminPath(location.pathname)
     const isPublicRoute = isPublicAdminRoute(currentPath)
-    // Start the version read alongside the session check so neither waits on the other.
-    const oceansVersionRequest = isPublicRoute ? null : loadOceansVersion().catch(() => null)
     const { data: session } = await loadAuthSession()
 
     if (isPublicRoute) {
@@ -90,7 +78,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         })
       }
 
-      return { session, oceansVersion: null }
+      return { session }
     }
 
     if (!session) {
@@ -110,8 +98,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       throw redirect({ to: defaultSignedInPath(session) })
     }
 
-    const oceansVersion = await oceansVersionRequest
-    return { session, oceansVersion }
+    return { session }
+  },
+  loader: ({ context, location }) => {
+    if (context.session && !isPublicAdminRoute(normalizeAdminPath(location.pathname))) {
+      return prefetchGatewayVersion(context.queryClient)
+    }
   },
   errorComponent: RootErrorComponent,
   head: () => ({
@@ -147,7 +139,11 @@ function RootComponent() {
   })
   const currentPath = normalizeAdminPath(location.pathname)
   const isPublicRoute = isPublicAdminRoute(currentPath)
-  const { session, oceansVersion } = Route.useRouteContext()
+  const { session } = Route.useRouteContext()
+  const { data: oceansVersion } = useQuery({
+    ...gatewayVersionQuery,
+    enabled: Boolean(session) && !isPublicRoute,
+  })
 
   if (!isPublicRoute && !session) {
     return (
@@ -182,7 +178,7 @@ function RootComponent() {
       {isPublicRoute ? (
         <Outlet />
       ) : session ? (
-        <AppShell session={session} oceansVersion={oceansVersion}>
+        <AppShell session={session} oceansVersion={oceansVersion ?? null}>
           <Outlet />
         </AppShell>
       ) : null}

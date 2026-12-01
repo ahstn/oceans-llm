@@ -85,6 +85,41 @@ test('admin shell serves linked CSS and JavaScript assets through the gateway', 
   expect(scriptBody.trimStart()).not.toMatch(/^(?:<!doctype html|<html\b)/i)
 })
 
+test('the UI and gateway serve the same negotiated JavaScript representation', async ({
+  request,
+  baseURL,
+}) => {
+  const root = baseURL ?? requireEnv('E2E_BASE_URL')
+  const shell = await request.get(`${root}/admin/login`)
+  const entry = assetUrlsFromHtml(await shell.text(), root, 'script').find((url) =>
+    /^\/admin\/assets\/.*\.js$/.test(url.pathname),
+  )
+  if (!entry) throw new Error('expected the sign-in page to link the client entry')
+
+  const plain = await request.get(entry.href, { headers: { 'Accept-Encoding': 'identity' } })
+  const original = await plain.body()
+  for (const origin of [root, `http://127.0.0.1:${requireEnv('E2E_UI_PORT')}`]) {
+    const url = new URL(entry.pathname, origin).href
+    for (const [accept, encoding] of [
+      ['gzip, br', 'br'],
+      ['br;q=0.4, gzip;q=0.8', 'gzip'],
+      ['br;q=0, gzip;q=0', undefined],
+    ] as const) {
+      const response = await request.get(url, { headers: { 'Accept-Encoding': accept } })
+      expect(response.status()).toBe(200)
+      expect(response.headers()['content-encoding']).toBe(encoding)
+      expect(response.headers().vary.toLowerCase()).toContain('accept-encoding')
+      expect(response.headers()['cache-control']).toContain('immutable')
+      expect(response.headers()['content-type']).toMatch(/^(?:application|text)\/javascript\b/i)
+      expect((await response.body()).equals(original)).toBe(true)
+      if (encoding)
+        expect(Number(response.headers()['content-length'])).toBeLessThan(original.length)
+    }
+    const refused = await request.get(url, { headers: { 'Accept-Encoding': '*;q=0' } })
+    expect(refused.status()).toBe(406)
+  }
+})
+
 test('unauthenticated protected admin routes still require login', async ({ page }) => {
   await page.goto('/admin/api-keys')
 
