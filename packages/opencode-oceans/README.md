@@ -1,13 +1,13 @@
 # @ahstn/opencode-oceans
 
 Discover Oceans and LiteLLM gateway models in OpenCode without copying model inventories into
-`opencode.json`. This is a Bun-native TypeScript, Effect plugin for **OpenCode 2.3.0**. It uses
+`opencode.json`. This is a Bun-native TypeScript, Effect plugin for **OpenCode 2.4.2**. It uses
 OpenCode's native provider adapters and catalog; it does not proxy inference requests.
 
 ## Install
 
 Requires Bun **1.4.4 or newer** and the OpenCode and Effect versions listed in the chosen
-package's peer dependencies. This source tree targets OpenCode **2.3.0** and Effect **4.1.0**.
+package's peer dependencies. This source tree targets OpenCode **2.4.2** and Effect **4.1.0**.
 Check the [OpenCode guide](https://oceans-llm.com/harnesses/opencode/) for the verified public
 pairing or use its generated snippet.
 `@opencode/plugin` and `effect` are peers, not bundled dependencies. Node.js alone cannot load this
@@ -152,7 +152,7 @@ mise run //opencode:test
 mise run //opencode:lint
 mise run //opencode:fmt-check
 mise run //opencode:fmt
-mise run //opencode:smoke         # packed plugin in OpenCode 2.3.0; local fixture, no paid calls
+mise run //opencode:smoke         # packed plugin in OpenCode 2.4.2; local fixture, no paid calls
 mise run //opencode:check
 mise run //opencode:pack          # checks, then source tarball in dist/
 mise run //opencode:smoke-published -- X.Y.Z  # anonymous npm install and local fixture

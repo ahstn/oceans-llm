@@ -7,9 +7,11 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type { Subprocess } from 'bun'
 import { OpenCode, type OpenCodeClient } from '@opencode/client'
 import { Schema } from 'effect'
-import { peerDependencies } from '../package.json'
+import { devDependencies, peerDependencies } from '../package.json'
 import { record } from '../src/config'
 import { gateway, modelIDs, png, type CapturedRequest } from './gateway'
+
+const expectedOpenCodeVersion = devDependencies['@opencode/cli']
 
 const packageRoot = path.resolve(import.meta.dir, '..')
 const require = createRequire(import.meta.url)
@@ -26,10 +28,37 @@ async function command(args: string[], cwd: string, env: Record<string, string |
   return stdout
 }
 
+async function waitForDiscoveredModels(client: OpenCodeClient, directory: string) {
+  const deadline = Date.now() + 15_000
+  const poll = async () => {
+    const [pluginList, modelList] = await Promise.all([
+      client.plugin.list({ location: { directory } }),
+      client.model.list({ location: { directory } }),
+    ])
+    const failed = pluginList.data.find(
+      (plugin) =>
+        plugin.id === 'oceans.model-discovery' ||
+        (plugin.source.type === 'local' && plugin.source.path.includes('opencode-oceans')) ||
+        (plugin.source.type === 'package' && plugin.source.target.includes('opencode-oceans')),
+    )
+    if (failed?.state.status === 'failed') {
+      throw new Error(`Oceans plugin failed to load: ${failed.state.error}`)
+    }
+    const models = modelList.data.filter((model) => model.providerID === 'oceans')
+    if (models.length >= modelIDs.length) return models
+    if (Date.now() >= deadline) {
+      throw new Error(
+        `Timed out waiting for Oceans plugin models (got ${models.length}/${modelIDs.length}); plugins=${JSON.stringify(pluginList.data)}`,
+      )
+    }
+    await delay(100, undefined, { ref: false })
+    return poll()
+  }
+  return poll()
+}
+
 async function exercise(client: OpenCodeClient, requests: CapturedRequest[], directory: string) {
-  const models = (await client.model.list({ location: { directory } })).data.filter(
-    (model) => model.providerID === 'oceans',
-  )
+  const models = await waitForDiscoveredModels(client, directory)
   assert.deepEqual(models.map((model) => model.id).sort(), [...modelIDs].sort())
   assert.equal(
     models.find((model) => model.id === 'claude-fixture')?.package,
@@ -208,7 +237,10 @@ if (import.meta.main) {
     // Execute the upstream installer with Bun; it links the already-installed native host binary.
     await command([process.execPath, path.join(cliRoot, 'postinstall.mjs')], root, env)
     const binary = path.join(cliRoot, 'bin', 'opencode.exe')
-    assert.equal((await command([binary, '--version'], root, env)).trim(), 'opencode v2.3.0')
+    assert.equal(
+      (await command([binary, '--version'], root, env)).trim(),
+      `opencode v${expectedOpenCodeVersion}`,
+    )
     if (version) {
       await command([binary, 'plugin', 'add', `@ahstn/opencode-oceans@${version}`], root, env)
     }
@@ -243,7 +275,7 @@ if (import.meta.main) {
     if (version) await assertInstalledVersion(root, version)
     passed = true
     console.log(
-      `PASS ${version ? `published @ahstn/opencode-oceans@${version}` : 'packed source package'} loaded by OpenCode 2.3.0; no external model calls`,
+      `PASS ${version ? `published @ahstn/opencode-oceans@${version}` : 'packed source package'} loaded by OpenCode ${expectedOpenCodeVersion}; no external model calls`,
     )
   } finally {
     host?.kill()
