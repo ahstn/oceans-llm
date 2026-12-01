@@ -28,6 +28,7 @@ Preconditions:
 
 - **Open.** Choose the `Batch Requests` link. The `Batch requests` heading, `Batch list` card, `Showing 2 of 2`, and `batch-desktop-table` are visible.
 - **Filter.** Open `Filters`, choose `Status`, then pick `Completed`. The URL gains `status=completed` and the count reads `Showing 1 of 1`. Choose `Clear` beside the chips to return to 2.
+- **Refresh scope.** Visit Models, then return to Batches. Count the server-function requests for one click on `Refresh` and one five-second poll. Each should fetch only the batch list. Return to Models within its 15-second cache window and confirm its loader makes no request.
 - **Owner filters.** The `User` and `Service account` chips (`batch-filter-user-id`, `batch-filter-service-account-id`) list the seeded users and `Local CI Runner`. Picking `Local CI Runner` leaves only the queued row. Choose `Clear` to return to 2 before the detail check.
 - **Detail.** Choose `View` in the `Completed` row. The `Batch responses` sheet is 768 px wide on desktop. It shows `Batch ID`, `Status` as a `Completed` badge, `Progress` `2 of 2`, and `Showing 1-2 of 2 responses.`, with two green `Succeeded` result badges (a `pending` result is amber, other failures red). Choose the `Request payload` button on one of them to expand it.
 - **Cancel dialog.** Choose `Cancel` in the `Queued` row. When `Cancel this batch?` opens, choose `Keep batch`. The dialog closes and the row still reads `Queued`.

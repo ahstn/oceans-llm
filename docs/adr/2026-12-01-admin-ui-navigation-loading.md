@@ -3,6 +3,8 @@
 - Date: 2026-12-01
 - Status: Accepted
 
+[Admin UI production asset delivery](./2026-12-01-admin-ui-production-assets.md) records the implemented route splitting and server cold-start work from follow-ups 1 and 9. It also measures the first visible chart through the compressed gateway.
+
 ## Context
 
 Users reported that admin pages load slowly and that the UI freezes between navigations. After a sidebar click, the sidebar and breadcrumb moved to the new page, but the old page stayed on screen, with no sign of progress, until every loader for the new page had finished.

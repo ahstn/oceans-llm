@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -373,6 +373,8 @@ function tabNav() {
 describe('AttributionPage', () => {
   it('opens on Impact with the headline figures against the previous window', async () => {
     renderPage(attributionReport())
+    // The tab is a real lazy import. Wait for its module and React commit before reading KPIs.
+    await act(() => vi.dynamicImportSettled())
 
     expect(screen.getByRole('heading', { level: 1, name: 'Attribution' })).toBeInTheDocument()
     expect(tabNav().getByRole('link', { name: 'Impact' })).toHaveAttribute('aria-current', 'page')
@@ -630,6 +632,7 @@ describe('AttributionPage', () => {
       tab: 'my_work',
       user_id: alice.id,
     })
+    await act(() => vi.dynamicImportSettled())
 
     expect(await screen.findByText('Your AI share')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Clear user filter/ })).not.toBeInTheDocument()

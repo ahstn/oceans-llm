@@ -1,11 +1,21 @@
+import { existsSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import Negotiator from 'negotiator'
 
 const PORT = Number(process.env.PORT ?? 3000)
 const HOSTNAME = process.env.HOST ?? '0.0.0.0'
 
 const rootDirectory = path.dirname(fileURLToPath(import.meta.url))
 const clientDirectory = path.join(rootDirectory, 'dist', 'client')
+const assetsDirectory = path.join(clientDirectory, 'assets')
+const encodedDirectory = path.join(rootDirectory, 'dist', 'precompressed')
+// Production bundles are immutable for the lifetime of the process. Index the available
+// variants once so a request can select a file without probing the disk for each encoding.
+const encodedFiles = new Set(
+  existsSync(encodedDirectory) ? readdirSync(encodedDirectory, { recursive: true }) : [],
+)
+const preferredEncodings = ['br', 'gzip', 'identity']
 const serverEntryPoint = path.join(rootDirectory, 'dist', 'server', 'server.js')
 
 const staticAssetExtensions: Record<string, true> = {
@@ -40,6 +50,31 @@ const serverEntryModule = (await import(pathToFileURL(serverEntryPoint).href)) a
 }
 
 const appHandler = serverEntryModule.default
+
+function serveBuiltAsset(request: Request, assetPath: string, source: Blob) {
+  const headers = new Headers({
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'Content-Type': source.type,
+    Vary: 'Accept-Encoding',
+  })
+  const name = path.relative(assetsDirectory, assetPath)
+  const negotiator = new Negotiator({
+    headers: { 'accept-encoding': request.headers.get('accept-encoding') ?? '' },
+  })
+  for (const encoding of negotiator.encodings(preferredEncodings, {
+    preferred: preferredEncodings,
+  })) {
+    if (encoding === 'identity') return new Response(source, { headers })
+    const variant = name + (encoding === 'br' ? '.br' : '.gz')
+    if (!encodedFiles.has(variant)) continue
+    headers.set('Content-Encoding', encoding)
+    return new Response(Bun.file(path.join(encodedDirectory, variant)), { headers })
+  }
+  return new Response(null, {
+    status: 406,
+    headers: { Vary: 'Accept-Encoding', 'Cache-Control': 'no-store' },
+  })
+}
 
 function resolveStaticAssetRequest(pathname: string): StaticAssetRequest | null {
   if (!pathname.startsWith('/admin/')) {
@@ -85,6 +120,9 @@ const server = Bun.serve({
     if (candidate) {
       const file = Bun.file(candidate.path)
       if (await file.exists()) {
+        if (url.pathname.startsWith('/admin/assets/') && /\.(?:m?js|css)$/.test(candidate.path)) {
+          return serveBuiltAsset(request, candidate.path, file)
+        }
         return new Response(file, {
           headers: {
             'Cache-Control': url.pathname.includes('/assets/')

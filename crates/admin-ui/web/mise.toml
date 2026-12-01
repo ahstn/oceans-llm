@@ -55,3 +55,8 @@ run = "bun run playwright:install"
 description = "Run gateway and admin UI end-to-end contract tests"
 depends = ["build", "e2e:install", "//crates/gateway:build"]
 run = "bun run test:e2e"
+
+[tasks.measure-loading]
+description = "Measure cold load and first chart on local production gateway origins"
+depends = ["e2e:install"]
+run = "node e2e/measure-loading.mjs"

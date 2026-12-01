@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --bun vite dev",
-    "build": "bun --bun vite build",
+    "build": "bun --bun vite build && bun precompress-assets.ts",
     "start": "bun run server.ts",
     "preview": "bun --bun vite preview",
     "generate:admin-api": "openapi-typescript ../../gateway/openapi/admin-api.json -o src/generated/admin-api.ts",
@@ -41,6 +41,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "date-fns": "^4.4.0",
+    "negotiator": "1.1.0",
     "openapi-fetch": "^0.17.0",
     "radix-ui": "1.8.1",
     "react": "19.3.1",

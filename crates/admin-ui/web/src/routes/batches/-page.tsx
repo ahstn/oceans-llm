@@ -21,23 +21,20 @@ import { isPlatformAdminSession } from '@/routes/-auth-routing'
 import { BatchFilterBar, type BatchFilterPatch } from '@/routes/batches/-filter-bar'
 import { BatchDetailSheet, BatchList } from '@/routes/batches/-components'
 import { isBatchActive } from '@/routes/batches/-utils'
-import { cancelGatewayBatch, getBatchResultPage, getBatches } from '@/server/admin-data.functions'
-import type { BatchResultsView, BatchView, ServiceAccountView, UserView } from '@/types/api'
+import { cancelGatewayBatch, getBatchResultPage } from '@/server/admin-data.functions'
+import type { BatchResultsView, BatchView } from '@/types/api'
 import { normalizeBatchSearch } from './-search'
 
 const Route = getRouteApi('/batches')
 
 const resultPageSize = 100
+const isBatchMatch = (match: { routeId: string }) => match.routeId === Route.id
 
 // Batch selection, polling, cancellation, and detail loading share one route-level state machine.
 // oxlint-disable-next-line eslint/max-lines-per-function
 export function BatchesPage() {
   const { session } = Route.useRouteContext()
-  const { batchPage, users, serviceAccounts } = Route.useLoaderData() as {
-    batchPage: Awaited<ReturnType<typeof getBatches>>
-    users: UserView[]
-    serviceAccounts: ServiceAccountView[]
-  }
+  const batchPage = Route.useLoaderData()
   const search = Route.useSearch()
   const router = useRouter()
   const [selectedBatch, setSelectedBatch] = useState<BatchView | null>(null)
@@ -55,7 +52,7 @@ export function BatchesPage() {
     if (!hasActiveBatches) return
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        void router.invalidate()
+        void router.invalidate({ filter: isBatchMatch })
       }
     }, 5_000)
     return () => window.clearInterval(intervalId)
@@ -113,7 +110,7 @@ export function BatchesPage() {
       await cancelGatewayBatch({ data: { batchId: cancelTarget.batch_id } })
       toast.success('Batch cancellation requested')
       setCancelTarget(null)
-      await router.invalidate()
+      await router.invalidate({ filter: isBatchMatch })
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : 'Batch cancellation failed')
     } finally {
@@ -132,7 +129,7 @@ export function BatchesPage() {
             type="button"
             variant="outline"
             disabled={isListPending}
-            onClick={() => void router.invalidate()}
+            onClick={() => void router.invalidate({ filter: isBatchMatch })}
           >
             <HugeiconsIcon icon={RefreshIcon} data-icon="inline-start" />
             Refresh
@@ -150,8 +147,6 @@ export function BatchesPage() {
         <CardContent className="flex flex-col gap-4">
           <BatchFilterBar
             filters={search}
-            users={users}
-            serviceAccounts={serviceAccounts}
             canFilterAcrossUsers={isPlatformAdminSession(session)}
             shownCount={batchPage.items.length}
             totalCount={batchPage.total}
