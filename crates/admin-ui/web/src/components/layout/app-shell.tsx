@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/breadcrumb'
 import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { useWarmRouteChunks } from '@/hooks/use-warm-route-chunks'
 import { announceSignOut, onSignOutElsewhere } from '@/lib/session-broadcast'
 import { getAuthSession, logoutAdminSession } from '@/server/admin-data.functions'
 import type { AuthSessionView } from '@/types/api'
@@ -41,6 +42,9 @@ export function AppShell({ children, session, oceansVersion }: AppShellProps) {
     session.permissions.pages,
     session.capabilities.platform_admin,
   )
+  // Pages are code-split, so download the sidebar's pages after this one loads: the first
+  // visit to each then waits only for its data.
+  useWarmRouteChunks(navSections.flatMap((section) => section.items.map((item) => item.to)))
   const activeSection = getActiveNavSection(currentPath, navSections)
   const activeItem = getActiveNavItem(currentPath, navSections)
 
