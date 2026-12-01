@@ -8,7 +8,7 @@ import {
   ownerCacheRows,
 } from '@/routes/observability/-usage-costs/token-series'
 import type { SpendReportView } from '@/types/api'
-import { UsageCostsPage } from '@/routes/observability/usage-costs'
+import { UsageCostsPage } from '@/routes/observability/-usage-costs/page'
 
 // Hoisted with the mocks: the route module reads it as it loads.
 const routeMock = vi.hoisted(() => ({
@@ -19,7 +19,10 @@ const getSpendUsageReportMock = vi.fn()
 const toastErrorMock = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/usage-costs') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
 }))
 
 vi.mock('@/server/admin-data.functions', () => ({

@@ -3,7 +3,7 @@ import type React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { AttributionPage } from '@/routes/observability/attribution'
+import { AttributionPage } from '@/routes/observability/-attribution/page'
 import { ATTRIBUTION_DOCS_URL } from '@/routes/observability/-attribution/shared'
 import type { AttributionReportView } from '@/types/api'
 
@@ -17,7 +17,10 @@ const navigateMock = vi.fn()
 const invalidateMock = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/attribution') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useRouter: () => ({ navigate: navigateMock, invalidate: invalidateMock }),
   // Tabs are links; the test reads which one is current, not where it goes.
   Link: ({

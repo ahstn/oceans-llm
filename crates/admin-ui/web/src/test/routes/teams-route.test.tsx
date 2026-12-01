@@ -9,7 +9,7 @@ import {
 } from '@/server/admin-data.functions'
 import { allAdminPages, platformAdminSession, regularUserSession } from '@/test/auth-session'
 import type { IdentityDirectoryTeamsPayload, IdentityTeamsPayload } from '@/types/api'
-import { TeamsPage } from '@/routes/identity/teams'
+import { TeamsPage } from '@/routes/identity/-teams/page'
 
 // Hoisted with the mocks: the route module reads it as it loads.
 const routeMock = vi.hoisted(() => ({
@@ -22,7 +22,10 @@ const routerMock = {
 }
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/identity/teams') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   Link: ({
     children,
     search: _search,
@@ -308,7 +311,7 @@ describe('TeamsPage', () => {
       } satisfies IdentityTeamsPayload,
     })
 
-    const { TeamsPage } = await import('@/routes/identity/teams')
+    const { TeamsPage } = await import('@/routes/identity/-teams/page')
     render(<TeamsPage />)
 
     // Inactive is not pending: the same badge the read-only directory shows.
@@ -329,7 +332,7 @@ describe('TeamsPage', () => {
   it('links team admins to the users page only for viewers who can open it', async () => {
     routeMock.useLoaderData.mockReturnValue({ data: rosterPayload })
 
-    const { TeamsPage } = await import('@/routes/identity/teams')
+    const { TeamsPage } = await import('@/routes/identity/-teams/page')
     const { rerender } = render(<TeamsPage />)
 
     expect(screen.getAllByRole('link', { name: 'Open Jane Admin' }).length).toBeGreaterThan(0)
@@ -347,7 +350,7 @@ describe('TeamsPage', () => {
     vi.mocked(updateIdentityTeam).mockResolvedValue({ data: rosterPayload.teams[0] } as never)
     routeMock.useLoaderData.mockReturnValue({ data: rosterPayload })
 
-    const { TeamsPage } = await import('@/routes/identity/teams')
+    const { TeamsPage } = await import('@/routes/identity/-teams/page')
     render(<TeamsPage />)
 
     openMenu('Actions for Core Platform')
@@ -374,7 +377,7 @@ describe('TeamsPage', () => {
     vi.mocked(removeIdentityTeamMember).mockResolvedValue({ data: { status: 'ok' } } as never)
     routeMock.useLoaderData.mockReturnValue({ data: rosterPayload })
 
-    const { TeamsPage } = await import('@/routes/identity/teams')
+    const { TeamsPage } = await import('@/routes/identity/-teams/page')
     render(<TeamsPage />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Expand Core Platform' }))
@@ -408,7 +411,7 @@ describe('TeamsPage', () => {
     } as never)
     routeMock.useLoaderData.mockReturnValue({ data: rosterPayload })
 
-    const { TeamsPage } = await import('@/routes/identity/teams')
+    const { TeamsPage } = await import('@/routes/identity/-teams/page')
     render(<TeamsPage />)
 
     openMenu('Actions for Core Platform')
@@ -460,7 +463,7 @@ describe('TeamsPage', () => {
       } satisfies IdentityTeamsPayload,
     })
 
-    const { TeamsPage } = await import('@/routes/identity/teams')
+    const { TeamsPage } = await import('@/routes/identity/-teams/page')
     render(<TeamsPage />)
 
     // The fourth tag only appears in the overflow popover.
@@ -517,7 +520,7 @@ describe('TeamsPage', () => {
       } satisfies IdentityTeamsPayload,
     })
 
-    const { TeamsPage } = await import('@/routes/identity/teams')
+    const { TeamsPage } = await import('@/routes/identity/-teams/page')
     render(<TeamsPage />)
 
     // A minmax(0, 1fr) track stops long content widening the mobile cards past the viewport.
@@ -549,7 +552,7 @@ describe('TeamsPage', () => {
     window.innerWidth = 375
     try {
       routeMock.useLoaderData.mockReturnValue({ data: rosterPayload })
-      const { TeamsPage } = await import('@/routes/identity/teams')
+      const { TeamsPage } = await import('@/routes/identity/-teams/page')
       render(<TeamsPage />)
 
       fireEvent.click(screen.getAllByRole('button', { name: /^Show \d+ members?$/ })[0])
@@ -569,7 +572,7 @@ describe('TeamsPage', () => {
   it('expands a team from anywhere on its row', async () => {
     routeMock.useLoaderData.mockReturnValue({ data: rosterPayload })
 
-    const { TeamsPage } = await import('@/routes/identity/teams')
+    const { TeamsPage } = await import('@/routes/identity/-teams/page')
     render(<TeamsPage />)
 
     const teamTable = screen.getByRole('table', { name: 'Teams' })
@@ -584,7 +587,7 @@ describe('TeamsPage', () => {
   it('narrows the list to teams without admins, and by search', async () => {
     routeMock.useLoaderData.mockReturnValue({ data: rosterPayload })
 
-    const { TeamsPage } = await import('@/routes/identity/teams')
+    const { TeamsPage } = await import('@/routes/identity/-teams/page')
     render(<TeamsPage />)
 
     openMenu('Filter')

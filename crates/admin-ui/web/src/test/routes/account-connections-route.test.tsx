@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { McpOauthConnectionView } from '@/types/api'
-import { ConnectionsPage } from '@/routes/account/connections'
+import { ConnectionsPage } from '@/routes/account/-connections-page'
 
 // Hoisted with the mocks: the route module reads it as it loads.
 const routeMock = vi.hoisted(() => ({
@@ -18,7 +18,10 @@ const toastMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/account/connections') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useNavigate: () => navigateMock,
   useRouter: () => ({ invalidate: vi.fn() }),
 }))

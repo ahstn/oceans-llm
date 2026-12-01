@@ -216,6 +216,7 @@
       },
       "paths": [
         "crates/admin-ui/web/src/routes/models.tsx",
+        "crates/admin-ui/web/src/routes/-models-{page,search}.{ts,tsx}",
         "crates/gateway/src/http/models.rs",
         "crates/gateway/src/http/handlers.rs",
         "crates/gateway-service/src/admin_models.rs",
@@ -247,6 +248,7 @@
       },
       "paths": [
         "crates/admin-ui/web/src/routes/observability/leaderboard.tsx",
+        "crates/admin-ui/web/src/routes/observability/-leaderboard-page.tsx",
         "crates/admin-ui/web/src/routes/observability/-bucket-axis.ts",
         "crates/gateway/src/http/observability.rs",
         "crates/gateway-store/src/libsql_store/budgets.rs",
@@ -279,6 +281,7 @@
       },
       "paths": [
         "crates/admin-ui/web/src/routes/{index,login,no-access}.tsx",
+        "crates/admin-ui/web/src/routes/-{login,no-access}-page.tsx",
         "crates/admin-ui/web/src/routes/-login-messages.ts",
         "crates/admin-ui/web/src/components/layout/auth-layout.tsx",
         "crates/gateway/src/http/identity.rs",
@@ -320,6 +323,7 @@
       },
       "paths": [
         "crates/admin-ui/web/src/routes/observability/agent-sessions.tsx",
+        "crates/admin-ui/web/src/routes/observability/-agent-sessions-{page,search}.{ts,tsx}",
         "crates/admin-ui/web/src/components/observability/**",
         "crates/admin-ui/web/src/components/data/filter-*.{ts,tsx}",
         "crates/admin-ui/web/src/components/data/column-visibility-popover.tsx",
@@ -351,6 +355,7 @@
       },
       "paths": [
         "crates/admin-ui/web/src/routes/observability/request-logs.tsx",
+        "crates/admin-ui/web/src/routes/observability/-request-logs-{page,search}.{ts,tsx}",
         "crates/gateway/src/http/observability.rs",
         "crates/gateway/src/http/handlers/native_messages.rs",
         "crates/gateway/src/http/request_tags.rs",
@@ -526,6 +531,7 @@
         "crates/admin-ui/web/src/routes/mcp/**",
         "crates/admin-ui/web/src/components/mcp/**",
         "crates/admin-ui/web/src/routes/observability/mcp-invocations.tsx",
+        "crates/admin-ui/web/src/routes/observability/-mcp-invocations-{page,search}.{ts,tsx}",
         "crates/admin-ui/web/src/components/data/filter-*.{ts,tsx}",
         "crates/gateway/src/http/mcp_*.rs",
         "crates/gateway/src/http/mcp_*/**",
@@ -622,6 +628,8 @@
       "paths": [
         "crates/admin-ui/web/src/routes/observability/guardrails.tsx",
         "crates/admin-ui/web/src/routes/guardrails.tsx",
+        "crates/admin-ui/web/src/routes/-guardrails-page.tsx",
+        "crates/admin-ui/web/src/routes/observability/-guardrails-{page,search}.{ts,tsx}",
         "crates/admin-ui/web/src/components/guardrails/**",
         "crates/gateway/src/http/guardrails.rs",
         "crates/gateway/src/http/guardrail_events.rs",
@@ -639,6 +647,7 @@
       },
       "paths": [
         "crates/admin-ui/web/src/routes/observability/audit-log.tsx",
+        "crates/admin-ui/web/src/routes/observability/-audit-log-page.tsx",
         "crates/admin-ui/web/src/components/audit/**",
         "crates/gateway/src/http/audit.rs",
         "crates/gateway/src/http/identity_audit.rs",
@@ -759,6 +768,7 @@
       },
       "paths": [
         "crates/admin-ui/web/src/routes/{invite.$token,account-ready,change-password}.tsx",
+        "crates/admin-ui/web/src/routes/-account-ready-page.tsx",
         "crates/admin-ui/web/src/routes/identity/{users.tsx,-user-form.ts,-user-form-fields.tsx,-onboarding-result.tsx}",
         "crates/admin-ui/web/src/routes/identity/-users/{create-user-dialog.tsx,use-create-user.ts}",
         "crates/admin-ui/web/src/routes/identity/-users/{use-onboarding-reset.ts,user-auth-section.tsx}",

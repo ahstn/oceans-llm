@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { ModelsPage } from '@/routes/models'
+import { ModelsPage } from '@/routes/-models-page'
+import '@/routes/models'
 import type { ModelPageView } from '@/types/api'
 
 type ClientConfigSetup = ModelPageView['items'][number]['client_configurations'][number]['setup']
@@ -127,6 +128,10 @@ vi.mock('@tanstack/react-router', () => {
     createFileRoute: () => (config: typeof routeConfig) => {
       routeConfig.loader = config.loader
       routeConfig.validateSearch = config.validateSearch
+      return routeMock
+    },
+    getRouteApi: (id: string) => {
+      if (id !== '/models') throw new Error(`Unexpected route ${id}`)
       return routeMock
     },
     useLocation: () => currentMockLocation(),

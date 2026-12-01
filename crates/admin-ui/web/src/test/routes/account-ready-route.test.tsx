@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AccountReadyPage } from '@/routes/account-ready'
+import { AccountReadyPage } from '@/routes/-account-ready-page'
 
 // Hoisted with the mocks: the route module reads it as it loads.
 const routeMock = vi.hoisted(() => ({
@@ -9,7 +9,10 @@ const routeMock = vi.hoisted(() => ({
 const navigateMock = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/account-ready') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useNavigate: () => navigateMock,
 }))
 

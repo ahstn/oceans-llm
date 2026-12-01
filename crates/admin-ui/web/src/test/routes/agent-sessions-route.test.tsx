@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { AgentSessionsPage } from '@/routes/observability/agent-sessions'
+import { AgentSessionsPage } from '@/routes/observability/-agent-sessions-page'
 import type { AgentSessionDetailView, AgentSessionSummaryView } from '@/types/api'
 
 const {
@@ -25,7 +25,10 @@ const {
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/agent-sessions') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   Link: ({
     children,
     to,

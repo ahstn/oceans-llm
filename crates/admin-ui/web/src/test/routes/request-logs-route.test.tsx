@@ -6,7 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { regularUserSession } from '@/test/auth-session'
 import type { RequestLogView } from '@/types/api'
 import { costParam } from '@/routes/observability/-request-log-filter-options'
-import { RequestLogsPage } from '@/routes/observability/request-logs'
+import { RequestLogsPage } from '@/routes/observability/-request-logs-page'
 
 const getObservabilityRequestLogDetailMock = vi.fn()
 const getModelOptionsMock = vi.fn()
@@ -20,7 +20,10 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/request-logs') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
   useRouter: () => ({
     navigate: navigateMock,

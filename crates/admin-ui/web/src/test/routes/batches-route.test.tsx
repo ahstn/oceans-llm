@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // A static import: `vi.mock` is hoisted above it, and loading the route here,
 // at collection, keeps the cold module transform out of the first test's
 // timeout, which it overran under parallel CI load.
-import { BatchesPage } from '@/routes/batches'
+import { BatchesPage } from '@/routes/batches/-page'
 import { platformAdminSession, regularUserSession } from '@/test/auth-session'
 import type { BatchResultsView, BatchView } from '@/types/api'
 
@@ -13,7 +13,7 @@ const getBatchResultPageMock = vi.fn()
 const invalidateMock = vi.fn()
 const navigateMock = vi.fn()
 
-// Hoisted with the mocks: the route module calls `createFileRoute` as it loads.
+// Hoisted with the mocks: the page module calls `getRouteApi` as it loads.
 const routeMock = vi.hoisted(() => ({
   useLoaderData: vi.fn(),
   useRouteContext: vi.fn(),
@@ -21,7 +21,10 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/batches') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useRouter: () => ({
     invalidate: invalidateMock,
     navigate: navigateMock,
