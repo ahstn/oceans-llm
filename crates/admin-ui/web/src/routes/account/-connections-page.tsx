@@ -11,7 +11,7 @@ import type { McpOauthConnectionView } from '@/types/api'
 import { formatTimestamp } from '@/lib/format'
 
 import { AuthorizedMcpClientsCard } from './-authorized-mcp-clients'
-import type { ConnectionsSearch } from './connections'
+import type { ConnectionsSearch } from './-connections-search'
 
 const Route = getRouteApi('/account/connections')
 
