@@ -18,7 +18,8 @@ import { AppShell } from '@/components/layout/app-shell'
 import { GlobalErrorPage } from '@/components/layout/global-error-page'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { getAuthSession, getOceansVersion } from '@/server/admin-data.functions'
-import globalsCss from '@/styles/globals.css?url'
+// Start resolves this stylesheet from the client manifest when it renders the document head.
+import '@/styles/globals.css'
 import faviconUrl from '@/assets/oceans-logo-rounded-square.png?url'
 import {
   buildRedirectTarget,
@@ -117,7 +118,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
     ],
     links: [
-      { rel: 'stylesheet', href: globalsCss },
       { rel: 'icon', type: 'image/png', href: faviconUrl },
       { rel: 'apple-touch-icon', href: faviconUrl },
     ],

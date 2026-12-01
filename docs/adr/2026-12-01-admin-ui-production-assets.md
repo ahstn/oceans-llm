@@ -10,6 +10,7 @@ Splitting admin pages into route modules reduced the amount of JavaScript a brow
 ## Decision
 
 - Let Rolldown group the client entry's static dependencies using its `$initial` tag. The groups follow the import graph as pages change. Route components and chart code still load on demand.
+- Import the global CSS in the root route. During SSR, TanStack Start reads the stylesheet URL from the client asset manifest and emits a blocking link in the document head. An explicit `globals.css?url` import could embed a different hash in the server build. That URL returned 404 and the document used browser defaults until hydration loaded the client stylesheet.
 - Precompress built JavaScript and CSS into Brotli and gzip files at build time. Bun selects a representation using the request's `Accept-Encoding` header. All representations share the original URL, MIME type, and immutable cache policy. The `Vary` header lets caches distinguish them. Keep the gateway's asset compression as a fallback for an upstream that sends plain files.
 - Include the free icon package in the production SSR build so the bundler can discard unused exports. This removes the need for each fresh Bun process to import the whole catalog on its first page request.
 - Keep the gateway version in the request's QueryClient during SSR and hydrate that value into the browser. Page loaders can start while the root loader reads version metadata. The session check still runs before protected page loaders.
@@ -37,6 +38,8 @@ These local medians compare PR #754 with the navigation changes from #752 agains
 
 The main benefit was the cold HTTP/1.1 visit. The HTTP/2 cold visit also improved. The Models-to-chart difference was under 10 ms on each transport. These samples do not establish a speedup for sidebar navigation.
 
+The table predates the stylesheet fix. A snapshot at 1.55 seconds showed the updated page with its theme, but an earlier frame still showed unstyled content. In three cold HTTP/1.1 runs of that build, the theme appeared about 0.50 seconds after first contentful paint. With the manifest link, Chromium fetched one stylesheet and applied the theme before first contentful paint in all three runs. Delaying the stylesheet by another 2.5 seconds delayed the first paint, which still used the correct theme. The production browser test also verifies that sign-in renders with the theme when JavaScript is disabled.
+
 ## Trade-offs
 
 The shared startup file changes when one of its inputs changes, so a returning browser may download more code after a release. Precompression adds build time and disk space for the two encoded representations. Bundling selected icons increased the SSR artifact by about 119 kB in an isolated build. A cold Bun process served sign-in in 105 ms and Profile in 204 ms, down from 303 ms and 452 ms respectively. These are median times to first byte across five fresh processes per route. Warm requests showed no improvement.
@@ -48,5 +51,6 @@ The gateway still buffers the upstream body so it can return an error if the ups
 - [Navigation loading and feedback](./2026-12-01-admin-ui-navigation-loading.md)
 - [Rolldown on request count and import depth](https://rolldown.rs/in-depth/why-bundlers)
 - [Vite async chunk loading](https://vite.dev/guide/features#async-chunk-loading-optimization)
+- [TanStack Start CSS styling](https://tanstack.com/start/latest/docs/framework/react/guide/css-styling)
 - [Bun file responses](https://bun.com/guides/http/stream-file)
 - [HTTP content negotiation](https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.3)

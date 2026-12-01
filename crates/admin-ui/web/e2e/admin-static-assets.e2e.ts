@@ -120,6 +120,16 @@ test('the UI and gateway serve the same negotiated JavaScript representation', a
   }
 })
 
+test.describe('server-rendered theme', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('the sign-in page has its theme before hydration', async ({ page }) => {
+    await page.goto('/admin/login')
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+    await expect(page.locator('body')).toHaveCSS('font-family', /Geist/)
+  })
+})
+
 test('unauthenticated protected admin routes still require login', async ({ page }) => {
   await page.goto('/admin/api-keys')
 
