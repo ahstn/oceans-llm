@@ -1,0 +1,80 @@
+crates/admin-ui/web/src/components/layout/auth-layout.tsx
+  s_cae78910fb767d::t_bdc83e7f3d269c 69-71
+  s_cae78910fb767d::t_ecfdf991a2f4c1 5,59-68
+DESIGN.md
+  s_cae78910fb767d::t_d5e58946bff20d 417
+  s_cae78910fb767d::t_dde4ba6023f811 277
+crates/admin-ui/web/src/components/layout/app-shell.tsx
+  s_cae78910fb767d::t_ecfdf991a2f4c1 12,89
+crates/admin-ui/web/src/routes/-session-reuse.ts
+  s_cae78910fb767d::t_0a97dcf9d1e27d 1-30
+crates/admin-ui/web/src/test/session-reuse.test.ts
+  s_cae78910fb767d::t_41f4467df8b9ce 1-58
+scripts/build-shadcn-theme.mjs
+  s_cae78910fb767d::t_baff0b60c67ae1 92-99,107
+crates/admin-ui/web/src/routes/observability/agent-harnesses.tsx
+  s_cae78910fb767d::t_d816db0f585a81 32
+  s_cae78910fb767d::t_cd7dbd06299806 5
+docs/public/r/oceans-theme.json
+  s_cae78910fb767d::t_dde4ba6023f811 83-84
+  s_cae78910fb767d::t_baff0b60c67ae1 153-158
+  s_cae78910fb767d::t_77ba3c4c94878f 159-160
+crates/admin-ui/web/src/routes/invite.$token.tsx
+  s_cae78910fb767d::t_356930a8f3f10a 6,16
+crates/admin-ui/web/src/components/layout/navigation-progress.tsx
+  s_cae78910fb767d::t_265b0a4ed0faf4 20-21
+  s_cae78910fb767d::t_ecfdf991a2f4c1 1-19,22-24
+crates/admin-ui/web/src/routes/observability/usage-costs.tsx
+  s_cae78910fb767d::t_d816db0f585a81 43-46
+  s_cae78910fb767d::t_cd7dbd06299806 4
+docs/adr/2026-12-01-admin-ui-navigation-loading.md
+  s_cae78910fb767d::t_1e63435b090484 13-16,27-29,33,37-39,41-42,44,47-59,65,69,76-84
+  s_cae78910fb767d::t_da5e71845c3401 1-12,17-26,30-32,34-36,40,43,45-46,60-64,66-68,70-75
+registry.json
+  s_cae78910fb767d::t_baff0b60c67ae1 159-164
+  s_cae78910fb767d::t_dde4ba6023f811 89-90
+  s_cae78910fb767d::t_ed6eb06e11330f 165-166
+crates/admin-ui/web/src/components/layout/route-pending.tsx
+  s_cae78910fb767d::t_ecfdf991a2f4c1 1-32
+crates/admin-ui/web/src/routes/profile/index.tsx
+  s_cae78910fb767d::t_d816db0f585a81 4,40-43
+crates/admin-ui/web/src/routes/__root.tsx
+  s_cae78910fb767d::t_a3128adce94705 32-37,45
+  s_cae78910fb767d::t_0a97dcf9d1e27d 30,38
+  s_cae78910fb767d::t_bd8ebd3f19259c 31
+docs/public/r/registry.json
+  s_cae78910fb767d::t_dde4ba6023f811 89-90
+  s_cae78910fb767d::t_baff0b60c67ae1 159-164
+  s_cae78910fb767d::t_3a61e39c4333a1 165-166
+crates/admin-ui/web/src/lib/chart-kit.ts
+  s_cae78910fb767d::t_cd7dbd06299806 4-7,10
+  s_cae78910fb767d::t_fc50de7ca7c33f 1-3,8-9,11
+crates/admin-ui/web/src/styles/globals.css
+  s_cae78910fb767d::t_be0ad39b590b13 321-322,333-335,340-348
+crates/admin-ui/web/src/routes/observability/leaderboard.tsx
+  s_cae78910fb767d::t_d816db0f585a81 27-30
+  s_cae78910fb767d::t_cd7dbd06299806 5
+crates/admin-ui/web/src/components/layout/navigation-progress.test.tsx
+  s_cae78910fb767d::t_7b3226fdfeacd7 1-51
+crates/admin-ui/web/src/routes/login.tsx
+  s_cae78910fb767d::t_356930a8f3f10a 10,49
+crates/admin-ui/web/src/router.tsx
+  s_cae78910fb767d::t_356930a8f3f10a 5
+  s_cae78910fb767d::t_ecfdf991a2f4c1 16-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4de7338a235afda92848db0c8f1b2d1e87da203f",
+  "prompts": {},
+  "sessions": {
+    "s_cae78910fb767d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b252e6de-199c-440e-ac9c-8cc267bc148e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
