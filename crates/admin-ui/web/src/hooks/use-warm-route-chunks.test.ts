@@ -83,3 +83,75 @@ describe('warmRouteChunks', () => {
     expect(router.loadRouteChunk).not.toHaveBeenCalled()
   })
 })
+
+describe('warmRouteChunks default scheduler', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  function stubIdleCallback() {
+    const callbacks: Array<() => void> = []
+    const requestIdleCallback = vi.fn((callback: () => void) => callbacks.push(callback))
+    const cancelIdleCallback = vi.fn()
+    vi.stubGlobal('requestIdleCallback', requestIdleCallback)
+    vi.stubGlobal('cancelIdleCallback', cancelIdleCallback)
+    return { callbacks, requestIdleCallback, cancelIdleCallback }
+  }
+
+  it('waits for the load event, then for an idle callback', () => {
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading')
+    const idle = stubIdleCallback()
+    const { router } = fakeRouter(['/a'])
+
+    warmRouteChunks(router, ['/a'])
+    expect(idle.requestIdleCallback).not.toHaveBeenCalled()
+
+    window.dispatchEvent(new Event('load'))
+    expect(idle.requestIdleCallback).toHaveBeenCalledWith(expect.any(Function), { timeout: 3000 })
+    expect(router.loadRouteChunk).not.toHaveBeenCalled()
+
+    idle.callbacks[0]()
+    expect(router.loadRouteChunk).toHaveBeenCalledWith({ id: '/a' })
+  })
+
+  it('schedules nothing when stopped before the load event', () => {
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading')
+    const idle = stubIdleCallback()
+    const { router } = fakeRouter(['/a'])
+
+    warmRouteChunks(router, ['/a'])()
+    window.dispatchEvent(new Event('load'))
+
+    expect(idle.requestIdleCallback).not.toHaveBeenCalled()
+  })
+
+  it('cancels the idle callback when stopped after the page has loaded', () => {
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('complete')
+    const idle = stubIdleCallback()
+    const { router } = fakeRouter(['/a'])
+
+    warmRouteChunks(router, ['/a'])()
+
+    expect(idle.cancelIdleCallback).toHaveBeenCalledWith(1)
+  })
+
+  it('falls back to a timer without requestIdleCallback, and stopping clears it', () => {
+    vi.useFakeTimers()
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('complete')
+    vi.stubGlobal('requestIdleCallback', undefined)
+    const { router } = fakeRouter(['/a'])
+
+    warmRouteChunks(router, ['/a'])
+    vi.advanceTimersByTime(199)
+    expect(router.loadRouteChunk).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(router.loadRouteChunk).toHaveBeenCalledOnce()
+
+    const stopped = fakeRouter(['/a'])
+    warmRouteChunks(stopped.router, ['/a'])()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.advanceTimersByTime(1000)
+    expect(stopped.router.loadRouteChunk).not.toHaveBeenCalled()
+  })
+})
