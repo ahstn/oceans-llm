@@ -1,0 +1,31 @@
+crates/admin-ui/web/src/lib/session-broadcast.ts
+  s_cae78910fb767d::t_c16318547adcd2 1-6,18,20-23,27-28,31
+  s_cae78910fb767d::t_b6df13ad839a82 7-17,19,24-26,29-30
+crates/admin-ui/web/src/routes/__root.tsx
+  s_cae78910fb767d::t_a799b0f5b2a22e 37-38
+crates/admin-ui/web/src/components/layout/app-shell.tsx
+  s_cae78910fb767d::t_3fa887cdacc223 1,23,47-50,55
+docs/adr/2026-12-01-admin-ui-navigation-loading.md
+  s_cae78910fb767d::t_397985b38d0f92 25,69-71
+crates/admin-ui/web/src/test/session-broadcast.test.ts
+  s_cae78910fb767d::t_3703f9c7ad1907 5,11-16,21-26,30-31,34,37,39-40,45,50,53
+  s_cae78910fb767d::t_ae7882dcd45c55 1-4,6-10,17-20,27-29,32-33,35-36,38,41-44,46-49,51-52,54-58
+.agents/skills/verify-oceans-admin/features/password-sign-in.md
+  s_cae78910fb767d::t_f4137ebae844ca 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5832aad310dacb7e5f8d4ead435a456a1cad302a",
+  "prompts": {},
+  "sessions": {
+    "s_cae78910fb767d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b252e6de-199c-440e-ac9c-8cc267bc148e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
