@@ -17,6 +17,7 @@ vi.mock('@tanstack/react-router', async () => ({
     select([{ pathname: '/' }, { pathname: presentedPath }]),
   useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => string }) =>
     select({ location: { pathname: routerPath } }),
+  useRouter: () => ({ getMatchedRoutes: () => [[], {}, undefined], loadRouteChunk: vi.fn() }),
 }))
 
 const logoutAdminSession = vi.fn()
