@@ -20,10 +20,25 @@ vi.mock('@tanstack/react-router', async () => ({
 }))
 
 const logoutAdminSession = vi.fn()
+const getAuthSession = vi.fn()
 const replaceLocation = vi.fn()
+const toastError = vi.fn()
 
 vi.mock('@/server/admin-data.functions', () => ({
   logoutAdminSession: () => logoutAdminSession(),
+  getAuthSession: () => getAuthSession(),
+}))
+
+const announceSignOut = vi.fn()
+
+vi.mock('@/lib/session-broadcast', () => ({
+  announceSignOut: () => announceSignOut(),
+  onSignOutElsewhere: () => () => undefined,
+}))
+
+vi.mock('sonner', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('sonner')>()),
+  toast: { error: (message: string) => toastError(message) },
 }))
 
 describe('AppShell', () => {
@@ -34,6 +49,9 @@ describe('AppShell', () => {
     presentedPath = '/api-keys'
     logoutAdminSession.mockReset()
     logoutAdminSession.mockResolvedValue({ data: { status: 'ok' } })
+    getAuthSession.mockReset()
+    toastError.mockReset()
+    announceSignOut.mockReset()
     replaceLocation.mockReset()
     Object.defineProperty(window, 'location', {
       configurable: true,
@@ -162,6 +180,45 @@ describe('AppShell', () => {
       expect(logoutAdminSession).toHaveBeenCalledTimes(1)
       expect(replaceLocation).toHaveBeenCalledWith('/admin/login')
     })
+    expect(announceSignOut).toHaveBeenCalledOnce()
+  })
+
+  it('finishes signing out when the logout request fails after the session ended', async () => {
+    logoutAdminSession.mockRejectedValue(new Error('Network error'))
+    getAuthSession.mockResolvedValue({ data: null })
+    render(
+      <TooltipProvider>
+        <AppShell oceansVersion="0.17.0" session={platformAdminSession()}>
+          content
+        </AppShell>
+      </TooltipProvider>,
+    )
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Admin User/i }))
+    fireEvent.click(await screen.findByText('Sign out'))
+
+    await waitFor(() => expect(replaceLocation).toHaveBeenCalledWith('/admin/login'))
+    expect(toastError).not.toHaveBeenCalled()
+    expect(announceSignOut).toHaveBeenCalledOnce()
+  })
+
+  it('stays signed in and shows the error when the session is still active', async () => {
+    logoutAdminSession.mockRejectedValue(new Error('Network error'))
+    getAuthSession.mockResolvedValue({ data: platformAdminSession() })
+    render(
+      <TooltipProvider>
+        <AppShell oceansVersion="0.17.0" session={platformAdminSession()}>
+          content
+        </AppShell>
+      </TooltipProvider>,
+    )
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Admin User/i }))
+    fireEvent.click(await screen.findByText('Sign out'))
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Network error'))
+    expect(replaceLocation).not.toHaveBeenCalled()
+    expect(announceSignOut).not.toHaveBeenCalled()
   })
 
   it('shows self-service credentials, models, and observability links to regular users', () => {
