@@ -76,6 +76,7 @@
     {
       "reason": "agent harness and repository wiring",
       "paths": [
+        ".agents/skills/merge-dependabot/**",
         ".claude/skills/**",
         ".claude/skills/*",
         ".gitignore",
