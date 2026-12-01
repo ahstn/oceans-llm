@@ -29,7 +29,10 @@ const updateGatewayApiKeyScopesMock = vi.fn()
 const writeClipboardTextMock = vi.fn(async () => {})
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/api-keys') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useRouter: () => routerMock,
 }))
 

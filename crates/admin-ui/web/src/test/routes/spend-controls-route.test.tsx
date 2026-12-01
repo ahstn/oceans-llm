@@ -30,7 +30,10 @@ const { routeMock, saveBudgetMock, increaseBudgetMock, toastErrorMock, getModelO
   }))
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/spend-controls') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useRouter: () => ({
     invalidate: vi.fn(async () => {}),
   }),

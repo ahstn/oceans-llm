@@ -11,7 +11,10 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/leaderboard') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
 }))
 
 vi.mock('recharts', () => ({

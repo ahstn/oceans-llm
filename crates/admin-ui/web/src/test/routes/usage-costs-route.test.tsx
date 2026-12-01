@@ -19,7 +19,10 @@ const getSpendUsageReportMock = vi.fn()
 const toastErrorMock = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/usage-costs') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
 }))
 
 vi.mock('@/server/admin-data.functions', () => ({

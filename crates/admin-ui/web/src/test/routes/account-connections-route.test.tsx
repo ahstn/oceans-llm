@@ -18,7 +18,10 @@ const toastMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/account/connections') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useNavigate: () => navigateMock,
   useRouter: () => ({ invalidate: vi.fn() }),
 }))

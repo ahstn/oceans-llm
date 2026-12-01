@@ -63,7 +63,10 @@ class ResizeObserverMock {
 vi.stubGlobal('ResizeObserver', ResizeObserverMock)
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => ({ useLoaderData: () => loaderData }),
+  getRouteApi: (id: string) => {
+    if (id !== '/rate-limits') throw new Error(`Unexpected route ${id}`)
+    return { useLoaderData: () => loaderData }
+  },
   useRouter: () => ({ navigate: vi.fn(), invalidate: invalidateMock }),
 }))
 

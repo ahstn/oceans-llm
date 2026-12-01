@@ -13,7 +13,10 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/agent-harnesses') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
 }))
 
 vi.mock('recharts', () => ({
@@ -242,14 +245,14 @@ describe('AgentHarnessesPage', () => {
       },
     })
 
-    const { AgentHarnessesPage } = await import('@/routes/observability/-agent-harnesses/page')
-
     const view = render(<AgentHarnessesPage />)
     const scope = within(view.container)
+    // The chart is lazy: wait for it to replace its skeleton.
+    const axis = await scope.findByTestId('x-axis')
 
     // 12-hour buckets: only the midnight buckets get a tick, so no day repeats.
     expect(
-      within(scope.getByTestId('x-axis'))
+      within(axis)
         .getAllByText(/./)
         .map((tick) => tick.textContent),
     ).toEqual(['Mar 2', 'Mar 3'])
