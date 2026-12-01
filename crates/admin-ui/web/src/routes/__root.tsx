@@ -27,13 +27,22 @@ import {
   isPublicAdminRoute,
   normalizeAdminPath,
 } from '@/routes/-auth-routing'
+import { createSessionReuse } from '@/routes/-session-reuse'
+
+// The root `beforeLoad` runs before any loader on every client navigation and hover preload, so a
+// fresh session read put one gateway round trip in front of every page. The browser reuses a
+// signed-in session read for 30s instead. Server functions still forward the session cookie and the
+// gateway authorises each call, so a reused read can only be late to notice a sign-out elsewhere or
+// a role change; it never grants access. Signing in or out and changing the password reload the
+// page, which starts a new cache.
+const readClientSession = createSessionReuse(() => getAuthSession(), 30_000)
 
 const loadAuthSession = createIsomorphicFn()
   .server(async () => {
     const { getSession } = await import('@/server/admin-data.server')
     return getSession()
   })
-  .client(() => getAuthSession())
+  .client(readClientSession)
 
 // The gateway version only changes on deploy, and a full page load reads it again on the
 // server, so the browser asks for it once per page load instead of on every navigation.

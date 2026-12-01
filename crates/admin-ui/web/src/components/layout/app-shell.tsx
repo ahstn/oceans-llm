@@ -9,6 +9,7 @@ import {
   getAdminNavSections,
   normalizeAdminPath,
 } from '@/components/layout/admin-nav'
+import { NavigationProgress } from '@/components/layout/navigation-progress'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -85,6 +86,7 @@ export function AppShell({ children, session, oceansVersion }: AppShellProps) {
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
+          <NavigationProgress />
         </header>
 
         <main className="min-h-0 min-w-0 flex-1 overflow-auto">
