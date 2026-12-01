@@ -1,9 +1,9 @@
 {
   "metadata": {
     "source": "vendored_litellm",
-    "etag": "\"921373a3dca07eb45c8ed2af0e10d8a041dd5864edf2d2d378328c3bee52442a\"",
-    "fetched_at": "2026-11-29T21:18:20.869982Z",
-    "checksum": "985e04f51314d7a8b477cc3d9946dbd2da998578524a22b26dc71758ca18c77b"
+    "etag": "\"b28acb3e13382ebcca3b5b94887508f8d091404e1dd10cad8818678cf7636d58\"",
+    "fetched_at": "2026-12-01T23:46:23.604805Z",
+    "checksum": "8ff13d0db7f49ffa33efc8142e70eaef0186160f4f4487bd2738320d8ae88dc7"
   },
   "providers": {
     "amazon-bedrock": {
@@ -23346,6 +23346,44 @@
             ]
           }
         },
+        "global.amazon.ergo-1.0": {
+          "id": "global.amazon.ergo-1.0",
+          "display_name": "global.amazon.ergo-1.0",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "1.0000",
+            "output": "3.0000",
+            "cache_read": "0.0300",
+            "cache_write": "1.2500",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": null,
+            "input": 868928,
+            "output": 131072
+          },
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "global.amazon.nova-2-lite-v1:0": {
           "id": "global.amazon.nova-2-lite-v1:0",
           "display_name": "global.amazon.nova-2-lite-v1:0",
@@ -24692,6 +24730,60 @@
             ]
           }
         },
+        "global.openai.gpt-6-cyber": {
+          "id": "global.openai.gpt-6-cyber",
+          "display_name": "global.openai.gpt-6-cyber",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "20.0000",
+            "output": "100.0000",
+            "cache_read": "2.0000",
+            "cache_write": "25.0000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "40.0000",
+                "output": "150.0000",
+                "cache_read": "4.0000",
+                "cache_write": "50.0000"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "global.openai.gpt-6-luna": {
           "id": "global.openai.gpt-6-luna",
           "display_name": "global.openai.gpt-6-luna",
@@ -25086,6 +25178,114 @@
                 "output": "30.0000",
                 "cache_read": "0.8000",
                 "cache_write": "10.0000"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "global.openai.gpt-daybreak-blue-6-luna": {
+          "id": "global.openai.gpt-daybreak-blue-6-luna",
+          "display_name": "global.openai.gpt-daybreak-blue-6-luna",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.1000",
+            "output": "0.5000",
+            "cache_read": "0.0100",
+            "cache_write": "0.1250",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "0.2000",
+                "output": "0.7500",
+                "cache_read": "0.0200",
+                "cache_write": "0.2500"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "global.openai.gpt-daybreak-blue-6-sol": {
+          "id": "global.openai.gpt-daybreak-blue-6-sol",
+          "display_name": "global.openai.gpt-daybreak-blue-6-sol",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.0000",
+            "output": "10.0000",
+            "cache_read": "0.2000",
+            "cache_write": "2.5000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "4.0000",
+                "output": "15.0000",
+                "cache_read": "0.4000",
+                "cache_write": "5.0000"
               }
             ]
           },
@@ -28795,6 +28995,60 @@
             ]
           }
         },
+        "openai.gpt-6-cyber": {
+          "id": "openai.gpt-6-cyber",
+          "display_name": "openai.gpt-6-cyber",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "22.0000",
+            "output": "110.0000",
+            "cache_read": "2.2000",
+            "cache_write": "27.5000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "44.0000",
+                "output": "165.0000",
+                "cache_read": "4.4000",
+                "cache_write": "55.0000"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "openai.gpt-6-luna": {
           "id": "openai.gpt-6-luna",
           "display_name": "openai.gpt-6-luna",
@@ -29165,6 +29419,114 @@
                 "output": "33.0000",
                 "cache_read": "0.8800",
                 "cache_write": "11.0000"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "openai.gpt-daybreak-blue-6-luna": {
+          "id": "openai.gpt-daybreak-blue-6-luna",
+          "display_name": "openai.gpt-daybreak-blue-6-luna",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.1100",
+            "output": "0.5500",
+            "cache_read": "0.0110",
+            "cache_write": "0.1375",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "0.2200",
+                "output": "0.8250",
+                "cache_read": "0.0220",
+                "cache_write": "0.2750"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "openai.gpt-daybreak-blue-6-sol": {
+          "id": "openai.gpt-daybreak-blue-6-sol",
+          "display_name": "openai.gpt-daybreak-blue-6-sol",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.2000",
+            "output": "11.0000",
+            "cache_read": "0.2200",
+            "cache_write": "2.7500",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "4.4000",
+                "output": "16.5000",
+                "cache_read": "0.4400",
+                "cache_write": "5.5000"
               }
             ]
           },
@@ -33450,9 +33812,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "3.3000",
-            "output": "19.8000",
-            "cache_read": "0.3300",
+            "input": "3.3750",
+            "output": "20.2500",
+            "cache_read": "0.3375",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -33540,20 +33902,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.2640",
-            "output": "1.5840",
-            "cache_read": "0.0264",
-            "cache_write": "0.3300",
+            "input": "0.2700",
+            "output": "1.6200",
+            "cache_read": "0.0270",
+            "cache_write": "0.3375",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "0.5280",
-                "output": "2.3760",
-                "cache_read": "0.0528",
-                "cache_write": "0.6600"
+                "input": "0.5400",
+                "output": "2.4300",
+                "cache_read": "0.0540",
+                "cache_write": "0.6750"
               }
             ]
           },
@@ -33594,20 +33956,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.6400",
-            "output": "15.8400",
-            "cache_read": "0.2640",
-            "cache_write": "3.3000",
+            "input": "2.7000",
+            "output": "16.2000",
+            "cache_read": "0.2700",
+            "cache_write": "3.3750",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "5.2800",
-                "output": "23.7600",
-                "cache_read": "0.5280",
-                "cache_write": "6.6000"
+                "input": "5.4000",
+                "output": "24.3000",
+                "cache_read": "0.5400",
+                "cache_write": "6.7500"
               }
             ]
           },
@@ -34589,9 +34951,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "3.3000",
-            "output": "19.8000",
-            "cache_read": "0.3300",
+            "input": "3.3750",
+            "output": "20.2500",
+            "cache_read": "0.3375",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -34634,20 +34996,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.2640",
-            "output": "1.5840",
-            "cache_read": "0.0264",
-            "cache_write": "0.3300",
+            "input": "0.2700",
+            "output": "1.6200",
+            "cache_read": "0.0270",
+            "cache_write": "0.3375",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "0.5280",
-                "output": "2.3760",
-                "cache_read": "0.0528",
-                "cache_write": "0.6600"
+                "input": "0.5400",
+                "output": "2.4300",
+                "cache_read": "0.0540",
+                "cache_write": "0.6750"
               }
             ],
             "service_tiers": {
@@ -34720,20 +35082,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.6400",
-            "output": "15.8400",
-            "cache_read": "0.2640",
-            "cache_write": "3.3000",
+            "input": "2.7000",
+            "output": "16.2000",
+            "cache_read": "0.2700",
+            "cache_write": "3.3750",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "5.2800",
-                "output": "23.7600",
-                "cache_read": "0.5280",
-                "cache_write": "6.6000"
+                "input": "5.4000",
+                "output": "24.3000",
+                "cache_read": "0.5400",
+                "cache_write": "6.7500"
               }
             ],
             "service_tiers": {
@@ -35682,9 +36044,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "3.3000",
-            "output": "19.8000",
-            "cache_read": "0.3300",
+            "input": "3.3750",
+            "output": "20.2500",
+            "cache_read": "0.3375",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -35772,20 +36134,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.2640",
-            "output": "1.5840",
-            "cache_read": "0.0264",
-            "cache_write": "0.3300",
+            "input": "0.2700",
+            "output": "1.6200",
+            "cache_read": "0.0270",
+            "cache_write": "0.3375",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "0.5280",
-                "output": "2.3760",
-                "cache_read": "0.0528",
-                "cache_write": "0.6600"
+                "input": "0.5400",
+                "output": "2.4300",
+                "cache_read": "0.0540",
+                "cache_write": "0.6750"
               }
             ]
           },
@@ -35826,20 +36188,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.6400",
-            "output": "15.8400",
-            "cache_read": "0.2640",
-            "cache_write": "3.3000",
+            "input": "2.7000",
+            "output": "16.2000",
+            "cache_read": "0.2700",
+            "cache_write": "3.3750",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "5.2800",
-                "output": "23.7600",
-                "cache_read": "0.5280",
-                "cache_write": "6.6000"
+                "input": "5.4000",
+                "output": "24.3000",
+                "cache_read": "0.5400",
+                "cache_write": "6.7500"
               }
             ]
           },
@@ -36044,6 +36406,44 @@
             "input": [
               "text",
               "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "us.amazon.ergo-1.0": {
+          "id": "us.amazon.ergo-1.0",
+          "display_name": "us.amazon.ergo-1.0",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "1.1000",
+            "output": "3.3000",
+            "cache_read": "0.0330",
+            "cache_write": "1.3750",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": null,
+            "input": 868928,
+            "output": 131072
+          },
+          "modalities": {
+            "input": [
+              "text"
             ],
             "output": [
               "text"
@@ -38476,6 +38876,60 @@
             ]
           }
         },
+        "us.openai.gpt-6-cyber": {
+          "id": "us.openai.gpt-6-cyber",
+          "display_name": "us.openai.gpt-6-cyber",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "22.0000",
+            "output": "110.0000",
+            "cache_read": "2.2000",
+            "cache_write": "27.5000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "44.0000",
+                "output": "165.0000",
+                "cache_read": "4.4000",
+                "cache_write": "55.0000"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "us.openai.gpt-6-luna": {
           "id": "us.openai.gpt-6-luna",
           "display_name": "us.openai.gpt-6-luna",
@@ -38870,6 +39324,114 @@
                 "output": "33.0000",
                 "cache_read": "0.8800",
                 "cache_write": "11.0000"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "us.openai.gpt-daybreak-blue-6-luna": {
+          "id": "us.openai.gpt-daybreak-blue-6-luna",
+          "display_name": "us.openai.gpt-daybreak-blue-6-luna",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.1100",
+            "output": "0.5500",
+            "cache_read": "0.0110",
+            "cache_write": "0.1375",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "0.2200",
+                "output": "0.8250",
+                "cache_read": "0.0220",
+                "cache_write": "0.2750"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "us.openai.gpt-daybreak-blue-6-sol": {
+          "id": "us.openai.gpt-daybreak-blue-6-sol",
+          "display_name": "us.openai.gpt-daybreak-blue-6-sol",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.2000",
+            "output": "11.0000",
+            "cache_read": "0.2200",
+            "cache_write": "2.7500",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "4.4000",
+                "output": "16.5000",
+                "cache_read": "0.4400",
+                "cache_write": "5.5000"
               }
             ]
           },
@@ -41055,9 +41617,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.0000",
-            "output": "10.0000",
-            "cache_read": "0.1000",
+            "input": "4.0000",
+            "output": "20.0000",
+            "cache_read": "0.2000",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -43759,7 +44321,7 @@
             "conditions": {},
             "input": "0.1500",
             "output": "0.6000",
-            "cache_read": null,
+            "cache_read": "0.0375",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -43795,7 +44357,7 @@
             "conditions": {},
             "input": "0.0750",
             "output": "0.3000",
-            "cache_read": null,
+            "cache_read": "0.0188",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -44930,7 +45492,13 @@
             "attachment": null,
             "temperature": null,
             "knowledge": null,
-            "reasoning_options": []
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": false,
+              "responses": false,
+              "embeddings": false,
+              "images": false
+            }
           },
           "cost": {
             "conditions": {},
@@ -44948,7 +45516,9 @@
             "output": null
           },
           "modalities": {
-            "input": [],
+            "input": [
+              "audio"
+            ],
             "output": [
               "text"
             ]
@@ -45441,18 +46011,18 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.0000",
-            "output": "10.0000",
-            "cache_read": "0.1000",
+            "input": "4.0000",
+            "output": "20.0000",
+            "cache_read": "0.2000",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "service_tiers": {
               "priority": {
-                "input": "3.6000",
-                "output": "18.0000",
-                "cache_read": "0.1800",
+                "input": "7.2000",
+                "output": "36.0000",
+                "cache_read": "0.3600",
                 "cache_write": null
               }
             }
@@ -45551,18 +46121,18 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.0000",
-            "output": "10.0000",
-            "cache_read": "0.1000",
+            "input": "4.0000",
+            "output": "20.0000",
+            "cache_read": "0.2000",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "service_tiers": {
               "priority": {
-                "input": "3.6000",
-                "output": "18.0000",
-                "cache_read": "0.1800",
+                "input": "7.2000",
+                "output": "36.0000",
+                "cache_read": "0.3600",
                 "cache_write": null
               }
             }
@@ -49846,16 +50416,7 @@
             "cache_write_1h": "10.0000",
             "input_audio": null,
             "output_audio": null,
-            "output_image": null,
-            "service_tiers": {
-              "priority": {
-                "input": "10.0000",
-                "output": "50.0000",
-                "cache_read": "1.0000",
-                "cache_write": "12.5000",
-                "cache_write_1h": "20.0000"
-              }
-            }
+            "output_image": null
           },
           "limit": {
             "context": null,
@@ -50402,20 +50963,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "4.0000",
-            "output": "20.0000",
-            "cache_read": "0.4000",
-            "cache_write": "5.0000",
+            "input": "5.0000",
+            "output": "30.0000",
+            "cache_read": "0.5000",
+            "cache_write": "6.2500",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "8.0000",
-                "output": "30.0000",
-                "cache_read": "0.8000",
-                "cache_write": "10.0000"
+                "input": "10.0000",
+                "output": "45.0000",
+                "cache_read": "1.0000",
+                "cache_write": "12.5000"
               }
             ]
           },
@@ -54746,50 +55307,50 @@
           },
           "cost": {
             "conditions": {},
-            "input": "4.0000",
-            "output": "20.0000",
-            "cache_read": "0.4000",
-            "cache_write": "5.0000",
+            "input": "5.0000",
+            "output": "30.0000",
+            "cache_read": "0.5000",
+            "cache_write": "6.2500",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "8.0000",
-                "output": "30.0000",
-                "cache_read": "0.8000",
-                "cache_write": "10.0000"
+                "input": "10.0000",
+                "output": "45.0000",
+                "cache_read": "1.0000",
+                "cache_write": "12.5000"
               }
             ],
             "service_tiers": {
               "flex": {
-                "input": "2.0000",
-                "output": "10.0000",
-                "cache_read": "0.2000",
-                "cache_write": "2.5000",
+                "input": "2.5000",
+                "output": "15.0000",
+                "cache_read": "0.2500",
+                "cache_write": "3.1250",
                 "context_tiers": [
                   {
                     "above_input_tokens": 272000,
-                    "input": "4.0000",
-                    "output": "15.0000",
-                    "cache_read": "0.4000",
-                    "cache_write": "5.0000"
+                    "input": "5.0000",
+                    "output": "22.5000",
+                    "cache_read": "0.5000",
+                    "cache_write": "6.2500"
                   }
                 ]
               },
               "priority": {
-                "input": "8.0000",
-                "output": "40.0000",
-                "cache_read": "0.8000",
-                "cache_write": "10.0000",
+                "input": "10.0000",
+                "output": "60.0000",
+                "cache_read": "1.0000",
+                "cache_write": "12.5000",
                 "context_tiers": [
                   {
                     "above_input_tokens": 272000,
-                    "input": "16.0000",
-                    "output": "60.0000",
-                    "cache_read": "1.6000",
-                    "cache_write": "20.0000"
+                    "input": "20.0000",
+                    "output": "90.0000",
+                    "cache_read": "2.0000",
+                    "cache_write": "25.0000"
                   }
                 ]
               }
@@ -54972,50 +55533,50 @@
           },
           "cost": {
             "conditions": {},
-            "input": "4.0000",
-            "output": "20.0000",
-            "cache_read": "0.4000",
-            "cache_write": "5.0000",
+            "input": "5.0000",
+            "output": "30.0000",
+            "cache_read": "0.5000",
+            "cache_write": "6.2500",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "8.0000",
-                "output": "30.0000",
-                "cache_read": "0.8000",
-                "cache_write": "10.0000"
+                "input": "10.0000",
+                "output": "45.0000",
+                "cache_read": "1.0000",
+                "cache_write": "12.5000"
               }
             ],
             "service_tiers": {
               "flex": {
-                "input": "2.0000",
-                "output": "10.0000",
-                "cache_read": "0.2000",
-                "cache_write": "2.5000",
+                "input": "2.5000",
+                "output": "15.0000",
+                "cache_read": "0.2500",
+                "cache_write": "3.1250",
                 "context_tiers": [
                   {
                     "above_input_tokens": 272000,
-                    "input": "4.0000",
-                    "output": "15.0000",
-                    "cache_read": "0.4000",
-                    "cache_write": "5.0000"
+                    "input": "5.0000",
+                    "output": "22.5000",
+                    "cache_read": "0.5000",
+                    "cache_write": "6.2500"
                   }
                 ]
               },
               "priority": {
-                "input": "8.0000",
-                "output": "40.0000",
-                "cache_read": "0.8000",
-                "cache_write": "10.0000",
+                "input": "10.0000",
+                "output": "60.0000",
+                "cache_read": "1.0000",
+                "cache_write": "12.5000",
                 "context_tiers": [
                   {
                     "above_input_tokens": 272000,
-                    "input": "16.0000",
-                    "output": "60.0000",
-                    "cache_read": "1.6000",
-                    "cache_write": "20.0000"
+                    "input": "20.0000",
+                    "output": "90.0000",
+                    "cache_read": "2.0000",
+                    "cache_write": "25.0000"
                   }
                 ]
               }
@@ -56547,20 +57108,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "4.0000",
-            "output": "20.0000",
-            "cache_read": "0.4000",
-            "cache_write": "5.0000",
+            "input": "5.0000",
+            "output": "30.0000",
+            "cache_read": "0.5000",
+            "cache_write": "6.2500",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "8.0000",
-                "output": "30.0000",
-                "cache_read": "0.8000",
-                "cache_write": "10.0000"
+                "input": "10.0000",
+                "output": "45.0000",
+                "cache_read": "1.0000",
+                "cache_write": "12.5000"
               }
             ]
           },

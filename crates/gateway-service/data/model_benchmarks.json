@@ -5,7 +5,7 @@
     "benchmark_source_url": "https://artificialanalysis.ai",
     "retrieved_via": "openrouter",
     "source_url": "https://openrouter.ai/api/v1/models?sort=intelligence-high-to-low&limit=200",
-    "updated_at": "2026-11-29T21:18:18Z"
+    "updated_at": "2026-12-01T23:46:21Z"
   },
   "models": {
     "amazon/nova-2-lite-v1": {
@@ -617,6 +617,26 @@
         "agentic_index": null
       },
       "updated_at": "2026-11-29T21:18:18Z"
+    },
+    "inclusionai/ling-3.2-air": {
+      "name": "inclusionAI: Ling 3.2 Air",
+      "canonical_slug": "inclusionai/ling-3.2-air-20261125",
+      "artificial_analysis": {
+        "intelligence_index": 23.4,
+        "coding_index": null,
+        "agentic_index": null
+      },
+      "updated_at": "2026-12-01T23:46:21Z"
+    },
+    "kt/midm-k-3.0-pro": {
+      "name": "KT: Mi:dm K 3.0 Pro",
+      "canonical_slug": "kt/midm-k-3.0-pro",
+      "artificial_analysis": {
+        "intelligence_index": 10.6,
+        "coding_index": null,
+        "agentic_index": null
+      },
+      "updated_at": "2026-12-01T23:46:21Z"
     },
     "liquid/lfm-2.5-2.6b": {
       "name": "LiquidAI: LFM2.5-2.6B",
@@ -1582,11 +1602,11 @@
       "name": "StepFun: Step 5 Preview",
       "canonical_slug": "stepfun/step-5-preview-20261008",
       "artificial_analysis": {
-        "intelligence_index": 28.5,
+        "intelligence_index": 40.4,
         "coding_index": null,
         "agentic_index": null
       },
-      "updated_at": "2026-10-31T20:47:07Z"
+      "updated_at": "2026-12-01T23:46:21Z"
     },
     "tencent/hy3-preview": {
       "name": "Tencent: Hy3 preview",
