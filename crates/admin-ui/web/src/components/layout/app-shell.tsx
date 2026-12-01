@@ -21,7 +21,7 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { announceSignOut, onSignOutElsewhere } from '@/lib/session-broadcast'
-import { logoutAdminSession } from '@/server/admin-data.functions'
+import { getAuthSession, logoutAdminSession } from '@/server/admin-data.functions'
 import type { AuthSessionView } from '@/types/api'
 
 interface AppShellProps {
@@ -52,11 +52,20 @@ export function AppShell({ children, session, oceansVersion }: AppShellProps) {
     startSignOut(async () => {
       try {
         await logoutAdminSession()
-        announceSignOut()
-        window.location.replace('/admin/login')
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Unable to sign out')
+        // The request can fail after the gateway has ended the session, for example when the
+        // response is lost. Only a session read that finds no session counts as signed out.
+        const signedOut = await getAuthSession().then(
+          (response) => !response.data,
+          () => false,
+        )
+        if (!signedOut) {
+          toast.error(error instanceof Error ? error.message : 'Unable to sign out')
+          return
+        }
       }
+      announceSignOut()
+      window.location.replace('/admin/login')
     })
   }
 
