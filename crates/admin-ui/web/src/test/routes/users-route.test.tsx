@@ -24,7 +24,10 @@ const saveProviderCredentialMock = vi.fn()
 const removeProviderCredentialMock = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/identity/users') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useRouter: () => routerMock,
 }))
 

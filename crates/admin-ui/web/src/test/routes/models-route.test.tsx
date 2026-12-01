@@ -130,7 +130,10 @@ vi.mock('@tanstack/react-router', () => {
       routeConfig.validateSearch = config.validateSearch
       return routeMock
     },
-    getRouteApi: () => routeMock,
+    getRouteApi: (id: string) => {
+      if (id !== '/models') throw new Error(`Unexpected route ${id}`)
+      return routeMock
+    },
     useLocation: () => currentMockLocation(),
     useRouterState: ({ select }: { select: (state: { status: string }) => unknown }) =>
       select({ status: routeMock.routerStatus() }),

@@ -318,7 +318,8 @@ a {
 }
 
 /* Elevation and motion, as Tailwind theme scales: shadow-panel, shadow-popover, shadow-dialog,
-   inset-shadow-highlight, ease-standard, ease-emphasized, ease-exit and animate-page-in. */
+   inset-shadow-highlight, ease-standard, ease-emphasized, ease-exit, animate-page-in and
+   animate-progress-sweep. */
 @theme {
   --shadow-panel: 0 8px 24px -12px rgb(0 0 0 / 0.6);
   --shadow-popover: 0 12px 28px -8px rgb(0 0 0 / 0.55);
@@ -329,10 +330,22 @@ a {
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --animate-page-in: page-in var(--duration-base) var(--ease-emphasized) both;
 
+  /* The indeterminate sweep of the navigation progress bar: a third-width fill crossing the track. */
+  --animate-progress-sweep: progress-sweep 1.2s var(--ease-standard) infinite;
+
   @keyframes page-in {
     from {
       opacity: 0;
       transform: translateY(4px);
+    }
+  }
+
+  @keyframes progress-sweep {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
     }
   }
 }

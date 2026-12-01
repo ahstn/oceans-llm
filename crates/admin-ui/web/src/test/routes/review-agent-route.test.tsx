@@ -24,7 +24,10 @@ const renderWorkflowMock = vi.fn()
 const updateRepoMock = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/review-agent') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useRouter: () => routerMock,
 }))
 

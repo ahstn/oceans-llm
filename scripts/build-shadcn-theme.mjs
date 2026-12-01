@@ -89,8 +89,14 @@ for (const [name, value] of declarations(themeBlock)) theme[name] = value
 for (const [name, value] of Object.entries(theme)) {
   theme[name] = value.replace(/var\(--([\w-]+)\)/g, (match, ref) => (ref in theme && !ref.startsWith('color-') ? theme[ref] : match))
 }
-const keyframes = block(themeBlock, '@keyframes page-in').body
-const fromRules = rules(block(keyframes, 'from').body)
+// Every keyframes rule in the theme, with each of its steps, so each `animate-*` token works.
+const keyframeRules = {}
+for (const match of themeBlock.matchAll(/@keyframes ([\w-]+) \{/g)) {
+  const body = block(themeBlock, `@keyframes ${match[1]}`, match.index).body
+  keyframeRules[`@keyframes ${match[1]}`] = Object.fromEntries(
+    [...body.matchAll(/(from|to|\d+%) \{/g)].map((step) => [step[1], rules(block(body, step[1], step.index).body)]),
+  )
+}
 
 // The app's :root sets color-scheme, so native controls and scrollbars render dark. A consumer's dark
 // mode is the .dark class, so the packaged rule carries it there.
@@ -98,7 +104,7 @@ const colorScheme = rules(block(css, '\n:root').body)['color-scheme']
 if (!colorScheme) throw new Error('globals.css :root sets no color-scheme')
 
 const cssRules = {
-  '@keyframes page-in': { from: fromRules },
+  ...keyframeRules,
   '@layer base': {
     // Under .dark, where the tokens the aliases reference are defined.
     '.dark': { 'color-scheme': colorScheme, ...aliases },

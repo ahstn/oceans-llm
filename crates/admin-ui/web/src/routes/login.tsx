@@ -1,4 +1,5 @@
 import { createFileRoute, type SearchSchemaInput } from '@tanstack/react-router'
+import { AuthLayoutPending } from '@/components/layout/auth-layout'
 import { getOidcLoginOptions } from '@/server/admin-data.functions'
 import { LoginPage } from './-login-page'
 
@@ -25,4 +26,5 @@ export const Route = createFileRoute('/login')({
     }
   },
   component: LoginPage,
+  pendingComponent: AuthLayoutPending,
 })

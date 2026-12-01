@@ -22,7 +22,10 @@ const routerMock = {
 }
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/identity/teams') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   Link: ({
     children,
     search: _search,

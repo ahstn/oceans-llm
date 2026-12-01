@@ -13,7 +13,10 @@ const decideMock = vi.fn()
 const toastMock = vi.hoisted(() => ({ error: vi.fn() }))
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/oauth/consent') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
 }))
 
 vi.mock('sonner', () => ({ toast: toastMock }))

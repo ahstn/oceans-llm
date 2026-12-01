@@ -9,7 +9,10 @@ const routeMock = vi.hoisted(() => ({
 const navigateMock = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/account-ready') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useNavigate: () => navigateMock,
 }))
 

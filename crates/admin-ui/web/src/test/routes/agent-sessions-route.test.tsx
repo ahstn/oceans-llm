@@ -25,7 +25,10 @@ const {
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/agent-sessions') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   Link: ({
     children,
     to,

@@ -19,7 +19,10 @@ class ResizeObserverMock {
 }
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/profile/') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   Link: ({
     to,
     search,

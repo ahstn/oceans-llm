@@ -17,7 +17,10 @@ const navigateMock = vi.fn()
 const invalidateMock = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/attribution') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useRouter: () => ({ navigate: navigateMock, invalidate: invalidateMock }),
   // Tabs are links; the test reads which one is current, not where it goes.
   Link: ({

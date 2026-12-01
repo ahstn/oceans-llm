@@ -11,7 +11,10 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/guardrails') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useRouter: () => ({ navigate: navigateMock }),
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
     <a href={to}>{children}</a>
