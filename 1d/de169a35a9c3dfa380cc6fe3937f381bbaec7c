@@ -1,0 +1,19 @@
+crates/admin-ui/web/src/test/routes/attribution-route.test.tsx
+  s_fc12880257e1f7::t_c7c79b14a87786 1,376-377,635
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1dde169a35a9c3dfa380cc6fe3937f381bbaec7c",
+  "prompts": {},
+  "sessions": {
+    "s_fc12880257e1f7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a233ba-579c-7491-86a1-6ddb53f41ab3",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
