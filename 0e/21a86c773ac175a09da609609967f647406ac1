@@ -1,0 +1,66 @@
+crates/admin-ui/web/src/routes/batches/-page.tsx
+  s_fc12880257e1f7::t_a334ccc246abf5 24-25,31,37,55,113,132
+crates/admin-ui/web/e2e/admin-auth.e2e.ts
+  s_fc12880257e1f7::t_a60d65fdabc5f7 3-5,62-84
+  s_fc12880257e1f7::t_0d5dd32108dd45 85
+crates/admin-ui/web/src/routes/batches/-filter-bar.tsx
+  s_fc12880257e1f7::t_a334ccc246abf5 15-16,18-19,81-93,95-105,107-124,146-147
+crates/admin-ui/web/vite.config.ts
+  s_fc12880257e1f7::t_c4f2bceaac0241 10,29-30,41
+  s_fc12880257e1f7::t_7343cf0f19dd38 12-23
+crates/admin-ui/web/package.json
+  s_fc12880257e1f7::t_1f10d43648044d 44
+  s_fc12880257e1f7::t_4fe28d764f922d 7
+crates/admin-ui/web/e2e/admin-static-assets.e2e.ts
+  s_fc12880257e1f7::t_79552d5facb96f 88-122
+docs/adr/2026-12-01-admin-ui-production-assets.md
+  s_fc12880257e1f7::t_c4fb0c007e012b 1-27,40-52
+  s_fc12880257e1f7::t_72290a734ec6ed 28-39
+crates/admin-ui/web/precompress-assets.ts
+  s_fc12880257e1f7::t_4fe28d764f922d 2-7,9-10,12,15-17,19
+  s_fc12880257e1f7::t_ce51c99ef72ab8 1,8,11,13-14,18
+crates/admin-ui/web/src/routes/batches.tsx
+  s_fc12880257e1f7::t_a334ccc246abf5 2,9
+.agents/skills/verify-oceans-admin/features/batch-requests.md
+  s_fc12880257e1f7::t_3223dd88857fa2 31
+crates/admin-ui/web/src/routes/__root.tsx
+  s_fc12880257e1f7::t_a334ccc246abf5 4,48-54,56-59,81,101-106,142-146,181
+crates/admin-ui/web/server.ts
+  s_fc12880257e1f7::t_4fe28d764f922d 4,11-12,55-59,61-63,72-78,123,125
+  s_fc12880257e1f7::t_fa65bb4cc0e5d3 64,66-69,71
+  s_fc12880257e1f7::t_2b12ddcdbb44be 54
+  s_fc12880257e1f7::t_ce51c99ef72ab8 1,13-18,60,70,124
+  s_fc12880257e1f7::t_57d187797cfc6c 65
+crates/admin-ui/src/proxy.rs
+  s_fc12880257e1f7::t_4fe28d764f922d 73-75
+.agents/skills/verify-oceans-admin/features/password-sign-in.md
+  s_fc12880257e1f7::t_3223dd88857fa2 37
+crates/admin-ui/web/e2e/measure-loading.mjs
+  s_fc12880257e1f7::t_255a246ec20966 1-108,112-113,117-120,128
+  s_fc12880257e1f7::t_6e3a6df787bfab 109,111,114-116,121-127
+  s_fc12880257e1f7::t_ecaa32d4c9b9cd 110
+docs/adr/2026-12-01-admin-ui-navigation-loading.md
+  s_fc12880257e1f7::t_14cedfca1a6cb7 6-7
+crates/admin-ui/web/bun.lock
+  s_fc12880257e1f7::t_9c42265047834e 29,831-832,1197-1198
+crates/admin-ui/web/mise.toml
+  s_fc12880257e1f7::t_0f3cc76794556f 58-62
+crates/admin-ui/web/src/test/routes/batches-route.test.tsx
+  s_fc12880257e1f7::t_00503331098db8 15-16,20,38-39,152-159,161-163,202,214-218,233-252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0e21a86c773ac175a09da609609967f647406ac1",
+  "prompts": {},
+  "sessions": {
+    "s_fc12880257e1f7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a233ba-579c-7491-86a1-6ddb53f41ab3",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
