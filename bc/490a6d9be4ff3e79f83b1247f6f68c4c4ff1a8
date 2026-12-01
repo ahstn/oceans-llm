@@ -1,0 +1,28 @@
+crates/admin-ui/web/src/hooks/use-warm-route-chunks.test.ts
+  s_7fd78f87a3e7f4::t_3be67cbc3783a4 1-85
+crates/admin-ui/web/src/components/layout/app-shell.test.tsx
+  s_7fd78f87a3e7f4::t_33cbd79ab167a5 20
+crates/admin-ui/web/src/components/layout/app-shell.tsx
+  s_7fd78f87a3e7f4::t_599fa4bb0506bd 43-45
+  s_7fd78f87a3e7f4::t_33cbd79ab167a5 22
+crates/admin-ui/web/src/hooks/use-warm-route-chunks.ts
+  s_7fd78f87a3e7f4::t_895283634b424e 1-3,8-23,26-29,31-37,39-85
+  s_7fd78f87a3e7f4::t_394c877613a843 5-7,24-25,30,38
+  s_7fd78f87a3e7f4::t_599fa4bb0506bd 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bc490a6d9be4ff3e79f83b1247f6f68c4c4ff1a8",
+  "prompts": {},
+  "sessions": {
+    "s_7fd78f87a3e7f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "90fac265-cbe0-4bda-a416-f1b57f4b843b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
