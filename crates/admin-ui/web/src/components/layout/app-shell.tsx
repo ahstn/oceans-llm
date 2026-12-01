@@ -1,4 +1,4 @@
-import { useTransition, type ReactNode } from 'react'
+import { useEffect, useTransition, type ReactNode } from 'react'
 import { Link, useMatches, useRouterState } from '@tanstack/react-router'
 import { toast } from 'sonner'
 
@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/breadcrumb'
 import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { announceSignOut, onSignOutElsewhere } from '@/lib/session-broadcast'
 import { logoutAdminSession } from '@/server/admin-data.functions'
 import type { AuthSessionView } from '@/types/api'
 
@@ -43,10 +44,15 @@ export function AppShell({ children, session, oceansVersion }: AppShellProps) {
   const activeSection = getActiveNavSection(currentPath, navSections)
   const activeItem = getActiveNavItem(currentPath, navSections)
 
+  // A sign-out in another tab reloads this one. The reload reads the session on the server, which
+  // sends it to sign-in, and drops the cached session and page data along with the page.
+  useEffect(() => onSignOutElsewhere(() => window.location.reload()), [])
+
   function handleSignOut() {
     startSignOut(async () => {
       try {
         await logoutAdminSession()
+        announceSignOut()
         window.location.replace('/admin/login')
       } catch (error) {
         toast.error(error instanceof Error ? error.message : 'Unable to sign out')

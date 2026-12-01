@@ -35,6 +35,7 @@ Preconditions:
 - **Default page.** In a fresh context, sign in from `/admin/login` with no `redirect`. The browser lands on `/admin/profile` and the `Welcome back, <first name>` heading appears. Report `auth-no-access` as skipped; it needs `permissions.users.pages: []`.
 - **Session confirmation.** Fetch `/api/v1/auth/session` from the browser context. The response reports `admin@local`, `platform_admin`, and `must_change_password: false`.
 - **Sign out.** Open the button whose accessible name contains `admin@local`, then choose the `Sign out` menu item. The browser returns to `/admin/login`, and `/api/v1/auth/session` returns `data: null`.
+- **Sign out in another tab.** Sign in again and open a second page in the same browser context on `/admin/models`. Sign out from the first page. Without any action on it, the second page reloads within a second and lands on `/admin/login?redirect=%2Fmodels%3Fpage%3D1%26page_size%3D30`. Tabs reuse a session read for 30s, so without this the second page could keep navigating on a dead session.
 - **Failure path (optional).** A wrong password shows an error toast and stays on `/admin/login`.
 - **Proof.** Capture sign-in before submission, the requested page after submission, and the sign-out page. Record the session response without its cookie.
 

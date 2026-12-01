@@ -34,7 +34,8 @@ import { createSessionReuse } from '@/routes/-session-reuse'
 // signed-in session read for 30s instead. Server functions still forward the session cookie and the
 // gateway authorises each call, so a reused read can only be late to notice a sign-out elsewhere or
 // a role change; it never grants access. Signing in or out and changing the password reload the
-// page, which starts a new cache.
+// page, which starts a new cache, and signing out reloads the browser's other admin tabs too
+// (`lib/session-broadcast.ts`).
 const readClientSession = createSessionReuse(() => getAuthSession(), 30_000)
 
 const loadAuthSession = createIsomorphicFn()
