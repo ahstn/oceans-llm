@@ -1,0 +1,19 @@
+docs/adr/2026-12-01-admin-ui-navigation-loading.md
+  s_7fd78f87a3e7f4::t_11532eb0a3c07b 79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e0c633d3a4d53fae8edabeeb7fa787609ac8f9fb",
+  "prompts": {},
+  "sessions": {
+    "s_7fd78f87a3e7f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "90fac265-cbe0-4bda-a416-f1b57f4b843b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
