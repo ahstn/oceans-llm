@@ -1,0 +1,76 @@
+crates/admin-ui/web/src/components/layout/admin-nav.ts
+  h_2f452a9c375069 53,173,181
+crates/admin-ui/web/src/router.tsx
+  h_2f452a9c375069 16,18
+crates/admin-ui/web/src/routes/observability/agent-harnesses.tsx
+  h_2f452a9c375069 14-17
+crates/admin-ui/web/src/server/gateway-client.server.ts
+  h_2f452a9c375069 162-169,172
+crates/gateway-service/src/attribution.rs
+  h_2f452a9c375069 30
+crates/gateway-service/src/attribution/report.rs
+  h_2f452a9c375069 274-427,441-458,476,478-514,517
+crates/gateway-service/src/attribution/tests/report.rs
+  h_2f452a9c375069 1455-1534
+crates/gateway-store/migrations/V88__observability_usage_rollups.sql
+  h_2f452a9c375069 1-105
+crates/gateway-store/migrations/postgres/V88__observability_usage_rollups.sql
+  h_2f452a9c375069 1-111
+crates/gateway-store/src/attribution/sessions.rs
+  h_2f452a9c375069 275-279,294,296-386,390,396-398,401-446,448-449,451-452
+crates/gateway-store/src/lib.rs
+  h_2f452a9c375069 90
+crates/gateway-store/src/libsql_store/identity.rs
+  h_2f452a9c375069 219-297
+crates/gateway-store/src/libsql_store/mod.rs
+  h_2f452a9c375069 138-144
+crates/gateway-store/src/migration_registry.rs
+  h_2f452a9c375069 41,620-626
+crates/gateway-store/src/postgres_store/budget_batch.rs
+  h_2f452a9c375069 86,98-153
+crates/gateway-store/src/postgres_store/budgets.rs
+  h_2f452a9c375069 554-561,571-578,588-595,605-610,622-627,884,894-899,1024-1026
+crates/gateway-store/src/postgres_store/identity.rs
+  h_2f452a9c375069 194-242
+crates/gateway-store/src/postgres_store/mod.rs
+  h_2f452a9c375069 26,89,91,105-116,124-131,146
+crates/gateway-store/src/postgres_store/request_logs.rs
+  h_2f452a9c375069 12-27,29-137,448-460,463-464,467-501,529,539-544,555
+crates/gateway-store/src/postgres_store/rollups.rs
+  h_2f452a9c375069 1-2003
+crates/gateway-store/src/store.rs
+  h_2f452a9c375069 490-527
+crates/gateway-store/src/tests/observability_rollups.rs
+  h_2f452a9c375069 1-465
+crates/gateway/src/config/database.rs
+  h_2f452a9c375069 69
+crates/gateway/src/http/attribution/report.rs
+  h_2f452a9c375069 4-7,22,24,42,296,304-342,351-368,370-375,400,428,491,503-510,512-514,517-518
+crates/gateway/src/http/observability.rs
+  h_2f452a9c375069 4,99,105,113,230,236,244,339-340,343,349-351,353,355,358
+crates/gateway/src/http/observability/request_logs.rs
+  h_2f452a9c375069 184-196,199-200,202-206,208-209,211-224
+crates/gateway/src/http/profile.rs
+  h_2f452a9c375069 25,60,95,106,115-123,144-156,159-165,172-198,202
+crates/gateway/src/http/response_cache.rs
+  h_2f452a9c375069 2,19,67,72-79,117-121,124,130,147,158-271,273,275-277,280,282-293,297,301-302,366-411
+crates/gateway/src/http/spend.rs
+  h_2f452a9c375069 68,74,82
+crates/gateway/src/http/state.rs
+  h_2f452a9c375069 13,17,69-70
+crates/gateway/src/http/test_support.rs
+  h_2f452a9c375069 72-73
+crates/gateway/src/main.rs
+  h_2f452a9c375069 46-61,325,382-401,412,754-769
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5b1928c250d36556134ce2fa7424f0e5dddb39b5",
+  "prompts": {},
+  "humans": {
+    "h_2f452a9c375069": {
+      "author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
