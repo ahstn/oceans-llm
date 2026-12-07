@@ -906,7 +906,8 @@ impl BudgetRepository for PostgresStore {
         event: &UsageLedgerRecord,
     ) -> Result<bool, StoreError> {
         let provider_usage_json = crate::shared::serialize_json(&event.provider_usage)?;
-        let result = sqlx::query(
+        let occurred_s = event.occurred_at.unix_timestamp();
+        let query = sqlx::query(
             r#"
             INSERT INTO usage_cost_events (
                 usage_event_id, request_id, ownership_scope_key, api_key_id, user_id,
@@ -981,7 +982,7 @@ impl BudgetRepository for PostgresStore {
                 .map(Money4::as_scaled_i64),
         )
         .bind(event.computed_cost_usd.as_nanos())
-        .bind(event.occurred_at.unix_timestamp())
+        .bind(occurred_s)
         .bind(event.uncached_input_tokens)
         .bind(event.cache_read_tokens)
         .bind(event.cache_write_tokens)
@@ -999,12 +1000,25 @@ impl BudgetRepository for PostgresStore {
             event
                 .cache_write_1h_cost_per_million_tokens
                 .map(Money4::as_scaled_i64),
-        )
-        .execute(&self.pool)
-        .await
-        .map_err(to_query_error)?;
+        );
 
-        Ok(result.rows_affected() > 0)
+        if rollups::might_be_behind_watermark(occurred_s, &self.max_rollup_watermark_s) {
+            let mut tx = self.pool.begin().await.map_err(to_query_error)?;
+            let inserted = query
+                .execute(&mut *tx)
+                .await
+                .map_err(to_query_error)?
+                .rows_affected()
+                > 0;
+            if inserted {
+                rollups::reconcile_late_usage_tx(&mut tx, occurred_s).await?;
+            }
+            tx.commit().await.map_err(to_query_error)?;
+            Ok(inserted)
+        } else {
+            let result = query.execute(&self.pool).await.map_err(to_query_error)?;
+            Ok(result.rows_affected() > 0)
+        }
     }
 
     async fn delete_usage_ledger_events_by_request_ids(
@@ -1015,17 +1029,35 @@ impl BudgetRepository for PostgresStore {
             return Ok(0);
         }
 
-        let deleted = sqlx::query("DELETE FROM usage_cost_events WHERE request_id = ANY($1)")
-            .bind(request_ids)
-            .execute(&self.pool)
-            .await
-            .map_err(to_query_error)?
-            .rows_affected();
+        let mut tx = self.pool.begin().await.map_err(to_write_error)?;
+        rollups::lock_rollup_writer(&mut tx).await?;
+        let row = sqlx::query(
+            r#"
+            WITH deleted AS (
+                DELETE FROM usage_cost_events
+                WHERE request_id = ANY($1)
+                RETURNING occurred_at
+            )
+            SELECT COUNT(*)::BIGINT,
+                   COALESCE(
+                       ARRAY_AGG(DISTINCT ((occurred_at / 3600) * 3600)::BIGINT),
+                       ARRAY[]::BIGINT[]
+                   )
+            FROM deleted
+            "#,
+        )
+        .bind(request_ids)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(to_query_error)?;
+        let deleted: i64 = row.try_get(0).map_err(to_query_error)?;
+        let affected_hours: Vec<i64> = row.try_get(1).map_err(to_query_error)?;
         if deleted > 0 {
-            rollups::reset_usage_rollups(&self.pool).await?;
+            rollups::reconcile_deleted_usage_tx(&mut tx, &affected_hours).await?;
         }
+        tx.commit().await.map_err(to_write_error)?;
 
-        Ok(deleted)
+        Ok(u64::try_from(deleted.max(0)).unwrap_or(u64::MAX))
     }
 }
 

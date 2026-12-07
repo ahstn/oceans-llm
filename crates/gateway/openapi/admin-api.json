@@ -17938,9 +17938,15 @@
               "items",
               "page",
               "page_size",
-              "total"
+              "total",
+              "total_capped",
+              "has_more"
             ],
             "properties": {
+              "has_more": {
+                "type": "boolean",
+                "description": "True when at least one additional matching row exists beyond the current page."
+              },
               "items": {
                 "type": "array",
                 "items": {
@@ -17961,6 +17967,10 @@
                 "type": "integer",
                 "format": "int64",
                 "minimum": 0
+              },
+              "total_capped": {
+                "type": "boolean",
+                "description": "True when `total` is a lower-bound cap (e.g. `10,000+`) rather than an exact count."
               }
             }
           },
@@ -21518,9 +21528,15 @@
           "items",
           "page",
           "page_size",
-          "total"
+          "total",
+          "total_capped",
+          "has_more"
         ],
         "properties": {
+          "has_more": {
+            "type": "boolean",
+            "description": "True when at least one additional matching row exists beyond the current page."
+          },
           "items": {
             "type": "array",
             "items": {
@@ -21541,6 +21557,10 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          },
+          "total_capped": {
+            "type": "boolean",
+            "description": "True when `total` is a lower-bound cap (e.g. `10,000+`) rather than an exact count."
           }
         }
       },

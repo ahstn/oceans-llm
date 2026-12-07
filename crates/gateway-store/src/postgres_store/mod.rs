@@ -89,6 +89,10 @@ use sqlx::{
     postgres::{PgConnectOptions, PgPoolOptions, PgRow},
 };
 use std::str::FromStr;
+use std::sync::{
+    Arc,
+    atomic::{AtomicI64, Ordering},
+};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -117,6 +121,7 @@ fn postgres_statement_timeout_ms() -> u64 {
 #[derive(Clone)]
 pub struct PostgresStore {
     pool: PgPool,
+    max_rollup_watermark_s: Arc<AtomicI64>,
 }
 
 impl PostgresStore {
@@ -147,7 +152,10 @@ impl PostgresStore {
             .await
             .with_context(|| "failed opening postgres connection pool".to_string())?;
 
-        Ok(Self { pool })
+        Ok(Self {
+            pool,
+            max_rollup_watermark_s: Arc::new(AtomicI64::new(0)),
+        })
     }
 
     #[cfg(test)]

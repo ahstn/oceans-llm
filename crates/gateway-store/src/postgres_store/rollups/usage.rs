@@ -13,10 +13,11 @@ pub(in crate::postgres_store) async fn list_usage_daily_aggregates(
     let start_s = window_start.unix_timestamp();
     let end_s = window_end.unix_timestamp();
 
+    let mut tx = begin_consistent_read(pool).await?;
     let rows = if let Some(user_id) = owner_user_id {
         let user_id_str = user_id.to_string();
         if let Some(cutoff) =
-            aligned_cutoff(pool, ROLLUP_USAGE_DAILY, DAY_SECS, start_s, end_s).await?
+            aligned_cutoff_tx(&mut tx, ROLLUP_USAGE_DAILY, DAY_SECS, start_s, end_s).await?
         {
             sqlx::query(
                 r#"
@@ -63,7 +64,7 @@ pub(in crate::postgres_store) async fn list_usage_daily_aggregates(
             .bind(end_s)
             .bind(cutoff)
             .bind(user_id_str)
-            .fetch_all(pool)
+            .fetch_all(&mut *tx)
             .await
             .map_err(to_query_error)?
         } else {
@@ -99,12 +100,18 @@ pub(in crate::postgres_store) async fn list_usage_daily_aggregates(
             .bind(start_s)
             .bind(end_s)
             .bind(user_id_str)
-            .fetch_all(pool)
+            .fetch_all(&mut *tx)
             .await
             .map_err(to_query_error)?
         }
-    } else if let Some(cutoff) =
-        aligned_cutoff(pool, ROLLUP_USAGE_HOURLY_OWNER, HOUR_SECS, start_s, end_s).await?
+    } else if let Some(cutoff) = aligned_cutoff_tx(
+        &mut tx,
+        ROLLUP_USAGE_HOURLY_OWNER,
+        HOUR_SECS,
+        start_s,
+        end_s,
+    )
+    .await?
     {
         let (rollup_owner_pred, raw_owner_pred) = match owner_kind {
             Some(ApiKeyOwnerKind::User) => ("AND owner_kind = 'user'", "AND user_id IS NOT NULL"),
@@ -158,7 +165,7 @@ pub(in crate::postgres_store) async fn list_usage_daily_aggregates(
             .bind(start_s)
             .bind(end_s)
             .bind(cutoff)
-            .fetch_all(pool)
+            .fetch_all(&mut *tx)
             .await
             .map_err(to_query_error)?
     } else {
@@ -199,10 +206,11 @@ pub(in crate::postgres_store) async fn list_usage_daily_aggregates(
         sqlx::query(&sql)
             .bind(start_s)
             .bind(end_s)
-            .fetch_all(pool)
+            .fetch_all(&mut *tx)
             .await
             .map_err(to_query_error)?
     };
+    tx.commit().await.map_err(to_query_error)?;
 
     let mut output = Vec::with_capacity(rows.len());
     for row in rows {
@@ -233,7 +241,15 @@ pub(in crate::postgres_store) async fn list_usage_owner_aggregates(
     }
     let start_s = window_start.unix_timestamp();
     let end_s = window_end.unix_timestamp();
-    let cutoff = aligned_cutoff(pool, ROLLUP_USAGE_HOURLY_OWNER, HOUR_SECS, start_s, end_s).await?;
+    let mut tx = begin_consistent_read(pool).await?;
+    let cutoff = aligned_cutoff_tx(
+        &mut tx,
+        ROLLUP_USAGE_HOURLY_OWNER,
+        HOUR_SECS,
+        start_s,
+        end_s,
+    )
+    .await?;
     let tail_start = cutoff.unwrap_or(start_s);
 
     let rows = if let Some(user_id) = owner_user_id {
@@ -297,7 +313,7 @@ pub(in crate::postgres_store) async fn list_usage_owner_aggregates(
             .bind(end_s)
             .bind(tail_start)
             .bind(user_id_str)
-            .fetch_all(pool)
+            .fetch_all(&mut *tx)
             .await
             .map_err(to_query_error)?
     } else {
@@ -365,10 +381,11 @@ pub(in crate::postgres_store) async fn list_usage_owner_aggregates(
             .bind(start_s)
             .bind(end_s)
             .bind(tail_start)
-            .fetch_all(pool)
+            .fetch_all(&mut *tx)
             .await
             .map_err(to_query_error)?
     };
+    tx.commit().await.map_err(to_query_error)?;
 
     let mut output = Vec::with_capacity(rows.len());
     for row in rows {
@@ -403,9 +420,11 @@ pub(in crate::postgres_store) async fn list_usage_model_aggregates(
     let start_s = window_start.unix_timestamp();
     let end_s = window_end.unix_timestamp();
 
+    let mut tx = begin_consistent_read(pool).await?;
     let rows = if let Some(user_id) = owner_user_id {
         let user_id_str = user_id.to_string();
-        let cutoff = aligned_cutoff(pool, ROLLUP_USAGE_DAILY, DAY_SECS, start_s, end_s).await?;
+        let cutoff =
+            aligned_cutoff_tx(&mut tx, ROLLUP_USAGE_DAILY, DAY_SECS, start_s, end_s).await?;
         let tail_start = cutoff.unwrap_or(start_s);
         let rollup_branch = if cutoff.is_some() {
             r#"
@@ -458,12 +477,18 @@ pub(in crate::postgres_store) async fn list_usage_model_aggregates(
             .bind(end_s)
             .bind(tail_start)
             .bind(user_id_str)
-            .fetch_all(pool)
+            .fetch_all(&mut *tx)
             .await
             .map_err(to_query_error)?
     } else {
-        let cutoff =
-            aligned_cutoff(pool, ROLLUP_USAGE_HOURLY_MODEL, HOUR_SECS, start_s, end_s).await?;
+        let cutoff = aligned_cutoff_tx(
+            &mut tx,
+            ROLLUP_USAGE_HOURLY_MODEL,
+            HOUR_SECS,
+            start_s,
+            end_s,
+        )
+        .await?;
         let tail_start = cutoff.unwrap_or(start_s);
         let (rollup_pred, raw_pred) = match owner_kind {
             Some(ApiKeyOwnerKind::User) => ("AND owner_kind = 'user'", "AND user_id IS NOT NULL"),
@@ -524,10 +549,11 @@ pub(in crate::postgres_store) async fn list_usage_model_aggregates(
             .bind(start_s)
             .bind(end_s)
             .bind(tail_start)
-            .fetch_all(pool)
+            .fetch_all(&mut *tx)
             .await
             .map_err(to_query_error)?
     };
+    tx.commit().await.map_err(to_query_error)?;
 
     let mut output = Vec::with_capacity(rows.len());
     for row in rows {

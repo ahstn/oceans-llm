@@ -10,11 +10,34 @@ pub(in crate::postgres_store) async fn list_usage_user_leaderboard(
     let start_s = window_start.unix_timestamp();
     let end_s = window_end.unix_timestamp();
 
-    let (owner_cutoff, daily_cutoff, harness_cutoff) = tokio::try_join!(
-        aligned_cutoff(pool, ROLLUP_USAGE_HOURLY_OWNER, HOUR_SECS, start_s, end_s),
-        aligned_cutoff(pool, ROLLUP_USAGE_DAILY, DAY_SECS, start_s, end_s),
-        aligned_cutoff(pool, ROLLUP_USER_HARNESS_DAILY, DAY_SECS, start_s, end_s),
-    )?;
+    let mut tx = begin_consistent_read(pool).await?;
+    let watermarks = read_watermarks_tx(
+        &mut tx,
+        &[
+            ROLLUP_USAGE_HOURLY_OWNER,
+            ROLLUP_USAGE_DAILY,
+            ROLLUP_USER_HARNESS_DAILY,
+        ],
+    )
+    .await?;
+    let owner_cutoff = aligned_cutoff_from_watermark(
+        watermarks.get(ROLLUP_USAGE_HOURLY_OWNER).copied(),
+        HOUR_SECS,
+        start_s,
+        end_s,
+    );
+    let daily_cutoff = aligned_cutoff_from_watermark(
+        watermarks.get(ROLLUP_USAGE_DAILY).copied(),
+        DAY_SECS,
+        start_s,
+        end_s,
+    );
+    let harness_cutoff = aligned_cutoff_from_watermark(
+        watermarks.get(ROLLUP_USER_HARNESS_DAILY).copied(),
+        DAY_SECS,
+        start_s,
+        end_s,
+    );
     let owner_tail = owner_cutoff.unwrap_or(start_s);
     let daily_tail = daily_cutoff.unwrap_or(start_s);
     let harness_tail = harness_cutoff.unwrap_or(start_s);
@@ -190,9 +213,10 @@ pub(in crate::postgres_store) async fn list_usage_user_leaderboard(
         .bind(owner_tail)
         .bind(daily_tail)
         .bind(harness_tail)
-        .fetch_all(pool)
+        .fetch_all(&mut *tx)
         .await
         .map_err(to_query_error)?;
+    tx.commit().await.map_err(to_query_error)?;
 
     let mut output = Vec::with_capacity(rows.len());
     for row in rows {
@@ -236,8 +260,15 @@ pub(in crate::postgres_store) async fn list_usage_user_bucket_aggregates(
     let bucket_secs = i64::from(bucket_hours) * HOUR_SECS;
     let user_id_strings: Vec<String> = user_ids.iter().map(Uuid::to_string).collect();
 
-    let rows = if let Some(cutoff) =
-        aligned_cutoff(pool, ROLLUP_USAGE_HOURLY_OWNER, HOUR_SECS, start_s, end_s).await?
+    let mut tx = begin_consistent_read(pool).await?;
+    let rows = if let Some(cutoff) = aligned_cutoff_tx(
+        &mut tx,
+        ROLLUP_USAGE_HOURLY_OWNER,
+        HOUR_SECS,
+        start_s,
+        end_s,
+    )
+    .await?
     {
         sqlx::query(
             r#"
@@ -270,7 +301,7 @@ pub(in crate::postgres_store) async fn list_usage_user_bucket_aggregates(
         .bind(bucket_secs)
         .bind(cutoff)
         .bind(&user_id_strings)
-        .fetch_all(pool)
+        .fetch_all(&mut *tx)
         .await
         .map_err(to_query_error)?
     } else {
@@ -291,10 +322,11 @@ pub(in crate::postgres_store) async fn list_usage_user_bucket_aggregates(
         .bind(end_s)
         .bind(bucket_secs)
         .bind(&user_id_strings)
-        .fetch_all(pool)
+        .fetch_all(&mut *tx)
         .await
         .map_err(to_query_error)?
     };
+    tx.commit().await.map_err(to_query_error)?;
 
     let mut output = Vec::with_capacity(rows.len());
     for row in rows {

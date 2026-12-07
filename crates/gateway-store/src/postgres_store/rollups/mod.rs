@@ -1,14 +1,19 @@
 //! Watermarked pre-aggregated rollups for observability and profile views.
 //!
 //! A background task periodically folds closed UTC hours and days from `request_logs` and
-//! `usage_cost_events` into compact rollup tables (zero write amplification on the inference hot
-//! path). Read queries union closed rollup buckets (`< watermark`) with the bounded live tail
-//! (`>= watermark`) so every response stays real-time with exact numerical and NULL parity.
+//! `usage_cost_events` into compact rollup tables (zero write amplification on the normal live
+//! inference hot path). Read queries run inside a `REPEATABLE READ READ ONLY` transaction so
+//! watermark lookups and closed-bucket + live-tail unions share a single MVCC snapshot. Late
+//! writes behind a persisted watermark, out-of-band deletions, and retention purges serialize
+//! on the same advisory lock as the refresh worker so rollups never drift from raw tables.
 
+mod fold;
 mod harness;
 mod leaderboard;
 mod usage;
 mod usage_tokens;
+
+use std::collections::{BTreeSet, HashMap};
 
 pub(in crate::postgres_store) use harness::{
     list_harness_usage_bucket_aggregates, list_harness_usage_leaders, list_user_harness_daily_usage,
@@ -24,6 +29,7 @@ pub(in crate::postgres_store) use usage_tokens::{
 };
 
 use super::*;
+use fold::{fold_chunk, refold_single_bucket};
 
 const ROLLUP_HARNESS_HOURLY: &str = "harness_usage_hourly";
 const ROLLUP_USAGE_HOURLY_OWNER: &str = "usage_hourly_owner";
@@ -31,27 +37,37 @@ const ROLLUP_USAGE_HOURLY_MODEL: &str = "usage_hourly_model";
 const ROLLUP_USAGE_DAILY: &str = "usage_daily";
 const ROLLUP_USER_HARNESS_DAILY: &str = "user_harness_daily";
 
-/// Arbitrary fixed key ("oceansrl") for `pg_try_advisory_lock` so multi-replica gateways run a
-/// single rollup writer at a time.
+/// Arbitrary fixed key ("oceansrl") for transaction-scoped advisory locks so multi-replica
+/// refresh workers, deletes, purges, and late-event reconcilers serialize cleanly on a single
+/// connection without deadlocking `database.max_connections = 1` pools.
 const ROLLUP_ADVISORY_LOCK_KEY: i64 = 0x6f63_6561_6e73_726c;
 
 const HOUR_SECS: i64 = 3_600;
 const DAY_SECS: i64 = 86_400;
 /// Lag closed-hour rollups by 1 hour so late/in-flight request writes settle before folding.
 const SAFETY_LAG_SECS: i64 = HOUR_SECS;
-/// Process at most 1 UTC day per chunk transaction so backfills stay fast and lock-free.
+/// Trigger a watermark check on writes older than 30 minutes (half the safety lag) so normal
+/// live inference never queries the watermark table while delayed batches always reconcile.
+const LATE_WRITE_CHECK_LAG_SECS: i64 = HOUR_SECS / 2;
+/// Process at most 1 UTC day per chunk transaction so backfills stay fast and yield the pool.
 const CHUNK_SECS: i64 = DAY_SECS;
 /// Bound chunks per refresh invocation so a single tick always finishes promptly.
 const MAX_CHUNKS_PER_ROLLUP: usize = 120;
+/// Targeted single-bucket refold thresholds before falling back to rewinding from the oldest
+/// affected bucket (keeps single/small deletes surgical and bulk re-seeds fast).
+const MAX_TARGETED_HOURLY_REFOLDS: usize = 8;
+const MAX_TARGETED_DAILY_REFOLDS: usize = 2;
 
-const USAGE_ROLLUP_NAMES: &[&str] = &[
-    ROLLUP_USAGE_HOURLY_OWNER,
-    ROLLUP_USAGE_HOURLY_MODEL,
-    ROLLUP_USAGE_DAILY,
+const USAGE_ROLLUP_KINDS: &[RollupKind] = &[
+    RollupKind::UsageHourlyOwner,
+    RollupKind::UsageHourlyModel,
+    RollupKind::UsageDaily,
 ];
+const HARNESS_ROLLUP_KINDS: &[RollupKind] =
+    &[RollupKind::HarnessHourly, RollupKind::UserHarnessDaily];
 
 #[derive(Clone, Copy)]
-enum RollupKind {
+pub(super) enum RollupKind {
     HarnessHourly,
     UserHarnessDaily,
     UsageHourlyOwner,
@@ -60,7 +76,7 @@ enum RollupKind {
 }
 
 impl RollupKind {
-    const fn name(self) -> &'static str {
+    pub(super) const fn name(self) -> &'static str {
         match self {
             Self::HarnessHourly => ROLLUP_HARNESS_HOURLY,
             Self::UserHarnessDaily => ROLLUP_USER_HARNESS_DAILY,
@@ -70,7 +86,7 @@ impl RollupKind {
         }
     }
 
-    const fn source_table(self) -> &'static str {
+    pub(super) const fn source_table(self) -> &'static str {
         match self {
             Self::HarnessHourly | Self::UserHarnessDaily => "request_logs",
             Self::UsageHourlyOwner | Self::UsageHourlyModel | Self::UsageDaily => {
@@ -79,108 +95,306 @@ impl RollupKind {
         }
     }
 
-    const fn granularity(self) -> i64 {
+    pub(super) const fn rollup_table(self) -> &'static str {
+        match self {
+            Self::HarnessHourly => "harness_usage_hourly_rollups",
+            Self::UserHarnessDaily => "user_harness_daily_rollups",
+            Self::UsageHourlyOwner => "usage_hourly_owner_rollups",
+            Self::UsageHourlyModel => "usage_hourly_model_rollups",
+            Self::UsageDaily => "usage_daily_rollups",
+        }
+    }
+
+    pub(super) const fn bucket_column(self) -> &'static str {
+        match self {
+            Self::HarnessHourly | Self::UsageHourlyOwner | Self::UsageHourlyModel => "bucket_start",
+            Self::UserHarnessDaily | Self::UsageDaily => "day_start",
+        }
+    }
+
+    pub(super) const fn granularity(self) -> i64 {
         match self {
             Self::HarnessHourly | Self::UsageHourlyOwner | Self::UsageHourlyModel => HOUR_SECS,
             Self::UserHarnessDaily | Self::UsageDaily => DAY_SECS,
+        }
+    }
+
+    const fn max_targeted_refolds(self) -> usize {
+        match self {
+            Self::HarnessHourly | Self::UsageHourlyOwner | Self::UsageHourlyModel => {
+                MAX_TARGETED_HOURLY_REFOLDS
+            }
+            Self::UserHarnessDaily | Self::UsageDaily => MAX_TARGETED_DAILY_REFOLDS,
         }
     }
 }
 
 impl PostgresStore {
     /// Advances all observability rollup watermarks up to the latest settled hour/day.
-    /// Returns `Ok(())` immediately if another replica holds the rollup advisory lock.
+    /// Each chunk acquires a transaction-scoped advisory lock on its own single connection so
+    /// single-connection pools (`database.max_connections = 1`) never deadlock and concurrent
+    /// resets/deletes cannot be overwritten by a stale in-memory cursor.
     pub async fn refresh_observability_rollups(
         &self,
         now: OffsetDateTime,
     ) -> Result<(), StoreError> {
-        let mut lock_conn = self.pool.acquire().await.map_err(to_query_error)?;
-        let acquired: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
-            .bind(ROLLUP_ADVISORY_LOCK_KEY)
-            .fetch_one(&mut *lock_conn)
-            .await
-            .map_err(to_query_error)?;
-        if !acquired {
-            return Ok(());
-        }
-
         let now_s = now.unix_timestamp();
-        let hourly_target = ((now_s - SAFETY_LAG_SECS).div_euclid(HOUR_SECS)) * HOUR_SECS;
-        let daily_target = ((now_s - SAFETY_LAG_SECS).div_euclid(DAY_SECS)) * DAY_SECS;
+        let hourly_target = (now_s - SAFETY_LAG_SECS).div_euclid(HOUR_SECS) * HOUR_SECS;
+        let daily_target = (now_s - SAFETY_LAG_SECS).div_euclid(DAY_SECS) * DAY_SECS;
 
-        let refresh_result = async {
-            advance_rollup(&self.pool, RollupKind::HarnessHourly, hourly_target, now_s).await?;
-            advance_rollup(
+        let schedule = [
+            (RollupKind::HarnessHourly, hourly_target),
+            (RollupKind::UserHarnessDaily, daily_target),
+            (RollupKind::UsageHourlyOwner, hourly_target),
+            (RollupKind::UsageHourlyModel, hourly_target),
+            (RollupKind::UsageDaily, daily_target),
+        ];
+
+        for (kind, target) in schedule {
+            let acquired = advance_rollup(
                 &self.pool,
-                RollupKind::UserHarnessDaily,
-                daily_target,
+                &self.max_rollup_watermark_s,
+                kind,
+                target,
                 now_s,
             )
             .await?;
-            advance_rollup(
-                &self.pool,
-                RollupKind::UsageHourlyOwner,
-                hourly_target,
-                now_s,
-            )
-            .await?;
-            advance_rollup(
-                &self.pool,
-                RollupKind::UsageHourlyModel,
-                hourly_target,
-                now_s,
-            )
-            .await?;
-            advance_rollup(&self.pool, RollupKind::UsageDaily, daily_target, now_s).await?;
-            Ok(())
+            if !acquired {
+                return Ok(());
+            }
         }
-        .await;
 
-        let _ = sqlx::query("SELECT pg_advisory_unlock($1)")
-            .bind(ROLLUP_ADVISORY_LOCK_KEY)
-            .execute(&mut *lock_conn)
-            .await;
-
-        refresh_result
+        Ok(())
     }
 }
 
-/// Resets usage rollup tables and watermarks after out-of-band deletions (e.g. demo seed resets).
-pub(super) async fn reset_usage_rollups(pool: &PgPool) -> Result<(), StoreError> {
+/// Fast in-memory check for whether a newly inserted row could fall behind an already-folded
+/// rollup watermark. Normal live inference hits neither condition and incurs zero DB overhead.
+pub(super) fn might_be_behind_watermark(
+    occurred_s: i64,
+    max_known_watermark_s: &AtomicI64,
+) -> bool {
+    let safety_threshold = OffsetDateTime::now_utc().unix_timestamp() - LATE_WRITE_CHECK_LAG_SECS;
+    occurred_s < safety_threshold || occurred_s < max_known_watermark_s.load(Ordering::Relaxed)
+}
+
+/// Acquires the blocking transaction-scoped rollup writer lock inside `tx`.
+pub(super) async fn lock_rollup_writer(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+) -> Result<(), StoreError> {
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(ROLLUP_ADVISORY_LOCK_KEY)
+        .execute(&mut **tx)
+        .await
+        .map_err(to_write_error)?;
+    Ok(())
+}
+
+/// Reconciles usage rollups after an out-of-band delete within the caller's locked transaction.
+pub(super) async fn reconcile_deleted_usage_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    occurred_timestamps: &[i64],
+) -> Result<(), StoreError> {
+    reconcile_rollups_for_timestamps_tx(tx, USAGE_ROLLUP_KINDS, occurred_timestamps).await
+}
+
+/// Reconciles harness rollups after an out-of-band delete within the caller's locked transaction.
+pub(super) async fn reconcile_deleted_request_logs_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    occurred_timestamps: &[i64],
+) -> Result<(), StoreError> {
+    reconcile_rollups_for_timestamps_tx(tx, HARNESS_ROLLUP_KINDS, occurred_timestamps).await
+}
+
+/// Reconciles usage rollups for a single late-arriving event (e.g. a delayed batch completion
+/// whose provider `completed_at` precedes the current watermark) inside the insert transaction.
+pub(super) async fn reconcile_late_usage_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    occurred_s: i64,
+) -> Result<(), StoreError> {
+    lock_rollup_writer(tx).await?;
+    reconcile_rollups_for_timestamps_tx(tx, USAGE_ROLLUP_KINDS, &[occurred_s]).await
+}
+
+/// Reconciles harness rollups for a single late-arriving request log inside the insert transaction.
+pub(super) async fn reconcile_late_request_log_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    occurred_s: i64,
+) -> Result<(), StoreError> {
+    lock_rollup_writer(tx).await?;
+    reconcile_rollups_for_timestamps_tx(tx, HARNESS_ROLLUP_KINDS, &[occurred_s]).await
+}
+
+/// Prunes harness rollup buckets strictly older than `cutoff_s` and re-folds any partially
+/// purged boundary bucket that is already behind the rollup watermark.
+pub(super) async fn prune_harness_rollups_before(
+    pool: &PgPool,
+    cutoff_s: i64,
+) -> Result<(), StoreError> {
     let mut tx = pool.begin().await.map_err(to_write_error)?;
-    for table in [
-        "usage_hourly_owner_rollups",
-        "usage_hourly_model_rollups",
-        "usage_daily_rollups",
-    ] {
-        sqlx::query(&format!("DELETE FROM {table}"))
+    lock_rollup_writer(&mut tx).await?;
+    for &kind in HARNESS_ROLLUP_KINDS {
+        let granularity = kind.granularity();
+        let floor = cutoff_s.div_euclid(granularity) * granularity;
+        let delete_sql = format!(
+            "DELETE FROM {} WHERE {} < $1",
+            kind.rollup_table(),
+            kind.bucket_column()
+        );
+        sqlx::query(&delete_sql)
+            .bind(floor)
             .execute(&mut *tx)
             .await
             .map_err(to_write_error)?;
+
+        if cutoff_s > floor
+            && let Some(watermark) = read_watermark_tx(&mut tx, kind.name()).await?
+            && watermark > floor
+        {
+            refold_single_bucket(&mut tx, kind, floor).await?;
+        }
     }
-    sqlx::query("DELETE FROM observability_rollup_watermarks WHERE rollup_name = ANY($1)")
-        .bind(USAGE_ROLLUP_NAMES)
-        .execute(&mut *tx)
-        .await
-        .map_err(to_write_error)?;
     tx.commit().await.map_err(to_write_error)?;
     Ok(())
 }
 
-async fn read_watermark(pool: &PgPool, rollup_name: &str) -> Result<Option<i64>, StoreError> {
+async fn reconcile_rollups_for_timestamps_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    kinds: &[RollupKind],
+    occurred_timestamps: &[i64],
+) -> Result<(), StoreError> {
+    if occurred_timestamps.is_empty() {
+        return Ok(());
+    }
+    let now_s = OffsetDateTime::now_utc().unix_timestamp();
+
+    for &kind in kinds {
+        let Some(watermark) = read_watermark_tx(tx, kind.name()).await? else {
+            continue;
+        };
+        let granularity = kind.granularity();
+        let affected_buckets: BTreeSet<i64> = occurred_timestamps
+            .iter()
+            .map(|&ts| ts.div_euclid(granularity) * granularity)
+            .filter(|&bucket| bucket < watermark)
+            .collect();
+        if affected_buckets.is_empty() {
+            continue;
+        }
+
+        if affected_buckets.len() <= kind.max_targeted_refolds() {
+            for bucket in affected_buckets {
+                refold_single_bucket(tx, kind, bucket).await?;
+            }
+        } else {
+            let min_bucket = *affected_buckets.first().expect("non-empty set");
+            let delete_sql = format!(
+                "DELETE FROM {} WHERE {} >= $1",
+                kind.rollup_table(),
+                kind.bucket_column()
+            );
+            sqlx::query(&delete_sql)
+                .bind(min_bucket)
+                .execute(&mut **tx)
+                .await
+                .map_err(to_write_error)?;
+
+            if min_bucket > 0 {
+                sqlx::query(
+                    "UPDATE observability_rollup_watermarks
+                     SET watermark_epoch_s = $1, updated_at = $2
+                     WHERE rollup_name = $3",
+                )
+                .bind(min_bucket)
+                .bind(now_s)
+                .bind(kind.name())
+                .execute(&mut **tx)
+                .await
+                .map_err(to_write_error)?;
+            } else {
+                sqlx::query("DELETE FROM observability_rollup_watermarks WHERE rollup_name = $1")
+                    .bind(kind.name())
+                    .execute(&mut **tx)
+                    .await
+                    .map_err(to_write_error)?;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// Opens a `REPEATABLE READ READ ONLY` transaction so watermark lookups and subsequent
+/// rollup + live-tail queries share the exact same PostgreSQL MVCC snapshot.
+pub(super) async fn begin_consistent_read(
+    pool: &PgPool,
+) -> Result<sqlx::Transaction<'_, sqlx::Postgres>, StoreError> {
+    let mut tx = pool.begin().await.map_err(to_query_error)?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(to_query_error)?;
+    Ok(tx)
+}
+
+async fn read_watermark_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    rollup_name: &str,
+) -> Result<Option<i64>, StoreError> {
     sqlx::query_scalar(
         "SELECT watermark_epoch_s FROM observability_rollup_watermarks WHERE rollup_name = $1",
     )
     .bind(rollup_name)
-    .fetch_optional(pool)
+    .fetch_optional(&mut **tx)
     .await
     .map_err(to_query_error)
 }
 
-/// Returns the aligned rollup cutoff `min(window_end, watermark)` if the window starts on a
-/// `granularity` boundary and the rollup already covers at least one bucket inside the window.
-async fn aligned_cutoff(
-    pool: &PgPool,
+pub(super) async fn read_watermarks_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    rollup_names: &[&str],
+) -> Result<HashMap<String, i64>, StoreError> {
+    let rows = sqlx::query(
+        "SELECT rollup_name, watermark_epoch_s
+         FROM observability_rollup_watermarks
+         WHERE rollup_name = ANY($1)",
+    )
+    .bind(rollup_names)
+    .fetch_all(&mut **tx)
+    .await
+    .map_err(to_query_error)?;
+
+    let mut map = HashMap::with_capacity(rows.len());
+    for row in rows {
+        let name: String = row.try_get(0).map_err(to_query_error)?;
+        let watermark: i64 = row.try_get(1).map_err(to_query_error)?;
+        map.insert(name, watermark);
+    }
+    Ok(map)
+}
+
+pub(super) fn aligned_cutoff_from_watermark(
+    watermark: Option<i64>,
+    granularity: i64,
+    window_start: i64,
+    window_end: i64,
+) -> Option<i64> {
+    if window_start <= 0 || window_start % granularity != 0 || window_end <= window_start {
+        return None;
+    }
+    let watermark = watermark?;
+    let cutoff = window_end.min(watermark);
+    if cutoff <= window_start {
+        return None;
+    }
+    let aligned = (cutoff / granularity) * granularity;
+    (aligned > window_start).then_some(aligned)
+}
+
+/// Returns the aligned rollup cutoff `min(window_end, watermark)` inside `tx` if the window
+/// starts on a `granularity` boundary and the rollup covers at least one bucket inside it.
+pub(super) async fn aligned_cutoff_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     rollup_name: &str,
     granularity: i64,
     window_start: i64,
@@ -189,74 +403,75 @@ async fn aligned_cutoff(
     if window_start <= 0 || window_start % granularity != 0 || window_end <= window_start {
         return Ok(None);
     }
-    let Some(watermark) = read_watermark(pool, rollup_name).await? else {
-        return Ok(None);
-    };
-    let cutoff = window_end.min(watermark);
-    if cutoff <= window_start {
-        return Ok(None);
-    }
-    let aligned = (cutoff / granularity) * granularity;
-    Ok((aligned > window_start).then_some(aligned))
+    let watermark = read_watermark_tx(tx, rollup_name).await?;
+    Ok(aligned_cutoff_from_watermark(
+        watermark,
+        granularity,
+        window_start,
+        window_end,
+    ))
 }
 
 async fn advance_rollup(
     pool: &PgPool,
+    max_watermark_tracker: &AtomicI64,
     kind: RollupKind,
     target_watermark: i64,
     now_s: i64,
-) -> Result<(), StoreError> {
+) -> Result<bool, StoreError> {
     if target_watermark <= 0 {
-        return Ok(());
+        return Ok(true);
     }
     let rollup_name = kind.name();
     let granularity = kind.granularity();
-    let mut cursor = match read_watermark(pool, rollup_name).await? {
-        Some(existing) => existing,
-        None => {
-            let min_ts: Option<i64> = sqlx::query_scalar(&format!(
-                "SELECT MIN(occurred_at) FROM {}",
-                kind.source_table()
-            ))
-            .fetch_one(pool)
-            .await
-            .map_err(to_query_error)?;
-            let Some(min_ts) = min_ts else {
-                return Ok(());
-            };
-            (min_ts.div_euclid(granularity)) * granularity
-        }
-    };
 
     for _ in 0..MAX_CHUNKS_PER_ROLLUP {
-        if cursor >= target_watermark {
-            break;
-        }
-        let next = (cursor + CHUNK_SECS).min(target_watermark);
         let mut tx = pool.begin().await.map_err(to_write_error)?;
+        let acquired: bool = sqlx::query_scalar("SELECT pg_try_advisory_xact_lock($1)")
+            .bind(ROLLUP_ADVISORY_LOCK_KEY)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(to_write_error)?;
+        if !acquired {
+            return Ok(false);
+        }
+
+        let cursor = match read_watermark_tx(&mut tx, rollup_name).await? {
+            Some(existing) => existing,
+            None => {
+                let min_ts: Option<i64> = sqlx::query_scalar(&format!(
+                    "SELECT MIN(occurred_at) FROM {}",
+                    kind.source_table()
+                ))
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(to_query_error)?;
+                let Some(min_ts) = min_ts else {
+                    tx.commit().await.map_err(to_write_error)?;
+                    return Ok(true);
+                };
+                min_ts.div_euclid(granularity) * granularity
+            }
+        };
+
+        if cursor >= target_watermark {
+            max_watermark_tracker.fetch_max(cursor, Ordering::Relaxed);
+            tx.commit().await.map_err(to_write_error)?;
+            return Ok(true);
+        }
+
+        let next = (cursor + CHUNK_SECS).min(target_watermark);
         sqlx::query("SET LOCAL statement_timeout = '60s'")
             .execute(&mut *tx)
             .await
             .map_err(to_write_error)?;
-        match kind {
-            RollupKind::HarnessHourly => fold_harness_hourly_chunk(&mut tx, cursor, next).await?,
-            RollupKind::UserHarnessDaily => {
-                fold_user_harness_daily_chunk(&mut tx, cursor, next).await?
-            }
-            RollupKind::UsageHourlyOwner => {
-                fold_usage_hourly_owner_chunk(&mut tx, cursor, next).await?
-            }
-            RollupKind::UsageHourlyModel => {
-                fold_usage_hourly_model_chunk(&mut tx, cursor, next).await?
-            }
-            RollupKind::UsageDaily => fold_usage_daily_chunk(&mut tx, cursor, next).await?,
-        }
+        fold_chunk(&mut tx, kind, cursor, next).await?;
         sqlx::query(
             r#"
             INSERT INTO observability_rollup_watermarks (rollup_name, watermark_epoch_s, updated_at)
             VALUES ($1, $2, $3)
             ON CONFLICT (rollup_name) DO UPDATE SET
-                watermark_epoch_s = GREATEST(observability_rollup_watermarks.watermark_epoch_s, EXCLUDED.watermark_epoch_s),
+                watermark_epoch_s = EXCLUDED.watermark_epoch_s,
                 updated_at = EXCLUDED.updated_at
             "#,
         )
@@ -267,295 +482,8 @@ async fn advance_rollup(
         .await
         .map_err(to_write_error)?;
         tx.commit().await.map_err(to_write_error)?;
-        cursor = next;
+        max_watermark_tracker.fetch_max(next, Ordering::Relaxed);
     }
 
-    Ok(())
+    Ok(true)
 }
-
-async fn fold_harness_hourly_chunk(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    from_s: i64,
-    to_s: i64,
-) -> Result<(), StoreError> {
-    sqlx::query(
-        r#"
-        INSERT INTO harness_usage_hourly_rollups (
-            bucket_start, agent_harness_key, min_agent_harness_label, request_count,
-            prompt_tokens_count, prompt_tokens_sum,
-            completion_tokens_count, completion_tokens_sum,
-            total_tokens_count, total_tokens_sum
-        )
-        SELECT ((occurred_at / 3600) * 3600)::BIGINT AS bucket_start,
-               agent_harness_key,
-               MIN(agent_harness_label) AS min_agent_harness_label,
-               COUNT(*)::BIGINT AS request_count,
-               COUNT(prompt_tokens)::BIGINT AS prompt_tokens_count,
-               COALESCE(SUM(prompt_tokens), 0)::BIGINT AS prompt_tokens_sum,
-               COUNT(completion_tokens)::BIGINT AS completion_tokens_count,
-               COALESCE(SUM(completion_tokens), 0)::BIGINT AS completion_tokens_sum,
-               COUNT(total_tokens)::BIGINT AS total_tokens_count,
-               COALESCE(SUM(total_tokens), 0)::BIGINT AS total_tokens_sum
-        FROM request_logs
-        WHERE occurred_at >= $1 AND occurred_at < $2
-        GROUP BY 1, 2
-        ON CONFLICT (bucket_start, agent_harness_key) DO UPDATE SET
-            min_agent_harness_label = EXCLUDED.min_agent_harness_label,
-            request_count = EXCLUDED.request_count,
-            prompt_tokens_count = EXCLUDED.prompt_tokens_count,
-            prompt_tokens_sum = EXCLUDED.prompt_tokens_sum,
-            completion_tokens_count = EXCLUDED.completion_tokens_count,
-            completion_tokens_sum = EXCLUDED.completion_tokens_sum,
-            total_tokens_count = EXCLUDED.total_tokens_count,
-            total_tokens_sum = EXCLUDED.total_tokens_sum
-        "#,
-    )
-    .bind(from_s)
-    .bind(to_s)
-    .execute(&mut **tx)
-    .await
-    .map_err(to_write_error)?;
-    Ok(())
-}
-
-async fn fold_user_harness_daily_chunk(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    from_s: i64,
-    to_s: i64,
-) -> Result<(), StoreError> {
-    sqlx::query(
-        r#"
-        INSERT INTO user_harness_daily_rollups (
-            day_start, user_id, agent_harness_key, min_agent_harness_label,
-            request_count, total_tokens,
-            referenced_mcp_server_count_sum, referenced_mcp_server_count_non_null,
-            exposed_tool_count_sum, exposed_tool_count_non_null,
-            invoked_tool_count_sum, invoked_tool_count_non_null,
-            filtered_tool_count_sum, filtered_tool_count_non_null
-        )
-        SELECT ((occurred_at / 86400) * 86400)::BIGINT AS day_start,
-               user_id,
-               agent_harness_key,
-               MIN(agent_harness_label) AS min_agent_harness_label,
-               COUNT(*)::BIGINT AS request_count,
-               COALESCE(SUM(total_tokens), 0)::BIGINT AS total_tokens,
-               COALESCE(SUM(referenced_mcp_server_count), 0)::BIGINT,
-               COUNT(referenced_mcp_server_count)::BIGINT,
-               COALESCE(SUM(exposed_tool_count), 0)::BIGINT,
-               COUNT(exposed_tool_count)::BIGINT,
-               COALESCE(SUM(invoked_tool_count), 0)::BIGINT,
-               COUNT(invoked_tool_count)::BIGINT,
-               COALESCE(SUM(filtered_tool_count), 0)::BIGINT,
-               COUNT(filtered_tool_count)::BIGINT
-        FROM request_logs
-        WHERE occurred_at >= $1 AND occurred_at < $2
-          AND user_id IS NOT NULL
-        GROUP BY 1, 2, 3
-        ON CONFLICT (day_start, user_id, agent_harness_key) DO UPDATE SET
-            min_agent_harness_label = EXCLUDED.min_agent_harness_label,
-            request_count = EXCLUDED.request_count,
-            total_tokens = EXCLUDED.total_tokens,
-            referenced_mcp_server_count_sum = EXCLUDED.referenced_mcp_server_count_sum,
-            referenced_mcp_server_count_non_null = EXCLUDED.referenced_mcp_server_count_non_null,
-            exposed_tool_count_sum = EXCLUDED.exposed_tool_count_sum,
-            exposed_tool_count_non_null = EXCLUDED.exposed_tool_count_non_null,
-            invoked_tool_count_sum = EXCLUDED.invoked_tool_count_sum,
-            invoked_tool_count_non_null = EXCLUDED.invoked_tool_count_non_null,
-            filtered_tool_count_sum = EXCLUDED.filtered_tool_count_sum,
-            filtered_tool_count_non_null = EXCLUDED.filtered_tool_count_non_null
-        "#,
-    )
-    .bind(from_s)
-    .bind(to_s)
-    .execute(&mut **tx)
-    .await
-    .map_err(to_write_error)?;
-    Ok(())
-}
-
-async fn fold_usage_hourly_owner_chunk(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    from_s: i64,
-    to_s: i64,
-) -> Result<(), StoreError> {
-    sqlx::query(
-        r#"
-        INSERT INTO usage_hourly_owner_rollups (
-            bucket_start, owner_kind, owner_id, request_count, priced_cost_nanos,
-            priced_request_count, unpriced_request_count, usage_missing_request_count,
-            prompt_tokens, completion_tokens, uncached_input_tokens,
-            cache_read_tokens, cache_write_tokens, incomplete_cache_rows
-        )
-        SELECT ((occurred_at / 3600) * 3600)::BIGINT AS bucket_start,
-               CASE
-                   WHEN user_id IS NOT NULL THEN 'user'
-                   WHEN service_account_id IS NOT NULL THEN 'service_account'
-                   ELSE 'orphaned'
-               END AS owner_kind,
-               COALESCE(user_id, service_account_id, '') AS owner_id,
-               COUNT(*)::BIGINT,
-               COALESCE(SUM(CASE WHEN pricing_status IN ('priced', 'legacy_estimated')
-                   THEN computed_cost_nanos ELSE 0 END), 0)::BIGINT,
-               SUM(CASE WHEN pricing_status IN ('priced', 'legacy_estimated') THEN 1 ELSE 0 END)::BIGINT,
-               SUM(CASE WHEN pricing_status = 'unpriced' THEN 1 ELSE 0 END)::BIGINT,
-               SUM(CASE WHEN pricing_status = 'usage_missing' THEN 1 ELSE 0 END)::BIGINT,
-               COALESCE(SUM(prompt_tokens), 0)::BIGINT,
-               COALESCE(SUM(completion_tokens), 0)::BIGINT,
-               COALESCE(SUM(uncached_input_tokens), 0)::BIGINT,
-               COALESCE(SUM(cache_read_tokens), 0)::BIGINT,
-               COALESCE(SUM(cache_write_tokens), 0)::BIGINT,
-               COUNT(CASE WHEN prompt_tokens IS NOT NULL
-                   AND (uncached_input_tokens IS NULL
-                        OR cache_read_tokens IS NULL
-                        OR cache_write_tokens IS NULL) THEN 1 END)::BIGINT
-        FROM usage_cost_events
-        WHERE occurred_at >= $1 AND occurred_at < $2
-        GROUP BY 1, 2, 3
-        ON CONFLICT (bucket_start, owner_kind, owner_id) DO UPDATE SET
-            request_count = EXCLUDED.request_count,
-            priced_cost_nanos = EXCLUDED.priced_cost_nanos,
-            priced_request_count = EXCLUDED.priced_request_count,
-            unpriced_request_count = EXCLUDED.unpriced_request_count,
-            usage_missing_request_count = EXCLUDED.usage_missing_request_count,
-            prompt_tokens = EXCLUDED.prompt_tokens,
-            completion_tokens = EXCLUDED.completion_tokens,
-            uncached_input_tokens = EXCLUDED.uncached_input_tokens,
-            cache_read_tokens = EXCLUDED.cache_read_tokens,
-            cache_write_tokens = EXCLUDED.cache_write_tokens,
-            incomplete_cache_rows = EXCLUDED.incomplete_cache_rows
-        "#,
-    )
-    .bind(from_s)
-    .bind(to_s)
-    .execute(&mut **tx)
-    .await
-    .map_err(to_write_error)?;
-    Ok(())
-}
-
-async fn fold_usage_hourly_model_chunk(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    from_s: i64,
-    to_s: i64,
-) -> Result<(), StoreError> {
-    sqlx::query(
-        r#"
-        INSERT INTO usage_hourly_model_rollups (
-            bucket_start, owner_kind, model_id, upstream_model, request_count, priced_cost_nanos,
-            priced_request_count, unpriced_request_count, usage_missing_request_count,
-            prompt_tokens, completion_tokens, uncached_input_tokens,
-            cache_read_tokens, cache_write_tokens, incomplete_cache_rows
-        )
-        SELECT ((occurred_at / 3600) * 3600)::BIGINT AS bucket_start,
-               CASE
-                   WHEN user_id IS NOT NULL THEN 'user'
-                   WHEN service_account_id IS NOT NULL THEN 'service_account'
-                   ELSE 'orphaned'
-               END AS owner_kind,
-               COALESCE(model_id, '') AS model_id,
-               COALESCE(upstream_model, '') AS upstream_model,
-               COUNT(*)::BIGINT,
-               COALESCE(SUM(CASE WHEN pricing_status IN ('priced', 'legacy_estimated')
-                   THEN computed_cost_nanos ELSE 0 END), 0)::BIGINT,
-               SUM(CASE WHEN pricing_status IN ('priced', 'legacy_estimated') THEN 1 ELSE 0 END)::BIGINT,
-               SUM(CASE WHEN pricing_status = 'unpriced' THEN 1 ELSE 0 END)::BIGINT,
-               SUM(CASE WHEN pricing_status = 'usage_missing' THEN 1 ELSE 0 END)::BIGINT,
-               COALESCE(SUM(prompt_tokens), 0)::BIGINT,
-               COALESCE(SUM(completion_tokens), 0)::BIGINT,
-               COALESCE(SUM(uncached_input_tokens), 0)::BIGINT,
-               COALESCE(SUM(cache_read_tokens), 0)::BIGINT,
-               COALESCE(SUM(cache_write_tokens), 0)::BIGINT,
-               COUNT(CASE WHEN prompt_tokens IS NOT NULL
-                   AND (uncached_input_tokens IS NULL
-                        OR cache_read_tokens IS NULL
-                        OR cache_write_tokens IS NULL) THEN 1 END)::BIGINT
-        FROM usage_cost_events
-        WHERE occurred_at >= $1 AND occurred_at < $2
-        GROUP BY 1, 2, 3, 4
-        ON CONFLICT (bucket_start, owner_kind, model_id, upstream_model) DO UPDATE SET
-            request_count = EXCLUDED.request_count,
-            priced_cost_nanos = EXCLUDED.priced_cost_nanos,
-            priced_request_count = EXCLUDED.priced_request_count,
-            unpriced_request_count = EXCLUDED.unpriced_request_count,
-            usage_missing_request_count = EXCLUDED.usage_missing_request_count,
-            prompt_tokens = EXCLUDED.prompt_tokens,
-            completion_tokens = EXCLUDED.completion_tokens,
-            uncached_input_tokens = EXCLUDED.uncached_input_tokens,
-            cache_read_tokens = EXCLUDED.cache_read_tokens,
-            cache_write_tokens = EXCLUDED.cache_write_tokens,
-            incomplete_cache_rows = EXCLUDED.incomplete_cache_rows
-        "#,
-    )
-    .bind(from_s)
-    .bind(to_s)
-    .execute(&mut **tx)
-    .await
-    .map_err(to_write_error)?;
-    Ok(())
-}
-
-async fn fold_usage_daily_chunk(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    from_s: i64,
-    to_s: i64,
-) -> Result<(), StoreError> {
-    sqlx::query(
-        r#"
-        INSERT INTO usage_daily_rollups (
-            day_start, owner_kind, owner_id, model_id, upstream_model, request_count,
-            priced_cost_nanos, priced_request_count, unpriced_request_count,
-            usage_missing_request_count, prompt_tokens, completion_tokens,
-            uncached_input_tokens, cache_read_tokens, cache_write_tokens, incomplete_cache_rows
-        )
-        SELECT ((occurred_at / 86400) * 86400)::BIGINT AS day_start,
-               CASE
-                   WHEN user_id IS NOT NULL THEN 'user'
-                   WHEN service_account_id IS NOT NULL THEN 'service_account'
-                   ELSE 'orphaned'
-               END AS owner_kind,
-               COALESCE(user_id, service_account_id, '') AS owner_id,
-               COALESCE(model_id, '') AS model_id,
-               COALESCE(upstream_model, '') AS upstream_model,
-               COUNT(*)::BIGINT,
-               COALESCE(SUM(CASE WHEN pricing_status IN ('priced', 'legacy_estimated')
-                   THEN computed_cost_nanos ELSE 0 END), 0)::BIGINT,
-               SUM(CASE WHEN pricing_status IN ('priced', 'legacy_estimated') THEN 1 ELSE 0 END)::BIGINT,
-               SUM(CASE WHEN pricing_status = 'unpriced' THEN 1 ELSE 0 END)::BIGINT,
-               SUM(CASE WHEN pricing_status = 'usage_missing' THEN 1 ELSE 0 END)::BIGINT,
-               COALESCE(SUM(prompt_tokens), 0)::BIGINT,
-               COALESCE(SUM(completion_tokens), 0)::BIGINT,
-               COALESCE(SUM(uncached_input_tokens), 0)::BIGINT,
-               COALESCE(SUM(cache_read_tokens), 0)::BIGINT,
-               COALESCE(SUM(cache_write_tokens), 0)::BIGINT,
-               COUNT(CASE WHEN prompt_tokens IS NOT NULL
-                   AND (uncached_input_tokens IS NULL
-                        OR cache_read_tokens IS NULL
-                        OR cache_write_tokens IS NULL) THEN 1 END)::BIGINT
-        FROM usage_cost_events
-        WHERE occurred_at >= $1 AND occurred_at < $2
-        GROUP BY 1, 2, 3, 4, 5
-        ON CONFLICT (day_start, owner_kind, owner_id, model_id, upstream_model) DO UPDATE SET
-            request_count = EXCLUDED.request_count,
-            priced_cost_nanos = EXCLUDED.priced_cost_nanos,
-            priced_request_count = EXCLUDED.priced_request_count,
-            unpriced_request_count = EXCLUDED.unpriced_request_count,
-            usage_missing_request_count = EXCLUDED.usage_missing_request_count,
-            prompt_tokens = EXCLUDED.prompt_tokens,
-            completion_tokens = EXCLUDED.completion_tokens,
-            uncached_input_tokens = EXCLUDED.uncached_input_tokens,
-            cache_read_tokens = EXCLUDED.cache_read_tokens,
-            cache_write_tokens = EXCLUDED.cache_write_tokens,
-            incomplete_cache_rows = EXCLUDED.incomplete_cache_rows
-        "#,
-    )
-    .bind(from_s)
-    .bind(to_s)
-    .execute(&mut **tx)
-    .await
-    .map_err(to_write_error)?;
-    Ok(())
-}
-
-// ---------------------------------------------------------------------------
-// Rollup-backed readers (with automatic live-tail union and exact fallback)
-// ---------------------------------------------------------------------------

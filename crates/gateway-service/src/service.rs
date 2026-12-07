@@ -2648,6 +2648,8 @@ mod tests {
                 page: 1,
                 page_size: 50,
                 total: 0,
+                total_capped: false,
+                has_more: false,
             })
         }
 

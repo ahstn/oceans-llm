@@ -75,6 +75,8 @@ pub async fn list_request_logs(
         page: page.page,
         page_size: page.page_size,
         total: page.total,
+        total_capped: page.total_capped,
+        has_more: page.has_more,
     })))
 }
 

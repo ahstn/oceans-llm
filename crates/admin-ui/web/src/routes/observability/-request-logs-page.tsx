@@ -111,6 +111,7 @@ export function RequestLogsPage() {
             filters={search}
             shownCount={logPage.items.length}
             totalCount={logPage.total}
+            totalCapped={logPage.total_capped}
             isPending={isListPending}
             onApply={applyFilters}
           />
@@ -129,6 +130,8 @@ export function RequestLogsPage() {
           />
           <TablePagination
             total={logPage.total}
+            totalCapped={logPage.total_capped}
+            hasMore={logPage.has_more}
             page={page}
             pageSize={pageSize}
             pageSizes={requestLogPageSizes}

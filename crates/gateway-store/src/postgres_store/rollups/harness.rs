@@ -9,8 +9,9 @@ pub(in crate::postgres_store) async fn list_harness_usage_leaders(
 ) -> Result<Vec<HarnessUsageLeaderRecord>, StoreError> {
     let start_s = window_start.unix_timestamp();
     let end_s = window_end.unix_timestamp();
+    let mut tx = begin_consistent_read(pool).await?;
     let rows = if let Some(cutoff) =
-        aligned_cutoff(pool, ROLLUP_HARNESS_HOURLY, HOUR_SECS, start_s, end_s).await?
+        aligned_cutoff_tx(&mut tx, ROLLUP_HARNESS_HOURLY, HOUR_SECS, start_s, end_s).await?
     {
         sqlx::query(
             r#"
@@ -50,7 +51,7 @@ pub(in crate::postgres_store) async fn list_harness_usage_leaders(
         .bind(end_s)
         .bind(cutoff)
         .bind(i64::from(limit))
-        .fetch_all(pool)
+        .fetch_all(&mut *tx)
         .await
         .map_err(to_query_error)?
     } else {
@@ -75,10 +76,11 @@ pub(in crate::postgres_store) async fn list_harness_usage_leaders(
         .bind(start_s)
         .bind(end_s)
         .bind(i64::from(limit))
-        .fetch_all(pool)
+        .fetch_all(&mut *tx)
         .await
         .map_err(to_query_error)?
     };
+    tx.commit().await.map_err(to_query_error)?;
 
     rows.iter()
         .map(|row| {
@@ -108,8 +110,9 @@ pub(in crate::postgres_store) async fn list_harness_usage_bucket_aggregates(
     let end_s = window_end.unix_timestamp();
     let bucket_secs = i64::from(bucket_hours) * HOUR_SECS;
 
+    let mut tx = begin_consistent_read(pool).await?;
     let rows = if let Some(cutoff) =
-        aligned_cutoff(pool, ROLLUP_HARNESS_HOURLY, HOUR_SECS, start_s, end_s).await?
+        aligned_cutoff_tx(&mut tx, ROLLUP_HARNESS_HOURLY, HOUR_SECS, start_s, end_s).await?
     {
         sqlx::query(
             r#"
@@ -140,7 +143,7 @@ pub(in crate::postgres_store) async fn list_harness_usage_bucket_aggregates(
         .bind(bucket_secs)
         .bind(cutoff)
         .bind(agent_harness_keys)
-        .fetch_all(pool)
+        .fetch_all(&mut *tx)
         .await
         .map_err(to_query_error)?
     } else {
@@ -161,10 +164,11 @@ pub(in crate::postgres_store) async fn list_harness_usage_bucket_aggregates(
         .bind(end_s)
         .bind(bucket_secs)
         .bind(agent_harness_keys)
-        .fetch_all(pool)
+        .fetch_all(&mut *tx)
         .await
         .map_err(to_query_error)?
     };
+    tx.commit().await.map_err(to_query_error)?;
 
     rows.iter()
         .map(|row| {
@@ -188,8 +192,9 @@ pub(in crate::postgres_store) async fn list_user_harness_daily_usage(
     let end_s = window_end.unix_timestamp();
     let user_id_str = user_id.to_string();
 
+    let mut tx = begin_consistent_read(pool).await?;
     let rows = if let Some(cutoff) =
-        aligned_cutoff(pool, ROLLUP_USER_HARNESS_DAILY, DAY_SECS, start_s, end_s).await?
+        aligned_cutoff_tx(&mut tx, ROLLUP_USER_HARNESS_DAILY, DAY_SECS, start_s, end_s).await?
     {
         sqlx::query(
             r#"
@@ -222,7 +227,7 @@ pub(in crate::postgres_store) async fn list_user_harness_daily_usage(
         .bind(end_s)
         .bind(cutoff)
         .bind(user_id_str)
-        .fetch_all(pool)
+        .fetch_all(&mut *tx)
         .await
         .map_err(to_query_error)?
     } else {
@@ -242,10 +247,11 @@ pub(in crate::postgres_store) async fn list_user_harness_daily_usage(
         .bind(start_s)
         .bind(end_s)
         .bind(user_id_str)
-        .fetch_all(pool)
+        .fetch_all(&mut *tx)
         .await
         .map_err(to_query_error)?
     };
+    tx.commit().await.map_err(to_query_error)?;
 
     rows.iter()
         .map(|row| {

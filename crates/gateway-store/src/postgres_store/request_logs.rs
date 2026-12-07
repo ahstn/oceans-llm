@@ -11,7 +11,7 @@ use gateway_core::{
 const REQUEST_LOG_PURGE_BATCH_SIZE: i64 = 1_000;
 /// Cap request log list counts so unfiltered/broad queries stay sub-5ms on multi-million-row
 /// tables while small/filtered views (<= 10,000 rows) still return exact totals.
-const REQUEST_LOG_COUNT_CAP: i64 = 10_001;
+const REQUEST_LOG_COUNT_CAP: i64 = 10_000;
 
 /// Appends dynamic `FROM request_logs [LEFT JOIN users] [WHERE ...]` clauses so Postgres never
 /// falls into a generic-plan cliff across 14 `($n IS NULL OR ...)` predicates and omits unused
@@ -434,6 +434,11 @@ impl RequestLogRepository for PostgresStore {
             .map_err(to_query_error)?;
         }
 
+        let occurred_s = log.occurred_at.unix_timestamp();
+        if rollups::might_be_behind_watermark(occurred_s, &self.max_rollup_watermark_s) {
+            rollups::reconcile_late_request_log_tx(&mut tx, occurred_s).await?;
+        }
+
         tx.commit().await.map_err(to_query_error)?;
         Ok(())
     }
@@ -445,24 +450,24 @@ impl RequestLogRepository for PostgresStore {
         let (page, offset) = normalize_query(query);
         let page_size = i64::from(query.page_size.clamp(1, MAX_REQUEST_LOG_PAGE_SIZE));
         let search = query.q.as_deref().map(str::trim).filter(|q| !q.is_empty());
-        let count_cap = offset
-            .saturating_add(page_size)
-            .saturating_add(1)
-            .max(REQUEST_LOG_COUNT_CAP);
+        let count_bound = offset.saturating_add(page_size).max(REQUEST_LOG_COUNT_CAP);
+        let count_limit = count_bound.saturating_add(1);
 
         let mut count_builder =
             sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT COUNT(*)::BIGINT FROM (SELECT 1");
         push_request_log_from_where(&mut count_builder, query, search);
         count_builder.push(" LIMIT ");
-        count_builder.push_bind(count_cap);
+        count_builder.push_bind(count_limit);
         count_builder.push(") AS bounded_request_logs");
-        let total: i64 = count_builder
+        let counted: i64 = count_builder
             .build()
             .fetch_one(&self.pool)
             .await
             .map_err(to_query_error)?
             .try_get(0)
             .map_err(to_query_error)?;
+        let total_capped = counted > count_bound;
+        let total = if total_capped { count_bound } else { counted };
 
         let mut page_builder = sqlx::QueryBuilder::<sqlx::Postgres>::new(
             r#"SELECT request_logs.request_log_id, request_logs.request_id,
@@ -512,11 +517,16 @@ impl RequestLogRepository for PostgresStore {
                 .unwrap_or_default();
         }
 
+        let has_more = total_capped
+            || offset.saturating_add(i64::try_from(items.len()).unwrap_or(i64::MAX)) < total;
+
         Ok(RequestLogPage {
             items,
             page: u32::try_from(page).unwrap_or(u32::MAX),
             page_size: u32::try_from(page_size).unwrap_or(u32::MAX),
             total: u64::try_from(total.max(0)).unwrap_or(u64::MAX),
+            total_capped,
+            has_more,
         })
     }
 
@@ -670,6 +680,10 @@ impl RequestLogRepository for PostgresStore {
             deleted_count = deleted_count.saturating_add(batch_deleted);
         }
 
+        if deleted_count > 0 {
+            rollups::prune_harness_rollups_before(&self.pool, cutoff_unix).await?;
+        }
+
         Ok(RequestLogPurgeResult {
             cutoff,
             dry_run,
@@ -686,14 +700,35 @@ impl RequestLogRepository for PostgresStore {
             return Ok(0);
         }
 
-        let deleted = sqlx::query("DELETE FROM request_logs WHERE request_id = ANY($1)")
-            .bind(request_ids)
-            .execute(&self.pool)
-            .await
-            .map_err(to_query_error)?
-            .rows_affected();
+        let mut tx = self.pool.begin().await.map_err(to_write_error)?;
+        rollups::lock_rollup_writer(&mut tx).await?;
+        let row = sqlx::query(
+            r#"
+            WITH deleted AS (
+                DELETE FROM request_logs
+                WHERE request_id = ANY($1)
+                RETURNING occurred_at
+            )
+            SELECT COUNT(*)::BIGINT,
+                   COALESCE(
+                       ARRAY_AGG(DISTINCT ((occurred_at / 3600) * 3600)::BIGINT),
+                       ARRAY[]::BIGINT[]
+                   )
+            FROM deleted
+            "#,
+        )
+        .bind(request_ids)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(to_query_error)?;
+        let deleted: i64 = row.try_get(0).map_err(to_query_error)?;
+        let affected_hours: Vec<i64> = row.try_get(1).map_err(to_query_error)?;
+        if deleted > 0 {
+            rollups::reconcile_deleted_request_logs_tx(&mut tx, &affected_hours).await?;
+        }
+        tx.commit().await.map_err(to_write_error)?;
 
-        Ok(deleted)
+        Ok(u64::try_from(deleted.max(0)).unwrap_or(u64::MAX))
     }
 }
 

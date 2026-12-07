@@ -339,9 +339,9 @@ where
         load_request_facts(store, &previous_only_hashes, previous.to),
     )?;
 
-    // Reuse commit times and request facts for hashes present in both windows unless the
-    // current-window read was truncated (in which case re-query common hashes up to `previous.to`
-    // so previous-window truncation stays identical to a standalone summary).
+    // Reuse commit times and request facts for hashes present in both windows unless either read
+    // was truncated or the combined previous-window facts exceed the cap, in which case fall back
+    // to loading all previous hashes together so truncation matches a standalone summary.
     let mut previous_times: Vec<AttributionSessionCommitTime> = current_times
         .iter()
         .filter(|time| {
@@ -352,45 +352,30 @@ where
         .collect();
     previous_times.extend(previous_only_times);
 
-    let (previous_facts, previous_facts_truncated) = if current_facts_truncated {
-        let common_hashes: Vec<String> = previous_hashes
-            .iter()
-            .filter(|hash| current_hash_set.contains(hash.as_str()))
-            .cloned()
-            .collect();
-        let (mut common_facts, common_truncated) =
-            load_request_facts(store, &common_hashes, previous.to).await?;
-        common_facts.extend(previous_only_facts);
-        common_facts.sort_by(|a, b| {
-            a.occurred_at
-                .cmp(&b.occurred_at)
-                .then(a.request_id.cmp(&b.request_id))
-        });
-        let overflow = common_facts.len() > MAX_REPORT_REQUEST_FACTS;
-        common_facts.truncate(MAX_REPORT_REQUEST_FACTS);
-        (
-            common_facts,
-            common_truncated || previous_only_truncated || overflow,
-        )
-    } else {
-        let mut combined: Vec<AttributionRequestFact> = current_facts
-            .iter()
-            .filter(|fact| {
-                fact.occurred_at <= previous.to
-                    && previous_hash_set.contains(fact.session_hash.as_str())
-            })
-            .cloned()
-            .collect();
-        combined.extend(previous_only_facts);
-        combined.sort_by(|a, b| {
-            a.occurred_at
-                .cmp(&b.occurred_at)
-                .then(a.request_id.cmp(&b.request_id))
-        });
-        let overflow = combined.len() > MAX_REPORT_REQUEST_FACTS;
-        combined.truncate(MAX_REPORT_REQUEST_FACTS);
-        (combined, previous_only_truncated || overflow)
-    };
+    let (previous_facts, previous_facts_truncated) =
+        if current_facts_truncated || previous_only_truncated {
+            load_request_facts(store, &previous_hashes, previous.to).await?
+        } else {
+            let mut combined: Vec<AttributionRequestFact> = current_facts
+                .iter()
+                .filter(|fact| {
+                    fact.occurred_at <= previous.to
+                        && previous_hash_set.contains(fact.session_hash.as_str())
+                })
+                .cloned()
+                .collect();
+            combined.extend(previous_only_facts);
+            if combined.len() > MAX_REPORT_REQUEST_FACTS {
+                load_request_facts(store, &previous_hashes, previous.to).await?
+            } else {
+                combined.sort_by(|a, b| {
+                    a.occurred_at
+                        .cmp(&b.occurred_at)
+                        .then(a.request_id.cmp(&b.request_id))
+                });
+                (combined, false)
+            }
+        };
 
     let (current_report, previous_report) = tokio::try_join!(
         finish_report(
