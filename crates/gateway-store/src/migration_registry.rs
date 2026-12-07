@@ -31,6 +31,8 @@ const LAST_STRICT_VERSION: u32 = 81;
 // V83 only replaces indexes.
 // V84 changes usage charges to nanodollars and requires nanos-aware readers.
 // V87 only adds and replaces indexes.
+// V88 adds watermarked observability rollups; older writers mutate raw tables without
+// reconciling persisted watermarks, so rollbacks must not start a V87 writer against V88.
 const READER_COMPATIBILITY: &[(u32, ReaderCompatibility)] = &[
     (82, ReaderCompatibility::RequiresReader(82)),
     (83, ReaderCompatibility::Additive),
@@ -38,7 +40,7 @@ const READER_COMPATIBILITY: &[(u32, ReaderCompatibility)] = &[
     (85, ReaderCompatibility::RequiresReader(85)),
     (86, ReaderCompatibility::RequiresReader(86)),
     (87, ReaderCompatibility::Additive),
-    (88, ReaderCompatibility::Additive),
+    (88, ReaderCompatibility::RequiresReader(88)),
 ];
 
 /// libsql migrations that rebuild a table other tables reference, with that

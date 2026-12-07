@@ -281,14 +281,21 @@ where
 
     async fn lookup(&self, key: &K) -> Lookup<V> {
         let now = tokio::time::Instant::now();
-        let mut entries = self.entries.lock().await;
-        match entries.map.get(key) {
-            Some(entry) if entry.fresh_until > now => Lookup::Fresh(entry.value.clone()),
-            Some(entry) if entry.expires_at > now => Lookup::Stale(entry.value.clone()),
-            Some(_) => {
-                entries.map.remove(key);
-                Lookup::Miss
+        let hit = {
+            let mut entries = self.entries.lock().await;
+            match entries.map.get(key) {
+                Some(entry) if entry.fresh_until > now => Some((true, Arc::clone(entry))),
+                Some(entry) if entry.expires_at > now => Some((false, Arc::clone(entry))),
+                Some(_) => {
+                    entries.map.remove(key);
+                    None
+                }
+                None => None,
             }
+        };
+        match hit {
+            Some((true, entry)) => Lookup::Fresh(entry.value.clone()),
+            Some((false, entry)) => Lookup::Stale(entry.value.clone()),
             None => Lookup::Miss,
         }
     }

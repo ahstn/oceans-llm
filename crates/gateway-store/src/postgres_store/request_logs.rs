@@ -78,19 +78,26 @@ fn push_request_log_from_where<'a>(
         push_cond(builder, &mut has_where, "request_logs.caller_env = ");
         builder.push_bind(env);
     }
-    if let (Some(tag_key), Some(tag_value)) = (query.tag_key.as_deref(), query.tag_value.as_deref())
-    {
-        push_cond(
-            builder,
-            &mut has_where,
-            "EXISTS (SELECT 1 FROM request_log_tags \
-             WHERE request_log_tags.request_log_id = request_logs.request_log_id \
-               AND request_log_tags.tag_key = ",
-        );
-        builder.push_bind(tag_key);
-        builder.push(" AND request_log_tags.tag_value = ");
-        builder.push_bind(tag_value);
-        builder.push(")");
+    match (query.tag_key.as_deref(), query.tag_value.as_deref()) {
+        (Some(tag_key), Some(tag_value)) => {
+            push_cond(
+                builder,
+                &mut has_where,
+                "EXISTS (SELECT 1 FROM request_log_tags \
+                 WHERE request_log_tags.request_log_id = request_logs.request_log_id \
+                   AND request_log_tags.tag_key = ",
+            );
+            builder.push_bind(tag_key);
+            builder.push(" AND request_log_tags.tag_value = ");
+            builder.push_bind(tag_value);
+            builder.push(")");
+        }
+        // Preserve parity with libSQL and the prior static SQL where a partial tag filter matches
+        // no rows (the HTTP handler rejects partial pairs with 400, but repository callers may pass one).
+        (Some(_), None) | (None, Some(_)) => {
+            push_cond(builder, &mut has_where, "FALSE");
+        }
+        (None, None) => {}
     }
     if let Some(search) = search {
         // C collation matches SQLite's ASCII-only lowercasing, independent of database locale.
@@ -436,7 +443,7 @@ impl RequestLogRepository for PostgresStore {
 
         let occurred_s = log.occurred_at.unix_timestamp();
         if rollups::might_be_behind_watermark(occurred_s, &self.max_rollup_watermark_s) {
-            rollups::reconcile_late_request_log_tx(&mut tx, occurred_s).await?;
+            rollups::apply_late_request_log_delta_tx(&mut tx, log).await?;
         }
 
         tx.commit().await.map_err(to_query_error)?;

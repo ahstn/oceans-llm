@@ -757,7 +757,30 @@ async fn postgres_observability_rollups_single_connection_late_writes_deletes_an
     assert!(!page2.total_capped);
     assert!(!page2.has_more);
 
+    // Verify partial tag filter (only tag_key or only tag_value) returns 0 rows, matching libSQL.
+    let partial_key_page = store
+        .list_request_logs(&gateway_core::RequestLogQuery {
+            tag_key: Some("env".to_string()),
+            tag_value: None,
+            ..Default::default()
+        })
+        .await
+        .expect("list partial tag_key");
+    assert_eq!(partial_key_page.total, 0);
+    assert!(partial_key_page.items.is_empty());
+    let partial_val_page = store
+        .list_request_logs(&gateway_core::RequestLogQuery {
+            tag_key: None,
+            tag_value: Some("prod".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("list partial tag_value");
+    assert_eq!(partial_val_page.total, 0);
+    assert!(partial_val_page.items.is_empty());
+
     // 1. Late-arriving usage + request log behind persisted watermarks (e.g. delayed batch).
+    // Uses O(1) additive delta upserts (no full-day raw scan) and must match a full rebuild.
     let (late_log, late_ledger) = insert_pair(
         "req-life-late",
         "opencode",
@@ -778,6 +801,22 @@ async fn postgres_observability_rollups_single_connection_late_writes_deletes_an
         .list_usage_daily_aggregates(window_start, window_end, None, None)
         .await
         .expect("daily after late insert");
+    let owners_after_late = store
+        .list_usage_owner_aggregates(window_start, window_end, None, None)
+        .await
+        .expect("owners after late insert");
+    let models_after_late = store
+        .list_usage_model_aggregates(window_start, window_end, None, None)
+        .await
+        .expect("models after late insert");
+    let leaders_after_late = store
+        .list_harness_usage_leaders(window_start, window_end, 10)
+        .await
+        .expect("leaders after late insert");
+    let user_daily_after_late = store
+        .list_user_harness_daily_usage(window_start, window_end, ada.user_id)
+        .await
+        .expect("user daily after late insert");
     let total_cost_nanos: i64 = daily_after_late
         .iter()
         .map(|row| row.priced_cost_usd.as_nanos())
@@ -787,15 +826,61 @@ async fn postgres_observability_rollups_single_connection_late_writes_deletes_an
         1_000_000 * 100_000,
         "late batch usage behind watermark must reconcile immediately into rollups"
     );
-    let leaders_after_late = store
-        .list_harness_usage_leaders(window_start, window_end, 10)
-        .await
-        .expect("leaders after late insert");
     assert!(
         leaders_after_late
             .iter()
             .any(|row| row.agent_harness_key == "opencode" && row.request_count == 1),
         "late request log behind watermark must reconcile immediately into harness rollups"
+    );
+
+    // Confirm O(1) late-write delta upserts match a full reset + rebuild identically.
+    store
+        .reset_observability_rollups()
+        .await
+        .expect("reset before rebuild comparison");
+    store
+        .refresh_observability_rollups(now)
+        .await
+        .expect("rebuild after late insert");
+    assert_debug_eq(
+        &daily_after_late,
+        &store
+            .list_usage_daily_aggregates(window_start, window_end, None, None)
+            .await
+            .expect("rebuilt daily"),
+        "late delta daily vs rebuilt",
+    );
+    assert_debug_eq(
+        &owners_after_late,
+        &store
+            .list_usage_owner_aggregates(window_start, window_end, None, None)
+            .await
+            .expect("rebuilt owners"),
+        "late delta owners vs rebuilt",
+    );
+    assert_debug_eq(
+        &models_after_late,
+        &store
+            .list_usage_model_aggregates(window_start, window_end, None, None)
+            .await
+            .expect("rebuilt models"),
+        "late delta models vs rebuilt",
+    );
+    assert_debug_eq(
+        &leaders_after_late,
+        &store
+            .list_harness_usage_leaders(window_start, window_end, 10)
+            .await
+            .expect("rebuilt leaders"),
+        "late delta harness leaders vs rebuilt",
+    );
+    assert_debug_eq(
+        &user_daily_after_late,
+        &store
+            .list_user_harness_daily_usage(window_start, window_end, ada.user_id)
+            .await
+            .expect("rebuilt user daily"),
+        "late delta user harness daily vs rebuilt",
     );
 
     // 2. Out-of-band request-log deletion invalidates harness + user-harness rollups.

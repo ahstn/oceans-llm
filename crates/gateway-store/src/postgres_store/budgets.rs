@@ -1011,7 +1011,7 @@ impl BudgetRepository for PostgresStore {
                 .rows_affected()
                 > 0;
             if inserted {
-                rollups::reconcile_late_usage_tx(&mut tx, occurred_s).await?;
+                rollups::apply_late_usage_delta_tx(&mut tx, event).await?;
             }
             tx.commit().await.map_err(to_query_error)?;
             Ok(inserted)

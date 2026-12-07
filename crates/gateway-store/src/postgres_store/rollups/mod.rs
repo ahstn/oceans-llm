@@ -29,7 +29,9 @@ pub(in crate::postgres_store) use usage_tokens::{
 };
 
 use super::*;
-use fold::{fold_chunk, refold_single_bucket};
+use fold::{
+    fold_chunk, refold_single_bucket, upsert_late_request_log_delta, upsert_late_usage_delta,
+};
 
 const ROLLUP_HARNESS_HOURLY: &str = "harness_usage_hourly";
 const ROLLUP_USAGE_HOURLY_OWNER: &str = "usage_hourly_owner";
@@ -233,23 +235,72 @@ pub(super) async fn reconcile_deleted_request_logs_tx(
     reconcile_rollups_for_timestamps_tx(tx, HARNESS_ROLLUP_KINDS, occurred_timestamps).await
 }
 
-/// Reconciles usage rollups for a single late-arriving event (e.g. a delayed batch completion
-/// whose provider `completed_at` precedes the current watermark) inside the insert transaction.
-pub(super) async fn reconcile_late_usage_tx(
+/// Applies a single late-arriving usage ledger row (e.g. a delayed batch completion whose
+/// provider `completed_at` precedes a persisted watermark) as O(1) additive delta upserts inside
+/// the insert transaction so late charges never trigger full-day raw scans on the write path.
+pub(super) async fn apply_late_usage_delta_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    occurred_s: i64,
+    event: &UsageLedgerRecord,
 ) -> Result<(), StoreError> {
     lock_rollup_writer(tx).await?;
-    reconcile_rollups_for_timestamps_tx(tx, USAGE_ROLLUP_KINDS, &[occurred_s]).await
+    let watermarks = read_watermarks_tx(
+        tx,
+        &[
+            ROLLUP_USAGE_HOURLY_OWNER,
+            ROLLUP_USAGE_HOURLY_MODEL,
+            ROLLUP_USAGE_DAILY,
+        ],
+    )
+    .await?;
+    let occurred_s = event.occurred_at.unix_timestamp();
+    let hour_bucket = occurred_s.div_euclid(HOUR_SECS) * HOUR_SECS;
+    let day_bucket = occurred_s.div_euclid(DAY_SECS) * DAY_SECS;
+    let apply_hourly_owner = watermarks
+        .get(ROLLUP_USAGE_HOURLY_OWNER)
+        .is_some_and(|&wm| wm > hour_bucket);
+    let apply_hourly_model = watermarks
+        .get(ROLLUP_USAGE_HOURLY_MODEL)
+        .is_some_and(|&wm| wm > hour_bucket);
+    let apply_daily = watermarks
+        .get(ROLLUP_USAGE_DAILY)
+        .is_some_and(|&wm| wm > day_bucket);
+    if apply_hourly_owner || apply_hourly_model || apply_daily {
+        upsert_late_usage_delta(
+            tx,
+            event,
+            apply_hourly_owner,
+            apply_hourly_model,
+            apply_daily,
+        )
+        .await?;
+    }
+    Ok(())
 }
 
-/// Reconciles harness rollups for a single late-arriving request log inside the insert transaction.
-pub(super) async fn reconcile_late_request_log_tx(
+/// Applies a single late-arriving request log as O(1) additive delta upserts inside the insert
+/// transaction whenever a harness rollup watermark already covers the row's bucket.
+pub(super) async fn apply_late_request_log_delta_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    occurred_s: i64,
+    log: &RequestLogRecord,
 ) -> Result<(), StoreError> {
     lock_rollup_writer(tx).await?;
-    reconcile_rollups_for_timestamps_tx(tx, HARNESS_ROLLUP_KINDS, &[occurred_s]).await
+    let watermarks =
+        read_watermarks_tx(tx, &[ROLLUP_HARNESS_HOURLY, ROLLUP_USER_HARNESS_DAILY]).await?;
+    let occurred_s = log.occurred_at.unix_timestamp();
+    let hour_bucket = occurred_s.div_euclid(HOUR_SECS) * HOUR_SECS;
+    let day_bucket = occurred_s.div_euclid(DAY_SECS) * DAY_SECS;
+    let apply_harness_hourly = watermarks
+        .get(ROLLUP_HARNESS_HOURLY)
+        .is_some_and(|&wm| wm > hour_bucket);
+    let apply_user_harness_daily = log.user_id.is_some()
+        && watermarks
+            .get(ROLLUP_USER_HARNESS_DAILY)
+            .is_some_and(|&wm| wm > day_bucket);
+    if apply_harness_hourly || apply_user_harness_daily {
+        upsert_late_request_log_delta(tx, log, apply_harness_hourly, apply_user_harness_daily)
+            .await?;
+    }
+    Ok(())
 }
 
 /// Reconciles harness rollups inside a retention-purge batch transaction after deleting the
