@@ -27,6 +27,8 @@ pub enum Command {
     Migrate(MigrateArgs),
     PurgeRequestLogs(PurgeRequestLogsArgs),
     RecomputeAgentAnalysis(RecomputeAgentAnalysisArgs),
+    /// Clear and rebuild Postgres observability rollup tables and watermarks (e.g. post-upgrade).
+    RebuildObservabilityRollups,
     BootstrapAdmin,
     SeedConfig,
     SeedLocalDemo,

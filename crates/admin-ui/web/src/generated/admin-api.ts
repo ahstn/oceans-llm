@@ -4834,6 +4834,8 @@ export interface components {
         };
         Envelope_RequestLogPageView: {
             data: {
+                /** @description True when at least one additional matching row exists beyond the current page. */
+                has_more: boolean;
                 items: components["schemas"]["RequestLogSummaryView"][];
                 /** Format: int32 */
                 page: number;
@@ -4841,6 +4843,8 @@ export interface components {
                 page_size: number;
                 /** Format: int64 */
                 total: number;
+                /** @description True when `total` is a lower-bound cap (e.g. `10,000+`) rather than an exact count. */
+                total_capped: boolean;
             };
             meta: components["schemas"]["ResponseMeta"];
         };
@@ -5807,6 +5811,8 @@ export interface components {
             user_agent_raw?: string | null;
         };
         RequestLogPageView: {
+            /** @description True when at least one additional matching row exists beyond the current page. */
+            has_more: boolean;
             items: components["schemas"]["RequestLogSummaryView"][];
             /** Format: int32 */
             page: number;
@@ -5814,6 +5820,8 @@ export interface components {
             page_size: number;
             /** Format: int64 */
             total: number;
+            /** @description True when `total` is a lower-bound cap (e.g. `10,000+`) rather than an exact count. */
+            total_capped: boolean;
         };
         /** @enum {string} */
         RequestLogPayloadCaptureModeView: "disabled" | "summary_only" | "redacted_payloads";

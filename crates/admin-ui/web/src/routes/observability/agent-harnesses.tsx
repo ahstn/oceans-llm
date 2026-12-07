@@ -11,15 +11,16 @@ export const Route = createFileRoute('/observability/agent-harnesses')({
     const attributionEnabled = (context.session?.capabilities.attribution_tabs ?? []).some(
       (tab) => tab !== 'concepts',
     )
-    // The report is not awaited: request activity renders at once and the attribution section
-    // streams in when it is ready. A failed report resolves to `null`, which the section shows.
+    const usage = await getObservabilityHarnessUsage({ data: { range: '7d' } })
+    // Start the attribution query only after request activity resolves so the two do not
+    // compete for database resources during the blocking loader, while still streaming the
+    // attribution section in without delaying initial render.
     const attribution = attributionEnabled
       ? getAttribution({ data: { days: 7, shape: 'harness' } }).then(
           (response) => response.data,
           () => null,
         )
       : null
-    const usage = await getObservabilityHarnessUsage({ data: { range: '7d' } })
     return { ...usage, attributionEnabled, attribution }
   },
   component: AgentHarnessesPage,

@@ -50,7 +50,7 @@ export const adminNavSections: AdminNavSection[] = [
     icon: SearchIcon,
     items: [
       // Self-scoped, so every signed-in user can open it.
-      { label: 'Profile', to: '/profile', icon: UserCircleIcon },
+      { label: 'Profile', to: '/profile', preload: false, icon: UserCircleIcon },
       {
         page: 'api_keys',
         requiredPage: 'api_keys',
@@ -170,6 +170,7 @@ export const adminNavSections: AdminNavSection[] = [
         requiredPage: 'mcp_invocations',
         label: 'MCP Invocations',
         to: '/observability/mcp-invocations',
+        preload: false,
         icon: McpServerIcon,
       },
       {
@@ -177,6 +178,7 @@ export const adminNavSections: AdminNavSection[] = [
         platformAdminOnly: true,
         label: 'Guardrails',
         to: '/observability/guardrails',
+        preload: false,
         icon: Notification03Icon,
       },
       // Gated on the platform-admin role alone, matching the audit log API.

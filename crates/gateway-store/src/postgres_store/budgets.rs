@@ -551,142 +551,14 @@ impl BudgetRepository for PostgresStore {
         owner_kind: Option<ApiKeyOwnerKind>,
         owner_user_id: Option<Uuid>,
     ) -> Result<Vec<SpendDailyAggregateRecord>, StoreError> {
-        let owner_user_filter = owner_user_id.map(|id| id.to_string());
-        let query = match owner_kind {
-            Some(ApiKeyOwnerKind::User) => {
-                r#"
-                SELECT
-                    (occurred_at / 86400) * 86400 AS day_start,
-                    COALESCE(SUM(CASE WHEN pricing_status IN ('priced', 'legacy_estimated')
-                        THEN computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos,
-                    SUM(CASE WHEN pricing_status IN ('priced', 'legacy_estimated') THEN 1 ELSE 0 END)::BIGINT
-                        AS priced_request_count,
-                    SUM(CASE WHEN pricing_status = 'unpriced' THEN 1 ELSE 0 END)::BIGINT
-                        AS unpriced_request_count,
-                    SUM(CASE WHEN pricing_status = 'usage_missing' THEN 1 ELSE 0 END)::BIGINT
-                        AS usage_missing_request_count,
-                    CASE WHEN COUNT(CASE WHEN prompt_tokens IS NOT NULL
-                           AND (uncached_input_tokens IS NULL
-                                OR cache_read_tokens IS NULL
-                                OR cache_write_tokens IS NULL) THEN 1 END) = 0
-                        THEN COALESCE(SUM(uncached_input_tokens), 0)::BIGINT END,
-                    CASE WHEN COUNT(CASE WHEN prompt_tokens IS NOT NULL
-                           AND (uncached_input_tokens IS NULL
-                                OR cache_read_tokens IS NULL
-                                OR cache_write_tokens IS NULL) THEN 1 END) = 0
-                        THEN COALESCE(SUM(cache_read_tokens), 0)::BIGINT END,
-                    CASE WHEN COUNT(CASE WHEN prompt_tokens IS NOT NULL
-                           AND (uncached_input_tokens IS NULL
-                                OR cache_read_tokens IS NULL
-                                OR cache_write_tokens IS NULL) THEN 1 END) = 0
-                        THEN COALESCE(SUM(cache_write_tokens), 0)::BIGINT END
-                FROM usage_cost_events
-                WHERE occurred_at >= $1
-                  AND occurred_at < $2
-                  AND user_id IS NOT NULL
-                  AND ($3 IS NULL OR user_id = $3)
-                GROUP BY day_start
-                ORDER BY day_start ASC
-                "#
-            }
-            Some(ApiKeyOwnerKind::ServiceAccount) => {
-                r#"
-                SELECT
-                    (occurred_at / 86400) * 86400 AS day_start,
-                    COALESCE(SUM(CASE WHEN pricing_status IN ('priced', 'legacy_estimated')
-                        THEN computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos,
-                    SUM(CASE WHEN pricing_status IN ('priced', 'legacy_estimated') THEN 1 ELSE 0 END)::BIGINT
-                        AS priced_request_count,
-                    SUM(CASE WHEN pricing_status = 'unpriced' THEN 1 ELSE 0 END)::BIGINT
-                        AS unpriced_request_count,
-                    SUM(CASE WHEN pricing_status = 'usage_missing' THEN 1 ELSE 0 END)::BIGINT
-                        AS usage_missing_request_count,
-                    CASE WHEN COUNT(CASE WHEN prompt_tokens IS NOT NULL
-                           AND (uncached_input_tokens IS NULL
-                                OR cache_read_tokens IS NULL
-                                OR cache_write_tokens IS NULL) THEN 1 END) = 0
-                        THEN COALESCE(SUM(uncached_input_tokens), 0)::BIGINT END,
-                    CASE WHEN COUNT(CASE WHEN prompt_tokens IS NOT NULL
-                           AND (uncached_input_tokens IS NULL
-                                OR cache_read_tokens IS NULL
-                                OR cache_write_tokens IS NULL) THEN 1 END) = 0
-                        THEN COALESCE(SUM(cache_read_tokens), 0)::BIGINT END,
-                    CASE WHEN COUNT(CASE WHEN prompt_tokens IS NOT NULL
-                           AND (uncached_input_tokens IS NULL
-                                OR cache_read_tokens IS NULL
-                                OR cache_write_tokens IS NULL) THEN 1 END) = 0
-                        THEN COALESCE(SUM(cache_write_tokens), 0)::BIGINT END
-                FROM usage_cost_events
-                WHERE occurred_at >= $1
-                  AND occurred_at < $2
-                  AND service_account_id IS NOT NULL
-                  AND ($3 IS NULL OR user_id = $3)
-                GROUP BY day_start
-                ORDER BY day_start ASC
-                "#
-            }
-            None => {
-                r#"
-                SELECT
-                    (occurred_at / 86400) * 86400 AS day_start,
-                    COALESCE(SUM(CASE WHEN pricing_status IN ('priced', 'legacy_estimated')
-                        THEN computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos,
-                    SUM(CASE WHEN pricing_status IN ('priced', 'legacy_estimated') THEN 1 ELSE 0 END)::BIGINT
-                        AS priced_request_count,
-                    SUM(CASE WHEN pricing_status = 'unpriced' THEN 1 ELSE 0 END)::BIGINT
-                        AS unpriced_request_count,
-                    SUM(CASE WHEN pricing_status = 'usage_missing' THEN 1 ELSE 0 END)::BIGINT
-                        AS usage_missing_request_count,
-                    CASE WHEN COUNT(CASE WHEN prompt_tokens IS NOT NULL
-                           AND (uncached_input_tokens IS NULL
-                                OR cache_read_tokens IS NULL
-                                OR cache_write_tokens IS NULL) THEN 1 END) = 0
-                        THEN COALESCE(SUM(uncached_input_tokens), 0)::BIGINT END,
-                    CASE WHEN COUNT(CASE WHEN prompt_tokens IS NOT NULL
-                           AND (uncached_input_tokens IS NULL
-                                OR cache_read_tokens IS NULL
-                                OR cache_write_tokens IS NULL) THEN 1 END) = 0
-                        THEN COALESCE(SUM(cache_read_tokens), 0)::BIGINT END,
-                    CASE WHEN COUNT(CASE WHEN prompt_tokens IS NOT NULL
-                           AND (uncached_input_tokens IS NULL
-                                OR cache_read_tokens IS NULL
-                                OR cache_write_tokens IS NULL) THEN 1 END) = 0
-                        THEN COALESCE(SUM(cache_write_tokens), 0)::BIGINT END
-                FROM usage_cost_events
-                WHERE occurred_at >= $1
-                  AND occurred_at < $2
-                  AND ($3 IS NULL OR user_id = $3)
-                GROUP BY day_start
-                ORDER BY day_start ASC
-                "#
-            }
-        };
-
-        let rows = sqlx::query(query)
-            .bind(window_start.unix_timestamp())
-            .bind(window_end.unix_timestamp())
-            .bind(owner_user_filter)
-            .fetch_all(&self.pool)
-            .await
-            .map_err(to_query_error)?;
-
-        let mut output = Vec::with_capacity(rows.len());
-        for row in rows {
-            let day_start: i64 = row.try_get(0).map_err(to_query_error)?;
-            output.push(SpendDailyAggregateRecord {
-                day_start: unix_to_datetime(day_start)?,
-                priced_cost_usd: Money9::from_nanos(
-                    row.try_get::<i64, _>(1).map_err(to_query_error)?,
-                ),
-                priced_request_count: row.try_get(2).map_err(to_query_error)?,
-                unpriced_request_count: row.try_get(3).map_err(to_query_error)?,
-                usage_missing_request_count: row.try_get(4).map_err(to_query_error)?,
-                uncached_input_tokens: row.try_get(5).map_err(to_query_error)?,
-                cache_read_tokens: row.try_get(6).map_err(to_query_error)?,
-                cache_write_tokens: row.try_get(7).map_err(to_query_error)?,
-            });
-        }
-        Ok(output)
+        rollups::list_usage_daily_aggregates(
+            &self.pool,
+            window_start,
+            window_end,
+            owner_kind,
+            owner_user_id,
+        )
+        .await
     }
 
     async fn list_usage_owner_aggregates(
@@ -696,132 +568,14 @@ impl BudgetRepository for PostgresStore {
         owner_kind: Option<ApiKeyOwnerKind>,
         owner_user_id: Option<Uuid>,
     ) -> Result<Vec<SpendOwnerAggregateRecord>, StoreError> {
-        let owner_user_filter = owner_user_id.map(|id| id.to_string());
-        let query = match owner_kind {
-            Some(ApiKeyOwnerKind::User) => {
-                r#"
-                SELECT
-                    'user' AS owner_kind,
-                    u.user_id AS owner_id,
-                    users.name AS owner_name,
-                    COALESCE(SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated')
-                        THEN u.computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos,
-                    SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated') THEN 1 ELSE 0 END)::BIGINT
-                        AS priced_request_count,
-                    SUM(CASE WHEN u.pricing_status = 'unpriced' THEN 1 ELSE 0 END)::BIGINT
-                        AS unpriced_request_count,
-                    SUM(CASE WHEN u.pricing_status = 'usage_missing' THEN 1 ELSE 0 END)::BIGINT
-                        AS usage_missing_request_count
-                FROM usage_cost_events u
-                INNER JOIN users ON users.user_id = u.user_id
-                WHERE u.occurred_at >= $1
-                  AND u.occurred_at < $2
-                  AND u.user_id IS NOT NULL
-                  AND ($3 IS NULL OR u.user_id = $3)
-                GROUP BY u.user_id, users.name
-                ORDER BY priced_cost_nanos DESC, owner_name ASC
-                "#
-            }
-            Some(ApiKeyOwnerKind::ServiceAccount) => {
-                r#"
-                SELECT
-                    'service_account' AS owner_kind,
-                    u.service_account_id AS owner_id,
-                    service_accounts.service_account_name AS owner_name,
-                    COALESCE(SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated')
-                        THEN u.computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos,
-                    SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated') THEN 1 ELSE 0 END)::BIGINT
-                        AS priced_request_count,
-                    SUM(CASE WHEN u.pricing_status = 'unpriced' THEN 1 ELSE 0 END)::BIGINT
-                        AS unpriced_request_count,
-                    SUM(CASE WHEN u.pricing_status = 'usage_missing' THEN 1 ELSE 0 END)::BIGINT
-                        AS usage_missing_request_count
-                FROM usage_cost_events u
-                INNER JOIN service_accounts ON service_accounts.service_account_id = u.service_account_id
-                WHERE u.occurred_at >= $1
-                  AND u.occurred_at < $2
-                  AND u.service_account_id IS NOT NULL
-                  AND ($3 IS NULL OR u.user_id = $3)
-                GROUP BY u.service_account_id, service_accounts.service_account_name
-                ORDER BY priced_cost_nanos DESC, owner_name ASC
-                "#
-            }
-            None => {
-                r#"
-                SELECT * FROM (
-                    SELECT
-                        'user' AS owner_kind,
-                        u.user_id AS owner_id,
-                        users.name AS owner_name,
-                        COALESCE(SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated')
-                            THEN u.computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos,
-                        SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated') THEN 1 ELSE 0 END)::BIGINT
-                            AS priced_request_count,
-                        SUM(CASE WHEN u.pricing_status = 'unpriced' THEN 1 ELSE 0 END)::BIGINT
-                            AS unpriced_request_count,
-                        SUM(CASE WHEN u.pricing_status = 'usage_missing' THEN 1 ELSE 0 END)::BIGINT
-                            AS usage_missing_request_count
-                    FROM usage_cost_events u
-                    INNER JOIN users ON users.user_id = u.user_id
-                    WHERE u.occurred_at >= $1
-                      AND u.occurred_at < $2
-                      AND u.user_id IS NOT NULL
-                      AND ($3 IS NULL OR u.user_id = $3)
-                    GROUP BY u.user_id, users.name
-                    UNION ALL
-                    SELECT
-                        'service_account' AS owner_kind,
-                        u.service_account_id AS owner_id,
-                        service_accounts.service_account_name AS owner_name,
-                        COALESCE(SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated')
-                            THEN u.computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos,
-                        SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated') THEN 1 ELSE 0 END)::BIGINT
-                            AS priced_request_count,
-                        SUM(CASE WHEN u.pricing_status = 'unpriced' THEN 1 ELSE 0 END)::BIGINT
-                            AS unpriced_request_count,
-                        SUM(CASE WHEN u.pricing_status = 'usage_missing' THEN 1 ELSE 0 END)::BIGINT
-                            AS usage_missing_request_count
-                    FROM usage_cost_events u
-                    INNER JOIN service_accounts ON service_accounts.service_account_id = u.service_account_id
-                    WHERE u.occurred_at >= $1
-                      AND u.occurred_at < $2
-                      AND u.service_account_id IS NOT NULL
-                      AND ($3 IS NULL OR u.user_id = $3)
-                    GROUP BY u.service_account_id, service_accounts.service_account_name
-                ) owner_rollup
-                ORDER BY priced_cost_nanos DESC, owner_name ASC
-                "#
-            }
-        };
-
-        let rows = sqlx::query(query)
-            .bind(window_start.unix_timestamp())
-            .bind(window_end.unix_timestamp())
-            .bind(owner_user_filter)
-            .fetch_all(&self.pool)
-            .await
-            .map_err(to_query_error)?;
-
-        let mut output = Vec::with_capacity(rows.len());
-        for row in rows {
-            let owner_kind: String = row.try_get(0).map_err(to_query_error)?;
-            let owner_id: String = row.try_get(1).map_err(to_query_error)?;
-            output.push(SpendOwnerAggregateRecord {
-                owner_kind: ApiKeyOwnerKind::from_db(&owner_kind).ok_or_else(|| {
-                    StoreError::Serialization(format!("unknown owner kind `{owner_kind}`"))
-                })?,
-                owner_id: parse_uuid(&owner_id)?,
-                owner_name: row.try_get(2).map_err(to_query_error)?,
-                priced_cost_usd: Money9::from_nanos(
-                    row.try_get::<i64, _>(3).map_err(to_query_error)?,
-                )
-                .round_half_up_to_money4(),
-                priced_request_count: row.try_get(4).map_err(to_query_error)?,
-                unpriced_request_count: row.try_get(5).map_err(to_query_error)?,
-                usage_missing_request_count: row.try_get(6).map_err(to_query_error)?,
-            });
-        }
-        Ok(output)
+        rollups::list_usage_owner_aggregates(
+            &self.pool,
+            window_start,
+            window_end,
+            owner_kind,
+            owner_user_id,
+        )
+        .await
     }
 
     async fn list_usage_model_aggregates(
@@ -831,97 +585,14 @@ impl BudgetRepository for PostgresStore {
         owner_kind: Option<ApiKeyOwnerKind>,
         owner_user_id: Option<Uuid>,
     ) -> Result<Vec<SpendModelAggregateRecord>, StoreError> {
-        let owner_user_filter = owner_user_id.map(|id| id.to_string());
-        let query = match owner_kind {
-            Some(ApiKeyOwnerKind::User) => {
-                r#"
-                SELECT
-                    COALESCE(g.model_key, u.upstream_model) AS model_key,
-                    COALESCE(SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated')
-                        THEN u.computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos,
-                    SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated') THEN 1 ELSE 0 END)::BIGINT
-                        AS priced_request_count,
-                    SUM(CASE WHEN u.pricing_status = 'unpriced' THEN 1 ELSE 0 END)::BIGINT
-                        AS unpriced_request_count,
-                    SUM(CASE WHEN u.pricing_status = 'usage_missing' THEN 1 ELSE 0 END)::BIGINT
-                        AS usage_missing_request_count
-                FROM usage_cost_events u
-                LEFT JOIN gateway_models g ON g.id = u.model_id
-                WHERE u.occurred_at >= $1
-                  AND u.occurred_at < $2
-                  AND u.user_id IS NOT NULL
-                  AND ($3 IS NULL OR u.user_id = $3)
-                GROUP BY COALESCE(g.model_key, u.upstream_model)
-                ORDER BY priced_cost_nanos DESC, model_key ASC
-                "#
-            }
-            Some(ApiKeyOwnerKind::ServiceAccount) => {
-                r#"
-                SELECT
-                    COALESCE(g.model_key, u.upstream_model) AS model_key,
-                    COALESCE(SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated')
-                        THEN u.computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos,
-                    SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated') THEN 1 ELSE 0 END)::BIGINT
-                        AS priced_request_count,
-                    SUM(CASE WHEN u.pricing_status = 'unpriced' THEN 1 ELSE 0 END)::BIGINT
-                        AS unpriced_request_count,
-                    SUM(CASE WHEN u.pricing_status = 'usage_missing' THEN 1 ELSE 0 END)::BIGINT
-                        AS usage_missing_request_count
-                FROM usage_cost_events u
-                LEFT JOIN gateway_models g ON g.id = u.model_id
-                WHERE u.occurred_at >= $1
-                  AND u.occurred_at < $2
-                  AND u.service_account_id IS NOT NULL
-                  AND ($3 IS NULL OR u.user_id = $3)
-                GROUP BY COALESCE(g.model_key, u.upstream_model)
-                ORDER BY priced_cost_nanos DESC, model_key ASC
-                "#
-            }
-            None => {
-                r#"
-                SELECT
-                    COALESCE(g.model_key, u.upstream_model) AS model_key,
-                    COALESCE(SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated')
-                        THEN u.computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos,
-                    SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated') THEN 1 ELSE 0 END)::BIGINT
-                        AS priced_request_count,
-                    SUM(CASE WHEN u.pricing_status = 'unpriced' THEN 1 ELSE 0 END)::BIGINT
-                        AS unpriced_request_count,
-                    SUM(CASE WHEN u.pricing_status = 'usage_missing' THEN 1 ELSE 0 END)::BIGINT
-                        AS usage_missing_request_count
-                FROM usage_cost_events u
-                LEFT JOIN gateway_models g ON g.id = u.model_id
-                WHERE u.occurred_at >= $1
-                  AND u.occurred_at < $2
-                  AND ($3 IS NULL OR u.user_id = $3)
-                GROUP BY COALESCE(g.model_key, u.upstream_model)
-                ORDER BY priced_cost_nanos DESC, model_key ASC
-                "#
-            }
-        };
-
-        let rows = sqlx::query(query)
-            .bind(window_start.unix_timestamp())
-            .bind(window_end.unix_timestamp())
-            .bind(owner_user_filter)
-            .fetch_all(&self.pool)
-            .await
-            .map_err(to_query_error)?;
-
-        let mut output = Vec::with_capacity(rows.len());
-        for row in rows {
-            output.push(SpendModelAggregateRecord {
-                model_key: row.try_get(0).map_err(to_query_error)?,
-                priced_cost_usd: Money9::from_nanos(
-                    row.try_get::<i64, _>(1).map_err(to_query_error)?,
-                )
-                .round_half_up_to_money4(),
-                priced_request_count: row.try_get(2).map_err(to_query_error)?,
-                unpriced_request_count: row.try_get(3).map_err(to_query_error)?,
-                usage_missing_request_count: row.try_get(4).map_err(to_query_error)?,
-            });
-        }
-        Ok(output)
+        rollups::list_usage_model_aggregates(
+            &self.pool,
+            window_start,
+            window_end,
+            owner_kind,
+            owner_user_id,
+        )
+        .await
     }
 
     async fn list_usage_owner_token_daily_aggregates(
@@ -931,77 +602,14 @@ impl BudgetRepository for PostgresStore {
         owner_kind: Option<ApiKeyOwnerKind>,
         owner_user_id: Option<Uuid>,
     ) -> Result<Vec<SpendOwnerTokenDailyRecord>, StoreError> {
-        let owner_kind_filter = owner_kind.map(|kind| kind.as_str().to_string());
-        let owner_user_filter = owner_user_id.map(|id| id.to_string());
-        let rows = sqlx::query(
-            r#"
-            SELECT * FROM (
-                SELECT
-                    ((u.occurred_at / 86400) * 86400)::BIGINT AS day_start,
-                    'user' AS owner_kind,
-                    u.user_id::TEXT AS owner_id,
-                    users.name AS owner_name,
-                    COUNT(*)::BIGINT,
-                    COALESCE(SUM(u.prompt_tokens), 0)::BIGINT,
-                    COALESCE(SUM(u.completion_tokens), 0)::BIGINT,
-                    COALESCE(SUM(u.uncached_input_tokens), 0)::BIGINT,
-                    COALESCE(SUM(u.cache_read_tokens), 0)::BIGINT,
-                    COALESCE(SUM(u.cache_write_tokens), 0)::BIGINT
-                FROM usage_cost_events u
-                INNER JOIN users ON users.user_id = u.user_id
-                WHERE u.occurred_at >= $1
-                  AND u.occurred_at < $2
-                  AND ($3::TEXT IS NULL OR $3::TEXT = 'user')
-                  AND ($4::TEXT IS NULL OR u.user_id = $4)
-                GROUP BY day_start, u.user_id, users.name
-                UNION ALL
-                SELECT
-                    ((u.occurred_at / 86400) * 86400)::BIGINT AS day_start,
-                    'service_account' AS owner_kind,
-                    u.service_account_id::TEXT AS owner_id,
-                    service_accounts.service_account_name AS owner_name,
-                    COUNT(*)::BIGINT,
-                    COALESCE(SUM(u.prompt_tokens), 0)::BIGINT,
-                    COALESCE(SUM(u.completion_tokens), 0)::BIGINT,
-                    COALESCE(SUM(u.uncached_input_tokens), 0)::BIGINT,
-                    COALESCE(SUM(u.cache_read_tokens), 0)::BIGINT,
-                    COALESCE(SUM(u.cache_write_tokens), 0)::BIGINT
-                FROM usage_cost_events u
-                INNER JOIN service_accounts
-                    ON service_accounts.service_account_id = u.service_account_id
-                WHERE u.occurred_at >= $1
-                  AND u.occurred_at < $2
-                  AND ($3::TEXT IS NULL OR $3::TEXT = 'service_account')
-                  AND ($4::TEXT IS NULL OR u.user_id = $4)
-                GROUP BY day_start, u.service_account_id, service_accounts.service_account_name
-            ) owner_token_rollup
-            ORDER BY day_start ASC, owner_kind ASC, owner_id ASC
-            "#,
+        rollups::list_usage_owner_token_daily_aggregates(
+            &self.pool,
+            window_start,
+            window_end,
+            owner_kind,
+            owner_user_id,
         )
-        .bind(window_start.unix_timestamp())
-        .bind(window_end.unix_timestamp())
-        .bind(owner_kind_filter)
-        .bind(owner_user_filter)
-        .fetch_all(&self.pool)
         .await
-        .map_err(to_query_error)?;
-
-        let mut output = Vec::with_capacity(rows.len());
-        for row in rows {
-            let day_start: i64 = row.try_get(0).map_err(to_query_error)?;
-            let owner_kind: String = row.try_get(1).map_err(to_query_error)?;
-            let owner_id: String = row.try_get(2).map_err(to_query_error)?;
-            output.push(SpendOwnerTokenDailyRecord {
-                day_start: unix_to_datetime(day_start)?,
-                owner_kind: ApiKeyOwnerKind::from_db(&owner_kind).ok_or_else(|| {
-                    StoreError::Serialization(format!("unknown owner kind `{owner_kind}`"))
-                })?,
-                owner_id: parse_uuid(&owner_id)?,
-                owner_name: row.try_get(3).map_err(to_query_error)?,
-                tokens: token_usage_buckets_from_row(&row, 4)?,
-            });
-        }
-        Ok(output)
     }
 
     async fn list_usage_model_token_daily_aggregates(
@@ -1011,51 +619,14 @@ impl BudgetRepository for PostgresStore {
         owner_kind: Option<ApiKeyOwnerKind>,
         owner_user_id: Option<Uuid>,
     ) -> Result<Vec<SpendModelTokenDailyRecord>, StoreError> {
-        let owner_kind_filter = owner_kind.map(|kind| kind.as_str().to_string());
-        let owner_user_filter = owner_user_id.map(|id| id.to_string());
-        let rows = sqlx::query(
-            r#"
-            SELECT
-                ((u.occurred_at / 86400) * 86400)::BIGINT AS day_start,
-                COALESCE(g.model_key, u.upstream_model) AS model_key,
-                COUNT(*)::BIGINT,
-                COALESCE(SUM(u.prompt_tokens), 0)::BIGINT,
-                COALESCE(SUM(u.completion_tokens), 0)::BIGINT,
-                COALESCE(SUM(u.uncached_input_tokens), 0)::BIGINT,
-                COALESCE(SUM(u.cache_read_tokens), 0)::BIGINT,
-                COALESCE(SUM(u.cache_write_tokens), 0)::BIGINT
-            FROM usage_cost_events u
-            LEFT JOIN gateway_models g ON g.id = u.model_id
-            WHERE u.occurred_at >= $1
-              AND u.occurred_at < $2
-              AND (
-                $3::TEXT IS NULL
-                OR ($3::TEXT = 'user' AND u.user_id IS NOT NULL)
-                OR ($3::TEXT = 'service_account' AND u.service_account_id IS NOT NULL)
-              )
-              AND ($4::TEXT IS NULL OR u.user_id = $4)
-            GROUP BY day_start, COALESCE(g.model_key, u.upstream_model)
-            ORDER BY day_start ASC, model_key ASC
-            "#,
+        rollups::list_usage_model_token_daily_aggregates(
+            &self.pool,
+            window_start,
+            window_end,
+            owner_kind,
+            owner_user_id,
         )
-        .bind(window_start.unix_timestamp())
-        .bind(window_end.unix_timestamp())
-        .bind(owner_kind_filter)
-        .bind(owner_user_filter)
-        .fetch_all(&self.pool)
         .await
-        .map_err(to_query_error)?;
-
-        let mut output = Vec::with_capacity(rows.len());
-        for row in rows {
-            let day_start: i64 = row.try_get(0).map_err(to_query_error)?;
-            output.push(SpendModelTokenDailyRecord {
-                day_start: unix_to_datetime(day_start)?,
-                model_key: row.try_get(1).map_err(to_query_error)?,
-                tokens: token_usage_buckets_from_row(&row, 2)?,
-            });
-        }
-        Ok(output)
     }
 
     async fn get_cache_usage_aggregate(
@@ -1310,153 +881,7 @@ impl BudgetRepository for PostgresStore {
         window_end: OffsetDateTime,
         limit: u32,
     ) -> Result<Vec<UsageLeaderboardUserRecord>, StoreError> {
-        let rows = sqlx::query(
-            r#"
-            WITH user_totals AS (
-                SELECT
-                    u.user_id AS user_id,
-                    users.name AS user_name,
-                    COALESCE(SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated')
-                        THEN u.computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos,
-                    COUNT(*)::BIGINT AS total_request_count
-                FROM usage_cost_events u
-                INNER JOIN users ON users.user_id = u.user_id
-                WHERE u.occurred_at >= $1
-                  AND u.occurred_at < $2
-                  AND u.user_id IS NOT NULL
-                GROUP BY u.user_id, users.name
-            ),
-            limited_users AS (
-                SELECT *
-                FROM user_totals
-                ORDER BY
-                    priced_cost_nanos DESC,
-                    total_request_count DESC,
-                    user_name ASC,
-                    user_id ASC
-                LIMIT $3
-            ),
-            model_totals AS (
-                SELECT
-                    u.user_id AS user_id,
-                    COALESCE(g.model_key, u.upstream_model) AS model_key,
-                    COUNT(*)::BIGINT AS request_count,
-                    COALESCE(SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated')
-                        THEN u.computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos
-                FROM usage_cost_events u
-                LEFT JOIN gateway_models g ON g.id = u.model_id
-                WHERE u.occurred_at >= $1
-                  AND u.occurred_at < $2
-                  AND u.user_id IS NOT NULL
-                GROUP BY u.user_id, COALESCE(g.model_key, u.upstream_model)
-            ),
-            ranked_models AS (
-                SELECT
-                    user_id,
-                    model_key,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY user_id
-                        ORDER BY request_count DESC, priced_cost_nanos DESC, model_key ASC
-                    ) AS model_rank
-                FROM model_totals
-            ),
-            harness_totals AS (
-                SELECT
-                    request_logs.user_id,
-                    request_logs.agent_harness_key,
-                    MIN(request_logs.agent_harness_label) AS agent_harness_label,
-                    COUNT(*)::BIGINT AS request_count
-                FROM request_logs
-                INNER JOIN limited_users ON limited_users.user_id = request_logs.user_id
-                WHERE request_logs.occurred_at >= $1
-                  AND request_logs.occurred_at < $2
-                GROUP BY request_logs.user_id, request_logs.agent_harness_key
-            ),
-            ranked_harnesses AS (
-                SELECT
-                    user_id,
-                    agent_harness_key,
-                    agent_harness_label,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY user_id
-                        ORDER BY request_count DESC, agent_harness_label ASC, agent_harness_key ASC
-                    ) AS harness_rank
-                FROM harness_totals
-            ),
-            tool_totals AS (
-                SELECT
-                    user_id,
-                    AVG(referenced_mcp_server_count)::DOUBLE PRECISION AS avg_referenced_mcp_server_count,
-                    AVG(exposed_tool_count)::DOUBLE PRECISION AS avg_exposed_tool_count,
-                    AVG(invoked_tool_count)::DOUBLE PRECISION AS avg_invoked_tool_count,
-                    AVG(filtered_tool_count)::DOUBLE PRECISION AS avg_filtered_tool_count
-                FROM request_logs
-                WHERE occurred_at >= $1
-                  AND occurred_at < $2
-                  AND user_id IS NOT NULL
-                GROUP BY user_id
-            )
-            SELECT
-                limited_users.user_id,
-                limited_users.user_name,
-                limited_users.priced_cost_nanos,
-                limited_users.total_request_count,
-                ranked_models.model_key,
-                ranked_harnesses.agent_harness_key,
-                ranked_harnesses.agent_harness_label,
-                tool_totals.avg_referenced_mcp_server_count,
-                tool_totals.avg_exposed_tool_count,
-                tool_totals.avg_invoked_tool_count,
-                tool_totals.avg_filtered_tool_count
-            FROM limited_users
-            LEFT JOIN ranked_models
-                ON ranked_models.user_id = limited_users.user_id
-               AND ranked_models.model_rank = 1
-            LEFT JOIN ranked_harnesses
-                ON ranked_harnesses.user_id = limited_users.user_id
-               AND ranked_harnesses.harness_rank = 1
-            LEFT JOIN tool_totals
-                ON tool_totals.user_id = limited_users.user_id
-            ORDER BY
-                limited_users.priced_cost_nanos DESC,
-                limited_users.total_request_count DESC,
-                limited_users.user_name ASC,
-                limited_users.user_id ASC
-            "#,
-        )
-        .bind(window_start.unix_timestamp())
-        .bind(window_end.unix_timestamp())
-        .bind(i64::from(limit))
-        .fetch_all(&self.pool)
-        .await
-        .map_err(to_query_error)?;
-
-        let mut output = Vec::with_capacity(rows.len());
-        for row in rows {
-            let harness_key: Option<String> = row.try_get(5).map_err(to_query_error)?;
-            let harness_label: Option<String> = row.try_get(6).map_err(to_query_error)?;
-            output.push(UsageLeaderboardUserRecord {
-                user_id: parse_uuid(&row.try_get::<String, _>(0).map_err(to_query_error)?)?,
-                user_name: row.try_get(1).map_err(to_query_error)?,
-                priced_cost_usd: Money9::from_nanos(
-                    row.try_get::<i64, _>(2).map_err(to_query_error)?,
-                )
-                .round_half_up_to_money4(),
-                total_request_count: row.try_get(3).map_err(to_query_error)?,
-                top_model_key: row.try_get(4).map_err(to_query_error)?,
-                most_used_harness: harness_key
-                    .zip(harness_label)
-                    .map(|(key, label)| UsageLeaderboardHarnessRecord { key, label }),
-                tool_cardinality_averages: gateway_core::RequestToolCardinalityAverages {
-                    referenced_mcp_server_count: row.try_get(7).map_err(to_query_error)?,
-                    exposed_tool_count: row.try_get(8).map_err(to_query_error)?,
-                    invoked_tool_count: row.try_get(9).map_err(to_query_error)?,
-                    filtered_tool_count: row.try_get(10).map_err(to_query_error)?,
-                },
-            });
-        }
-
-        Ok(output)
+        rollups::list_usage_user_leaderboard(&self.pool, window_start, window_end, limit).await
     }
 
     async fn list_usage_user_bucket_aggregates(
@@ -1466,54 +891,14 @@ impl BudgetRepository for PostgresStore {
         bucket_hours: u8,
         user_ids: &[Uuid],
     ) -> Result<Vec<UsageLeaderboardBucketRecord>, StoreError> {
-        if user_ids.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        let bucket_seconds = i64::from(bucket_hours) * 60 * 60;
-        let user_ids_json =
-            serde_json::to_string(&user_ids.iter().map(Uuid::to_string).collect::<Vec<_>>())
-                .map_err(|error| StoreError::Serialization(error.to_string()))?;
-
-        let rows = sqlx::query(
-            r#"
-            WITH selected_users AS (
-                SELECT jsonb_array_elements_text($4::jsonb) AS user_id
-            )
-            SELECT
-                u.user_id,
-                (u.occurred_at / $3) * $3 AS bucket_start,
-                COALESCE(SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated')
-                    THEN u.computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos
-            FROM usage_cost_events u
-            INNER JOIN selected_users ON selected_users.user_id = u.user_id
-            WHERE u.occurred_at >= $1
-              AND u.occurred_at < $2
-            GROUP BY u.user_id, bucket_start
-            ORDER BY bucket_start ASC, u.user_id ASC
-            "#,
+        rollups::list_usage_user_bucket_aggregates(
+            &self.pool,
+            window_start,
+            window_end,
+            bucket_hours,
+            user_ids,
         )
-        .bind(window_start.unix_timestamp())
-        .bind(window_end.unix_timestamp())
-        .bind(bucket_seconds)
-        .bind(user_ids_json)
-        .fetch_all(&self.pool)
         .await
-        .map_err(to_query_error)?;
-
-        let mut output = Vec::with_capacity(rows.len());
-        for row in rows {
-            output.push(UsageLeaderboardBucketRecord {
-                user_id: parse_uuid(&row.try_get::<String, _>(0).map_err(to_query_error)?)?,
-                bucket_start: unix_to_datetime(row.try_get::<i64, _>(1).map_err(to_query_error)?)?,
-                priced_cost_usd: Money9::from_nanos(
-                    row.try_get::<i64, _>(2).map_err(to_query_error)?,
-                )
-                .round_half_up_to_money4(),
-            });
-        }
-
-        Ok(output)
     }
 
     async fn insert_usage_ledger_if_absent(
@@ -1521,7 +906,8 @@ impl BudgetRepository for PostgresStore {
         event: &UsageLedgerRecord,
     ) -> Result<bool, StoreError> {
         let provider_usage_json = crate::shared::serialize_json(&event.provider_usage)?;
-        let result = sqlx::query(
+        let occurred_s = event.occurred_at.unix_timestamp();
+        let query = sqlx::query(
             r#"
             INSERT INTO usage_cost_events (
                 usage_event_id, request_id, ownership_scope_key, api_key_id, user_id,
@@ -1596,7 +982,7 @@ impl BudgetRepository for PostgresStore {
                 .map(Money4::as_scaled_i64),
         )
         .bind(event.computed_cost_usd.as_nanos())
-        .bind(event.occurred_at.unix_timestamp())
+        .bind(occurred_s)
         .bind(event.uncached_input_tokens)
         .bind(event.cache_read_tokens)
         .bind(event.cache_write_tokens)
@@ -1614,12 +1000,25 @@ impl BudgetRepository for PostgresStore {
             event
                 .cache_write_1h_cost_per_million_tokens
                 .map(Money4::as_scaled_i64),
-        )
-        .execute(&self.pool)
-        .await
-        .map_err(to_query_error)?;
+        );
 
-        Ok(result.rows_affected() > 0)
+        if rollups::might_be_behind_watermark(occurred_s, &self.max_rollup_watermark_s) {
+            let mut tx = self.pool.begin().await.map_err(to_query_error)?;
+            let inserted = query
+                .execute(&mut *tx)
+                .await
+                .map_err(to_query_error)?
+                .rows_affected()
+                > 0;
+            if inserted {
+                rollups::apply_late_usage_delta_tx(&mut tx, event).await?;
+            }
+            tx.commit().await.map_err(to_query_error)?;
+            Ok(inserted)
+        } else {
+            let result = query.execute(&self.pool).await.map_err(to_query_error)?;
+            Ok(result.rows_affected() > 0)
+        }
     }
 
     async fn delete_usage_ledger_events_by_request_ids(
@@ -1630,14 +1029,35 @@ impl BudgetRepository for PostgresStore {
             return Ok(0);
         }
 
-        let deleted = sqlx::query("DELETE FROM usage_cost_events WHERE request_id = ANY($1)")
-            .bind(request_ids)
-            .execute(&self.pool)
-            .await
-            .map_err(to_query_error)?
-            .rows_affected();
+        let mut tx = self.pool.begin().await.map_err(to_write_error)?;
+        rollups::lock_rollup_writer(&mut tx).await?;
+        let row = sqlx::query(
+            r#"
+            WITH deleted AS (
+                DELETE FROM usage_cost_events
+                WHERE request_id = ANY($1)
+                RETURNING occurred_at
+            )
+            SELECT COUNT(*)::BIGINT,
+                   COALESCE(
+                       ARRAY_AGG(DISTINCT ((occurred_at / 3600) * 3600)::BIGINT),
+                       ARRAY[]::BIGINT[]
+                   )
+            FROM deleted
+            "#,
+        )
+        .bind(request_ids)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(to_query_error)?;
+        let deleted: i64 = row.try_get(0).map_err(to_query_error)?;
+        let affected_hours: Vec<i64> = row.try_get(1).map_err(to_query_error)?;
+        if deleted > 0 {
+            rollups::reconcile_deleted_usage_tx(&mut tx, &affected_hours).await?;
+        }
+        tx.commit().await.map_err(to_write_error)?;
 
-        Ok(deleted)
+        Ok(u64::try_from(deleted.max(0)).unwrap_or(u64::MAX))
     }
 }
 
@@ -1693,21 +1113,6 @@ async fn sum_usage_cost_for_budget_scope(
     Ok(Money9::from_nanos(
         row.try_get::<i64, _>(0).map_err(to_query_error)?,
     ))
-}
-
-/// Reads the six token columns emitted by the spend token-series queries, starting at `offset`.
-fn token_usage_buckets_from_row(
-    row: &PgRow,
-    offset: usize,
-) -> Result<TokenUsageBuckets, StoreError> {
-    Ok(TokenUsageBuckets {
-        request_count: row.try_get(offset).map_err(to_query_error)?,
-        input_tokens: row.try_get(offset + 1).map_err(to_query_error)?,
-        output_tokens: row.try_get(offset + 2).map_err(to_query_error)?,
-        uncached_input_tokens: row.try_get(offset + 3).map_err(to_query_error)?,
-        cache_read_tokens: row.try_get(offset + 4).map_err(to_query_error)?,
-        cache_write_tokens: row.try_get(offset + 5).map_err(to_query_error)?,
-    })
 }
 
 impl PostgresStore {

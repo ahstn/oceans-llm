@@ -12,7 +12,10 @@ use uuid::Uuid;
 
 use super::ingest::{entry, ingest, note, request_session, session};
 use super::{FakeStore, FakeUsers, t0, user_key, user_owner};
-use crate::attribution::{AttributionReport, RequestTally, build_attribution_report};
+use crate::attribution::{
+    AttributionReport, RequestTally, build_attribution_report,
+    build_attribution_report_with_previous, build_attribution_summary,
+};
 use agent_session_analysis::identity::hashing::hash_lineage_candidate;
 
 const REPOSITORY: &str = "github.com/acme/widgets";
@@ -1453,6 +1456,86 @@ async fn the_summary_build_matches_the_full_reports_summary() {
 }
 
 #[tokio::test]
+async fn build_with_previous_matches_independent_report_and_summary() {
+    use crate::attribution::{build_attribution_report_with_previous, build_attribution_summary};
+
+    let dev = user_owner(Uuid::new_v4());
+    let current = AttributionReportQuery {
+        from: t0() + Duration::days(7),
+        to: t0() + Duration::days(14) - Duration::milliseconds(1),
+        ..query()
+    };
+    let previous = AttributionReportQuery {
+        from: t0(),
+        to: t0() + Duration::days(7) - Duration::milliseconds(1),
+        ..query()
+    };
+    let mut store = FakeStore::with_commits(vec![
+        commit(
+            1,
+            &dev,
+            REPOSITORY,
+            t0() + Duration::days(2),
+            vec![note_session("s_prev", &["h_shared", "h_prev_only"])],
+        ),
+        commit(
+            2,
+            &dev,
+            REPOSITORY,
+            t0() + Duration::days(9),
+            vec![note_session("s_curr", &["h_shared", "h_curr_only"])],
+        ),
+    ]);
+    store.pull_requests = Mutex::new(vec![
+        pull_request(11, &dev, t0() + Duration::days(3), &[1]),
+        pull_request(12, &dev, t0() + Duration::days(10), &[2]),
+    ]);
+    store.facts = vec![
+        request(
+            &dev,
+            "h_shared",
+            "req-prev-shared",
+            t0() + Duration::days(1),
+        ),
+        request(
+            &dev,
+            "h_prev_only",
+            "req-prev-only",
+            t0() + Duration::days(1) + Duration::hours(2),
+        ),
+        request(
+            &dev,
+            "h_shared",
+            "req-curr-shared",
+            t0() + Duration::days(8),
+        ),
+        request(
+            &dev,
+            "h_curr_only",
+            "req-curr-only",
+            t0() + Duration::days(8) + Duration::hours(2),
+        ),
+    ];
+
+    let expected_report = build_attribution_report(&store, &current)
+        .await
+        .expect("standalone current report");
+    let (expected_prev_summary, expected_prev_coverage) =
+        build_attribution_summary(&store, &previous)
+            .await
+            .expect("standalone previous summary");
+
+    let (actual_report, actual_prev_summary, actual_prev_coverage) =
+        build_attribution_report_with_previous(&store, &current, &previous)
+            .await
+            .expect("combined report with previous");
+
+    assert_eq!(actual_report, expected_report);
+    assert_eq!(actual_prev_summary, expected_prev_summary);
+    assert_eq!(actual_prev_coverage, expected_prev_coverage);
+}
+
+#[tokio::test]
 async fn the_harness_build_keeps_only_what_agent_harnesses_reads() {
     use crate::attribution::build_attribution_harness_report;
 
@@ -1986,4 +2069,73 @@ async fn a_shared_commit_links_the_latest_merge_not_the_latest_activity() {
         .map(|activity| activity.pull_request.number)
         .collect();
     assert_eq!(merged, [6, 5], "most recently merged first");
+}
+
+#[tokio::test]
+async fn combined_report_previous_matches_standalone_when_previous_lookup_truncates() {
+    let dev = user_owner(Uuid::new_v4());
+    let prev_query = AttributionReportQuery {
+        from: t0(),
+        to: t0() + Duration::days(1),
+        user_id: None,
+        repository: None,
+        limit: 1_000,
+    };
+    let cur_query = AttributionReportQuery {
+        from: t0() + Duration::days(1),
+        to: t0() + Duration::days(2),
+        user_id: None,
+        repository: None,
+        limit: 1_000,
+    };
+
+    // One session hash appears in both windows (`common`) and another only in previous (`prev_only`),
+    // where `prev_only` hits `ATTRIBUTION_MAX_REQUEST_FACTS` so `previous_only_truncated` is true.
+    let mut store = FakeStore::with_commits(vec![
+        commit(
+            1,
+            &dev,
+            REPOSITORY,
+            t0() + Duration::hours(12),
+            vec![note_session("s_prev", &["common", "prev_only"])],
+        ),
+        commit(
+            2,
+            &dev,
+            REPOSITORY,
+            t0() + Duration::hours(36),
+            vec![note_session("s_cur", &["common"])],
+        ),
+    ]);
+    let cap = usize::try_from(ATTRIBUTION_MAX_REQUEST_FACTS).expect("cap fits usize");
+    store.facts.reserve(cap + 5);
+    for idx in 0..cap {
+        store.facts.push(request(
+            &dev,
+            "prev_only",
+            &format!("prev-only-{idx}"),
+            t0() + Duration::seconds(i64::try_from(idx).unwrap_or(0)),
+        ));
+    }
+    for idx in 0_i64..5 {
+        store.facts.push(request(
+            &dev,
+            "common",
+            &format!("common-{idx}"),
+            t0() + Duration::seconds(idx),
+        ));
+    }
+
+    let (standalone_prev_summary, standalone_prev_coverage) =
+        build_attribution_summary(&store, &prev_query)
+            .await
+            .expect("standalone previous summary");
+    let (_current_report, combined_prev_summary, combined_prev_coverage) =
+        build_attribution_report_with_previous(&store, &cur_query, &prev_query)
+            .await
+            .expect("combined report with previous");
+
+    assert_eq!(combined_prev_summary, standalone_prev_summary);
+    assert_eq!(combined_prev_coverage, standalone_prev_coverage);
+    assert!(combined_prev_coverage.request_facts_truncated);
 }

@@ -66,5 +66,5 @@ fn default_db_kind() -> String {
 }
 
 const fn default_postgres_max_connections() -> u32 {
-    10
+    25
 }

@@ -83,7 +83,7 @@ WHERE is_active = 1 AND EXISTS (SELECT 1 FROM input i WHERE i.budget_id = budget
 "#;
 
 const SUMS: &str = r#"
-WITH input AS (
+WITH input AS MATERIALIZED (
     SELECT * FROM jsonb_to_recordset($1::jsonb) AS rows(
         scope_key text,
         scope_kind text,
@@ -95,16 +95,62 @@ WITH input AS (
         window_end bigint
     )
 )
-SELECT i.scope_key, COALESCE(SUM(u.computed_cost_nanos), 0)::bigint AS total
-FROM input i LEFT JOIN usage_cost_events u ON
-    u.pricing_status IN ('priced', 'legacy_estimated')
-    AND u.occurred_at >= i.window_start AND u.occurred_at < i.window_end
-    AND ((i.scope_kind = 'user' AND u.user_id = i.user_id)
-      OR (i.scope_kind = 'service_account' AND u.service_account_id = i.service_account_id)
-      OR (i.scope_kind = 'user_model' AND u.user_id = i.user_id AND
-         ((i.model_id IS NOT NULL AND u.model_id = i.model_id)
-          OR (i.model_id IS NULL AND u.model_id IS NULL AND TRIM(u.upstream_model) = i.upstream_model))))
-GROUP BY i.scope_key
+SELECT i.scope_key, s.total
+FROM input i
+CROSS JOIN LATERAL (
+    SELECT COALESCE(SUM(u.computed_cost_nanos), 0)::bigint AS total
+    FROM usage_cost_events u
+    WHERE u.user_id = i.user_id
+      AND u.occurred_at >= i.window_start
+      AND u.occurred_at < i.window_end
+      AND u.pricing_status IN ('priced', 'legacy_estimated')
+) s
+WHERE i.scope_kind = 'user'
+UNION ALL
+SELECT i.scope_key, s.total
+FROM input i
+CROSS JOIN LATERAL (
+    SELECT COALESCE(SUM(u.computed_cost_nanos), 0)::bigint AS total
+    FROM usage_cost_events u
+    WHERE u.service_account_id = i.service_account_id
+      AND u.occurred_at >= i.window_start
+      AND u.occurred_at < i.window_end
+      AND u.pricing_status IN ('priced', 'legacy_estimated')
+) s
+WHERE i.scope_kind = 'service_account'
+UNION ALL
+SELECT i.scope_key, s.total
+FROM input i
+CROSS JOIN LATERAL (
+    SELECT COALESCE(SUM(u.computed_cost_nanos), 0)::bigint AS total
+    FROM usage_cost_events u
+    WHERE u.user_id IS NOT NULL
+      AND u.model_id IS NOT NULL
+      AND u.user_id = i.user_id
+      AND u.model_id = i.model_id
+      AND u.occurred_at >= i.window_start
+      AND u.occurred_at < i.window_end
+      AND u.pricing_status IN ('priced', 'legacy_estimated')
+) s
+WHERE i.scope_kind = 'user_model'
+  AND i.model_id IS NOT NULL
+UNION ALL
+SELECT i.scope_key, s.total
+FROM input i
+CROSS JOIN LATERAL (
+    SELECT COALESCE(SUM(u.computed_cost_nanos), 0)::bigint AS total
+    FROM usage_cost_events u
+    WHERE u.user_id IS NOT NULL
+      AND u.model_id IS NULL
+      AND u.upstream_model IS NOT NULL
+      AND u.user_id = i.user_id
+      AND TRIM(u.upstream_model) = i.upstream_model
+      AND u.occurred_at >= i.window_start
+      AND u.occurred_at < i.window_end
+      AND u.pricing_status IN ('priced', 'legacy_estimated')
+) s
+WHERE i.scope_kind = 'user_model'
+  AND i.model_id IS NULL
 "#;
 
 pub(super) async fn get_budget_states_by_scope_keys(

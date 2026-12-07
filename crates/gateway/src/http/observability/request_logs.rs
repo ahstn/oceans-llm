@@ -75,6 +75,8 @@ pub async fn list_request_logs(
         page: page.page,
         page_size: page.page_size,
         total: page.total,
+        total_capped: page.total_capped,
+        has_more: page.has_more,
     })))
 }
 
@@ -181,40 +183,47 @@ async fn request_caller_directory(
     state: &AppState,
     logs: &[RequestLogRecord],
 ) -> Result<RequestCallerDirectory, AppError> {
-    let mut directory = RequestCallerDirectory::default();
-
-    let api_key_ids: HashSet<Uuid> = logs.iter().map(|log| log.api_key_id).collect();
-    for api_key_id in api_key_ids {
-        if let Some(api_key) = state.store.get_api_key_by_id(api_key_id).await? {
-            directory.api_key_names.insert(api_key_id, api_key.name);
-        }
-    }
-
-    let user_ids: HashSet<Uuid> = logs.iter().filter_map(|log| log.user_id).collect();
-    for user_id in user_ids {
-        // Only the name and email are shown, so skip the identity view's team and auth joins.
-        if let Some(user) = state.store.get_user_by_id(user_id).await? {
-            directory.users.insert(user_id, (user.name, user.email));
-        }
-    }
-
-    let service_account_ids: HashSet<Uuid> = logs
+    let api_key_ids: Vec<Uuid> = logs
+        .iter()
+        .map(|log| log.api_key_id)
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let user_ids: Vec<Uuid> = logs
+        .iter()
+        .filter_map(|log| log.user_id)
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let service_account_ids: Vec<Uuid> = logs
         .iter()
         .filter_map(|log| log.service_account_id)
+        .collect::<HashSet<_>>()
+        .into_iter()
         .collect();
-    for service_account_id in service_account_ids {
-        if let Some(service_account) = state
-            .store
-            .get_service_account_by_id(service_account_id)
-            .await?
-        {
-            directory
-                .service_account_names
-                .insert(service_account_id, service_account.service_account_name);
-        }
-    }
 
-    Ok(directory)
+    let (api_keys, users, service_accounts) = tokio::try_join!(
+        state.store.list_api_keys_by_ids(&api_key_ids),
+        state.store.list_users_by_ids(&user_ids),
+        state
+            .store
+            .list_service_accounts_by_ids(&service_account_ids),
+    )?;
+
+    Ok(RequestCallerDirectory {
+        api_key_names: api_keys
+            .into_iter()
+            .map(|api_key| (api_key.id, api_key.name))
+            .collect(),
+        users: users
+            .into_iter()
+            .map(|user| (user.user_id, (user.name, user.email)))
+            .collect(),
+        service_account_names: service_accounts
+            .into_iter()
+            .map(|account| (account.service_account_id, account.service_account_name))
+            .collect(),
+    })
 }
 
 /// Usage ledger cost and cache figures for a page of request logs. Usage events carry no

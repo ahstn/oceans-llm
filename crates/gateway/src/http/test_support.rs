@@ -69,6 +69,8 @@ pub async fn app_state() -> (tempfile::TempDir, AppState) {
         leaderboard_cache: Arc::new(ResponseCache::new(Duration::from_secs(1))),
         harness_usage_cache: Arc::new(ResponseCache::new(Duration::from_secs(1))),
         spend_report_cache: Arc::new(ResponseCache::new(Duration::from_secs(1))),
+        attribution_report_cache: Arc::new(ResponseCache::new(Duration::ZERO)),
+        profile_usage_cache: Arc::new(ResponseCache::new(Duration::ZERO)),
         mcp_telemetry_cache: Arc::new(ResponseCache::new(Duration::from_secs(30))),
         count_tokens_limiter: Arc::default(),
         trusted_proxies: crate::http::client_ip::TrustedProxies::default(),

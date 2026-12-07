@@ -191,6 +191,55 @@ impl PostgresStore {
         row.as_ref().map(decode_service_account_record).transpose()
     }
 
+    pub async fn list_users_by_ids(
+        &self,
+        user_ids: &[Uuid],
+    ) -> Result<Vec<UserRecord>, StoreError> {
+        if user_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids: Vec<String> = user_ids.iter().map(Uuid::to_string).collect();
+        let rows = sqlx::query(
+            r#"
+            SELECT user_id, name, email, email_normalized, global_role, auth_mode, status,
+                   must_change_password, request_logging_enabled, model_access_mode, tags_json,
+                   created_at, updated_at
+            FROM users
+            WHERE user_id = ANY($1)
+            "#,
+        )
+        .bind(ids)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(to_query_error)?;
+
+        rows.iter().map(decode_user_record).collect()
+    }
+
+    pub async fn list_service_accounts_by_ids(
+        &self,
+        service_account_ids: &[Uuid],
+    ) -> Result<Vec<ServiceAccountRecord>, StoreError> {
+        if service_account_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids: Vec<String> = service_account_ids.iter().map(Uuid::to_string).collect();
+        let rows = sqlx::query(
+            r#"
+            SELECT service_account_id, team_id, service_account_key, service_account_name,
+                   status, model_access_mode, metadata_json, tags_json, created_at, updated_at, disabled_at
+            FROM service_accounts
+            WHERE service_account_id = ANY($1)
+            "#,
+        )
+        .bind(ids)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(to_query_error)?;
+
+        rows.iter().map(decode_service_account_record).collect()
+    }
+
     pub async fn list_active_service_accounts(
         &self,
     ) -> Result<Vec<ServiceAccountRecord>, StoreError> {

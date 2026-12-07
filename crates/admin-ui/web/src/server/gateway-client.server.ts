@@ -158,9 +158,29 @@ function readGatewayErrorBody(error: unknown, status: number) {
   return `Gateway request failed with ${status}`
 }
 
+export function mergeAbortSignals(
+  input: RequestInfo | URL,
+  initSignal?: AbortSignal | null,
+  requestSignal?: AbortSignal | null,
+): AbortSignal | undefined {
+  const callerSignal = initSignal ?? (input instanceof Request ? input.signal : undefined)
+  if (callerSignal && requestSignal && callerSignal !== requestSignal) {
+    return AbortSignal.any([callerSignal, requestSignal])
+  }
+  return callerSignal ?? requestSignal ?? undefined
+}
+
 async function gatewayFetch(input: RequestInfo | URL, init?: RequestInit) {
+  let requestSignal: AbortSignal | undefined
+  try {
+    requestSignal = currentRequestSignal()
+  } catch {
+    // Outside an active TanStack Start request context (for example in unit tests).
+  }
+  const signal = mergeAbortSignals(input, init?.signal, requestSignal)
   const request = new Request(input, {
     ...init,
+    signal,
     headers: forwardRequestHeaders(mergeRequestHeaders(input, init?.headers)),
   })
   const response = await fetch(request)

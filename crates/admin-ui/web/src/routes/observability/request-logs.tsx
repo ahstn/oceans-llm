@@ -14,6 +14,7 @@ export const Route = createFileRoute('/observability/request-logs')({
       deps.page ?? undefined,
       deps.page_size ?? defaultRequestLogPageSize,
       logPage.data.total,
+      logPage.data.total_capped,
     )
     if (lastPage !== null) {
       throw redirect({

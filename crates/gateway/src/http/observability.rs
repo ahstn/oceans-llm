@@ -1,6 +1,7 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     future::Future,
+    sync::Arc,
     time::Instant,
 };
 
@@ -95,12 +96,13 @@ pub async fn get_usage_leaderboard(
     require_active_session(&state, &headers).await?;
 
     let range = parse_leaderboard_range(query.range.as_deref())?;
+    let loader_state = state.clone();
     let view = load_cached_admin_view(
         &state,
         &state.leaderboard_cache,
         range.as_str().to_string(),
         "leaderboard",
-        || build_usage_leaderboard(&state, range),
+        move || build_usage_leaderboard(loader_state, range),
     )
     .await?;
 
@@ -108,7 +110,7 @@ pub async fn get_usage_leaderboard(
 }
 
 async fn build_usage_leaderboard(
-    state: &AppState,
+    state: AppState,
     range: LeaderboardRange,
 ) -> Result<LeaderboardView, AppError> {
     let (window_start, window_end) = leaderboard_window_bounds_utc(range.days())?;
@@ -225,12 +227,13 @@ pub async fn get_harness_usage(
     require_active_session(&state, &headers).await?;
 
     let range = parse_leaderboard_range(query.range.as_deref())?;
+    let loader_state = state.clone();
     let view = load_cached_admin_view(
         &state,
         &state.harness_usage_cache,
         range.as_str().to_string(),
         "agent_harnesses",
-        || build_harness_usage(&state, range),
+        move || build_harness_usage(loader_state, range),
     )
     .await?;
 
@@ -238,7 +241,7 @@ pub async fn get_harness_usage(
 }
 
 async fn build_harness_usage(
-    state: &AppState,
+    state: AppState,
     range: LeaderboardRange,
 ) -> Result<HarnessUsageView, AppError> {
     let (window_start, window_end) = leaderboard_window_bounds_utc(range.days())?;
@@ -333,25 +336,26 @@ async fn build_harness_usage(
     })
 }
 
-/// Serves an admin view from a short-lived per-process cache, loading it once for all
-/// concurrent requests with the same key.
+/// Serves an admin view from a short-lived per-process cache with stale-while-revalidate,
+/// loading it once for all concurrent requests with the same key.
 pub(super) async fn load_cached_admin_view<V, F, Fut>(
     state: &AppState,
-    cache: &ResponseCache<String, V>,
+    cache: &Arc<ResponseCache<String, V>>,
     cache_key: String,
     view: &'static str,
     loader: F,
 ) -> Result<V, AppError>
 where
-    V: Clone,
-    F: FnOnce() -> Fut,
-    Fut: Future<Output = Result<V, AppError>>,
+    V: Clone + Send + Sync + 'static,
+    F: FnOnce() -> Fut + Send + 'static,
+    Fut: Future<Output = Result<V, AppError>> + Send + 'static,
 {
+    let metrics = Arc::clone(&state.metrics);
     let cached = cache
-        .get_or_load(cache_key, || async {
+        .get_or_load_swr(cache_key, move || async move {
             let started_at = Instant::now();
             let result = loader().await;
-            state.metrics.record_admin_view_cache_load(
+            metrics.record_admin_view_cache_load(
                 view,
                 if result.is_ok() { "success" } else { "error" },
                 started_at.elapsed(),
