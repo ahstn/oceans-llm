@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.6.2](https://github.com/ahstn/oceans-llm/compare/v1.6.1...v1.6.2) - 2026-12-07
+
+### Changed
+- *(deps)* Bump lettre from 0.11.24 to 0.11.25 in the utilities group by @dependabot[bot] in [#765](https://github.com/ahstn/oceans-llm/pull/765)
+- *(deps)* Bump http from 1.5.0 to 1.6.0 in the web-api group by @dependabot[bot] in [#764](https://github.com/ahstn/oceans-llm/pull/764)
+- *(deps)* Bump openapi-sampler from 1.7.10 to 1.7.11 in /docs in the api-client group across 1 directory by @dependabot[bot] in [#762](https://github.com/ahstn/oceans-llm/pull/762)
+- *(deps)* Bump tailwind-merge from 3.7.1 to 3.7.2 in /crates/admin-ui/web in the styling group across 1 directory by @dependabot[bot] in [#761](https://github.com/ahstn/oceans-llm/pull/761)
+- *(deps-dev)* Bump @types/react from 19.3.0 to 19.3.3 in /crates/admin-ui/web in the react group across 1 directory by @dependabot[bot] in [#757](https://github.com/ahstn/oceans-llm/pull/757)
+- *(deps)* Bump @tanstack/react-virtual from 3.14.28 to 3.14.31 in /crates/admin-ui/web in the tanstack group across 1 directory by @dependabot[bot] in [#758](https://github.com/ahstn/oceans-llm/pull/758)
+- *(deps)* Bump the ui-components-and-assets group across 1 directory with 2 updates by @dependabot[bot] in [#759](https://github.com/ahstn/oceans-llm/pull/759)
+- *(admin)* Optimize Postgres admin queries, add SWR cache, and add watermarked observability rollups by @ahstn in [#766](https://github.com/ahstn/oceans-llm/pull/766)
+
 ## [1.6.1](https://github.com/ahstn/oceans-llm/compare/v1.6.0...v1.6.1) - 2026-12-01
 
 ### Changed
