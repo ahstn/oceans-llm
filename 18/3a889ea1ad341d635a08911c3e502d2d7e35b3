@@ -1,0 +1,27 @@
+crates/admin-ui/web/src/server/gateway-client.server.test.ts
+  s_53745baa12e749::t_3a93bcfbc9734e 5,156-194
+crates/admin-ui/web/src/server/gateway-client.server.ts
+  s_53745baa12e749::t_340deecc8db1f6 161-172,174-178,180
+crates/gateway-service/src/attribution/report.rs
+  s_53745baa12e749::t_9f16fa9b4dd550 368
+crates/gateway/src/http/attribution/report.rs
+  s_53745baa12e749::t_5b99cb62a2c959 308,310-311,325-326,339,343-344
+crates/gateway/src/http/response_cache.rs
+  s_53745baa12e749::t_be8875aaee800c 386-387,391-397,401,404-409,419-432
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "183a889ea1ad341d635a08911c3e502d2d7e35b3",
+  "prompts": {},
+  "sessions": {
+    "s_53745baa12e749": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24fb1-3fd0-7c80-a94f-94fcab80632a",
+        "model": "unknown"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
