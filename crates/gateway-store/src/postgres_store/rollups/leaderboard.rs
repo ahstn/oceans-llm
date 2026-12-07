@@ -26,21 +26,21 @@ pub(in crate::postgres_store) async fn list_usage_user_leaderboard(
         start_s,
         end_s,
     );
-    let daily_cutoff = aligned_cutoff_from_watermark(
+    let daily_range = aligned_inner_range(
         watermarks.get(ROLLUP_USAGE_DAILY).copied(),
         DAY_SECS,
         start_s,
         end_s,
     );
-    let harness_cutoff = aligned_cutoff_from_watermark(
+    let harness_range = aligned_inner_range(
         watermarks.get(ROLLUP_USER_HARNESS_DAILY).copied(),
         DAY_SECS,
         start_s,
         end_s,
     );
     let owner_tail = owner_cutoff.unwrap_or(start_s);
-    let daily_tail = daily_cutoff.unwrap_or(start_s);
-    let harness_tail = harness_cutoff.unwrap_or(start_s);
+    let (daily_start, daily_end) = daily_range.unwrap_or((start_s, start_s));
+    let (harness_start, harness_end) = harness_range.unwrap_or((start_s, start_s));
 
     let owner_rollup_branch = if owner_cutoff.is_some() {
         r#"
@@ -52,19 +52,60 @@ pub(in crate::postgres_store) async fn list_usage_user_leaderboard(
     } else {
         ""
     };
-    let daily_rollup_branch = if daily_cutoff.is_some() {
+    let daily_opening_raw_branch = if daily_range.is_some_and(|(d_start, _)| d_start > start_s) {
         r#"
-        SELECT r.owner_id AS user_id, r.model_id, r.upstream_model,
-               r.request_count, r.priced_cost_nanos
-        FROM usage_daily_rollups r
-        INNER JOIN limited_users lu ON lu.user_id = r.owner_id
-        WHERE r.owner_kind = 'user' AND r.day_start >= $1 AND r.day_start < $5
+        SELECT u.user_id,
+               COALESCE(u.model_id, '') AS model_id,
+               COALESCE(u.upstream_model, '') AS upstream_model,
+               COUNT(*)::BIGINT AS request_count,
+               COALESCE(SUM(CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated')
+                   THEN u.computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos
+        FROM usage_cost_events u
+        INNER JOIN limited_users lu ON lu.user_id = u.user_id
+        WHERE u.occurred_at >= $1 AND u.occurred_at < $5
+        GROUP BY u.user_id, 2, 3
         UNION ALL
         "#
     } else {
         ""
     };
-    let harness_rollup_branch = if harness_cutoff.is_some() {
+    let daily_rollup_branch = if daily_range.is_some() {
+        r#"
+        SELECT r.owner_id AS user_id, r.model_id, r.upstream_model,
+               r.request_count, r.priced_cost_nanos
+        FROM usage_daily_rollups r
+        INNER JOIN limited_users lu ON lu.user_id = r.owner_id
+        WHERE r.owner_kind = 'user' AND r.day_start >= $5 AND r.day_start < $6
+        UNION ALL
+        "#
+    } else {
+        ""
+    };
+    let harness_opening_raw_branch = if harness_range.is_some_and(|(h_start, _)| h_start > start_s)
+    {
+        r#"
+        SELECT rl.user_id,
+               rl.agent_harness_key,
+               MIN(rl.agent_harness_label) AS agent_harness_label,
+               COUNT(*)::BIGINT AS request_count,
+               COALESCE(SUM(rl.referenced_mcp_server_count), 0)::BIGINT AS referenced_mcp_server_count_sum,
+               COUNT(rl.referenced_mcp_server_count)::BIGINT AS referenced_mcp_server_count_non_null,
+               COALESCE(SUM(rl.exposed_tool_count), 0)::BIGINT AS exposed_tool_count_sum,
+               COUNT(rl.exposed_tool_count)::BIGINT AS exposed_tool_count_non_null,
+               COALESCE(SUM(rl.invoked_tool_count), 0)::BIGINT AS invoked_tool_count_sum,
+               COUNT(rl.invoked_tool_count)::BIGINT AS invoked_tool_count_non_null,
+               COALESCE(SUM(rl.filtered_tool_count), 0)::BIGINT AS filtered_tool_count_sum,
+               COUNT(rl.filtered_tool_count)::BIGINT AS filtered_tool_count_non_null
+        FROM request_logs rl
+        INNER JOIN limited_users lu ON lu.user_id = rl.user_id
+        WHERE rl.occurred_at >= $1 AND rl.occurred_at < $7
+        GROUP BY rl.user_id, rl.agent_harness_key
+        UNION ALL
+        "#
+    } else {
+        ""
+    };
+    let harness_rollup_branch = if harness_range.is_some() {
         r#"
         SELECT h.user_id, h.agent_harness_key, h.min_agent_harness_label AS agent_harness_label,
                h.request_count,
@@ -74,7 +115,7 @@ pub(in crate::postgres_store) async fn list_usage_user_leaderboard(
                h.filtered_tool_count_sum, h.filtered_tool_count_non_null
         FROM user_harness_daily_rollups h
         INNER JOIN limited_users lu ON lu.user_id = h.user_id
-        WHERE h.day_start >= $1 AND h.day_start < $6
+        WHERE h.day_start >= $7 AND h.day_start < $8
         UNION ALL
         "#
     } else {
@@ -113,6 +154,7 @@ pub(in crate::postgres_store) async fn list_usage_user_leaderboard(
                    SUM(m.request_count)::BIGINT AS request_count,
                    SUM(m.priced_cost_nanos)::BIGINT AS priced_cost_nanos
             FROM (
+                {daily_opening_raw_branch}
                 {daily_rollup_branch}
                 SELECT u.user_id,
                        COALESCE(u.model_id, '') AS model_id,
@@ -122,7 +164,7 @@ pub(in crate::postgres_store) async fn list_usage_user_leaderboard(
                            THEN u.computed_cost_nanos ELSE 0 END), 0)::BIGINT AS priced_cost_nanos
                 FROM usage_cost_events u
                 INNER JOIN limited_users lu ON lu.user_id = u.user_id
-                WHERE u.occurred_at >= GREATEST($1, $5) AND u.occurred_at < $2
+                WHERE u.occurred_at >= GREATEST($1, $6) AND u.occurred_at < $2
                 GROUP BY u.user_id, 2, 3
             ) m
             LEFT JOIN gateway_models g ON g.id = NULLIF(m.model_id, '')
@@ -150,6 +192,7 @@ pub(in crate::postgres_store) async fn list_usage_user_leaderboard(
                    SUM(filtered_tool_count_sum)::BIGINT AS flt_sum,
                    SUM(filtered_tool_count_non_null)::BIGINT AS flt_cnt
             FROM (
+                {harness_opening_raw_branch}
                 {harness_rollup_branch}
                 SELECT rl.user_id,
                        rl.agent_harness_key,
@@ -165,7 +208,7 @@ pub(in crate::postgres_store) async fn list_usage_user_leaderboard(
                        COUNT(rl.filtered_tool_count)::BIGINT AS filtered_tool_count_non_null
                 FROM request_logs rl
                 INNER JOIN limited_users lu ON lu.user_id = rl.user_id
-                WHERE rl.occurred_at >= GREATEST($1, $6) AND rl.occurred_at < $2
+                WHERE rl.occurred_at >= GREATEST($1, $8) AND rl.occurred_at < $2
                 GROUP BY rl.user_id, rl.agent_harness_key
             ) ht
             GROUP BY user_id, agent_harness_key
@@ -211,8 +254,10 @@ pub(in crate::postgres_store) async fn list_usage_user_leaderboard(
         .bind(end_s)
         .bind(i64::from(limit))
         .bind(owner_tail)
-        .bind(daily_tail)
-        .bind(harness_tail)
+        .bind(daily_start)
+        .bind(daily_end)
+        .bind(harness_start)
+        .bind(harness_end)
         .fetch_all(&mut *tx)
         .await
         .map_err(to_query_error)?;

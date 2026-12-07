@@ -383,15 +383,30 @@ mod tests {
 
         tokio::time::sleep(Duration::from_millis(40)).await;
 
+        let refresh_started = Arc::new(tokio::sync::Notify::new());
+        let allow_refresh = Arc::new(tokio::sync::Notify::new());
         let (stale_value, status) = cache
             .get_or_load_swr("7d", {
                 let load_count = Arc::clone(&load_count);
-                move || async move { Ok::<_, ()>(load_count.fetch_add(1, Ordering::SeqCst) + 1) }
+                let refresh_started = Arc::clone(&refresh_started);
+                let allow_refresh = Arc::clone(&allow_refresh);
+                move || async move {
+                    refresh_started.notify_one();
+                    allow_refresh.notified().await;
+                    Ok::<_, ()>(load_count.fetch_add(1, Ordering::SeqCst) + 1)
+                }
             })
             .await
             .expect("stale hit");
+        // Must return immediately while the background refresh is still blocked on `allow_refresh`.
         assert_eq!(stale_value, 1);
         assert_eq!(status, CacheStatus::Hit);
+        assert_eq!(load_count.load(Ordering::SeqCst), 1);
+
+        tokio::time::timeout(Duration::from_secs(1), refresh_started.notified())
+            .await
+            .expect("background refresh should start");
+        allow_refresh.notify_one();
 
         for _ in 0..50 {
             if load_count.load(Ordering::SeqCst) == 2 {
@@ -401,12 +416,21 @@ mod tests {
         }
         assert_eq!(load_count.load(Ordering::SeqCst), 2);
 
-        let (refreshed, status) = cache
-            .get_or_load_swr("7d", || async { Ok::<_, ()>(99) })
-            .await
-            .expect("fresh hit after background refresh");
+        // Wait until the refreshed value is written back into the cache entry.
+        let mut refreshed = 0;
+        for _ in 0..50 {
+            let (value, hit_status) = cache
+                .get_or_load_swr("7d", || async { Ok::<_, ()>(99) })
+                .await
+                .expect("fresh hit after background refresh");
+            assert_eq!(hit_status, CacheStatus::Hit);
+            refreshed = value;
+            if refreshed == 2 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
         assert_eq!(refreshed, 2);
-        assert_eq!(status, CacheStatus::Hit);
     }
 
     #[tokio::test]

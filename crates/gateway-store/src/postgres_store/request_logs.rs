@@ -656,32 +656,41 @@ impl RequestLogRepository for PostgresStore {
 
         let mut deleted_count = 0_u64;
         loop {
-            let batch_deleted = sqlx::query(
-                "DELETE FROM request_logs
-                 WHERE request_log_id IN (
-                     SELECT request_log_id
-                     FROM request_logs
-                     WHERE occurred_at < $1
-                     ORDER BY occurred_at, request_log_id
-                     LIMIT $2
-                 )",
+            let mut tx = self.pool.begin().await.map_err(to_write_error)?;
+            rollups::lock_rollup_writer(&mut tx).await?;
+            let row = sqlx::query(
+                "WITH deleted AS (
+                     DELETE FROM request_logs
+                     WHERE request_log_id IN (
+                         SELECT request_log_id
+                         FROM request_logs
+                         WHERE occurred_at < $1
+                         ORDER BY occurred_at, request_log_id
+                         LIMIT $2
+                     )
+                     RETURNING occurred_at
+                 )
+                 SELECT COUNT(*)::BIGINT, MAX(occurred_at) FROM deleted",
             )
             .bind(cutoff_unix)
             .bind(REQUEST_LOG_PURGE_BATCH_SIZE)
-            .execute(&self.pool)
+            .fetch_one(&mut *tx)
             .await
-            .map_err(to_query_error)?
-            .rows_affected();
+            .map_err(to_query_error)?;
 
-            if batch_deleted == 0 {
+            let batch_deleted: i64 = row.try_get(0).map_err(to_query_error)?;
+            let max_deleted_at: Option<i64> = row.try_get(1).map_err(to_query_error)?;
+            if batch_deleted <= 0 {
+                tx.commit().await.map_err(to_write_error)?;
                 break;
             }
+            if let Some(max_deleted_s) = max_deleted_at {
+                rollups::reconcile_purged_request_logs_tx(&mut tx, max_deleted_s).await?;
+            }
+            tx.commit().await.map_err(to_write_error)?;
 
-            deleted_count = deleted_count.saturating_add(batch_deleted);
-        }
-
-        if deleted_count > 0 {
-            rollups::prune_harness_rollups_before(&self.pool, cutoff_unix).await?;
+            deleted_count =
+                deleted_count.saturating_add(u64::try_from(batch_deleted).unwrap_or(u64::MAX));
         }
 
         Ok(RequestLogPurgeResult {

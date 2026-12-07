@@ -166,6 +166,33 @@ impl PostgresStore {
 
         Ok(())
     }
+
+    /// Clears all observability rollup tables and watermarks atomically under the rollup writer
+    /// lock so a post-upgrade or operator-triggered rebuild starts from a clean slate.
+    pub async fn reset_observability_rollups(&self) -> Result<(), StoreError> {
+        let mut tx = self.pool.begin().await.map_err(to_write_error)?;
+        lock_rollup_writer(&mut tx).await?;
+        for kind in [
+            RollupKind::HarnessHourly,
+            RollupKind::UserHarnessDaily,
+            RollupKind::UsageHourlyOwner,
+            RollupKind::UsageHourlyModel,
+            RollupKind::UsageDaily,
+        ] {
+            let delete_sql = format!("DELETE FROM {}", kind.rollup_table());
+            sqlx::query(&delete_sql)
+                .execute(&mut *tx)
+                .await
+                .map_err(to_write_error)?;
+        }
+        sqlx::query("DELETE FROM observability_rollup_watermarks")
+            .execute(&mut *tx)
+            .await
+            .map_err(to_write_error)?;
+        tx.commit().await.map_err(to_write_error)?;
+        self.max_rollup_watermark_s.store(0, Ordering::Relaxed);
+        Ok(())
+    }
 }
 
 /// Fast in-memory check for whether a newly inserted row could fall behind an already-folded
@@ -225,36 +252,34 @@ pub(super) async fn reconcile_late_request_log_tx(
     reconcile_rollups_for_timestamps_tx(tx, HARNESS_ROLLUP_KINDS, &[occurred_s]).await
 }
 
-/// Prunes harness rollup buckets strictly older than `cutoff_s` and re-folds any partially
-/// purged boundary bucket that is already behind the rollup watermark.
-pub(super) async fn prune_harness_rollups_before(
-    pool: &PgPool,
-    cutoff_s: i64,
+/// Reconciles harness rollups inside a retention-purge batch transaction after deleting the
+/// oldest batch (`ORDER BY occurred_at, request_log_id LIMIT N`). Every bucket strictly older
+/// than `max_deleted_s` is now empty and removed directly; the single boundary hour/day
+/// containing `max_deleted_s` is refolded if already behind the rollup watermark.
+pub(super) async fn reconcile_purged_request_logs_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    max_deleted_s: i64,
 ) -> Result<(), StoreError> {
-    let mut tx = pool.begin().await.map_err(to_write_error)?;
-    lock_rollup_writer(&mut tx).await?;
     for &kind in HARNESS_ROLLUP_KINDS {
         let granularity = kind.granularity();
-        let floor = cutoff_s.div_euclid(granularity) * granularity;
+        let max_floor = max_deleted_s.div_euclid(granularity) * granularity;
         let delete_sql = format!(
             "DELETE FROM {} WHERE {} < $1",
             kind.rollup_table(),
             kind.bucket_column()
         );
         sqlx::query(&delete_sql)
-            .bind(floor)
-            .execute(&mut *tx)
+            .bind(max_floor)
+            .execute(&mut **tx)
             .await
             .map_err(to_write_error)?;
 
-        if cutoff_s > floor
-            && let Some(watermark) = read_watermark_tx(&mut tx, kind.name()).await?
-            && watermark > floor
+        if let Some(watermark) = read_watermark_tx(tx, kind.name()).await?
+            && watermark > max_floor
         {
-            refold_single_bucket(&mut tx, kind, floor).await?;
+            refold_single_bucket(tx, kind, max_floor).await?;
         }
     }
-    tx.commit().await.map_err(to_write_error)?;
     Ok(())
 }
 
@@ -389,6 +414,28 @@ pub(super) fn aligned_cutoff_from_watermark(
     }
     let aligned = (cutoff / granularity) * granularity;
     (aligned > window_start).then_some(aligned)
+}
+
+/// Returns the maximal `[rollup_start, rollup_end)` range of complete `granularity` buckets
+/// inside `[window_start, min(window_end, watermark))`, even when `window_start` falls mid-bucket
+/// (such as noon-aligned 12-hour leaderboard windows over daily rollups).
+pub(super) fn aligned_inner_range(
+    watermark: Option<i64>,
+    granularity: i64,
+    window_start: i64,
+    window_end: i64,
+) -> Option<(i64, i64)> {
+    if window_start <= 0 || window_end <= window_start {
+        return None;
+    }
+    let watermark = watermark?;
+    let rollup_start = ((window_start + granularity - 1).div_euclid(granularity)) * granularity;
+    let cutoff = window_end.min(watermark);
+    if cutoff <= rollup_start {
+        return None;
+    }
+    let rollup_end = cutoff.div_euclid(granularity) * granularity;
+    (rollup_end > rollup_start).then_some((rollup_start, rollup_end))
 }
 
 /// Returns the aligned rollup cutoff `min(window_end, watermark)` inside `tx` if the window

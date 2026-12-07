@@ -47,6 +47,16 @@ const DEFAULT_ADMIN_VIEW_CACHE_TTL_SECS: u64 = 60;
 const DEFAULT_ADMIN_VIEW_CACHE_STALE_TTL_SECS: u64 = 300;
 const OBSERVABILITY_ROLLUP_REFRESH_INTERVAL: Duration = Duration::from_secs(60);
 
+fn observability_rollup_refresh_enabled() -> bool {
+    match env::var("OBSERVABILITY_ROLLUP_REFRESH_ENABLED") {
+        Ok(value) => !matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "0" | "false" | "no" | "off"
+        ),
+        Err(_) => true,
+    }
+}
+
 fn admin_view_cache_ttls() -> (Duration, Duration) {
     (
         Duration::from_secs(env_u64(
@@ -88,6 +98,9 @@ async fn main() -> anyhow::Result<()> {
         Command::PurgeRequestLogs(args) => request_log_purge::run_command(&config, args).await,
         Command::RecomputeAgentAnalysis(args) => {
             agent_analysis_recompute::run_command(&config, args).await
+        }
+        Command::RebuildObservabilityRollups => {
+            run_rebuild_observability_rollups_command(&config).await
         }
         Command::BootstrapAdmin => run_bootstrap_admin_command(&config).await,
         Command::SeedConfig => run_seed_config_command(&config).await,
@@ -409,7 +422,13 @@ async fn run_serve_with_store(
     };
     gateway::batch_worker::spawn(state.clone());
     spawn_mcp_client_oauth_cleanup_loop(state.store.clone(), state.mcp_client_oauth.clone());
-    spawn_observability_rollup_loop(state.store.clone());
+    if observability_rollup_refresh_enabled() {
+        spawn_observability_rollup_loop(state.store.clone());
+    } else {
+        tracing::info!(
+            "observability rollup background refresh disabled by OBSERVABILITY_ROLLUP_REFRESH_ENABLED"
+        );
+    }
     let app = build_router(state, load_admin_ui_config(args.admin_ui_upstream));
 
     let listener = TcpListener::bind(bind_address)
@@ -749,6 +768,23 @@ fn spawn_pricing_catalog_refresh_loop(
             }
         }
     });
+}
+
+async fn run_rebuild_observability_rollups_command(config: &GatewayConfig) -> anyhow::Result<()> {
+    let database_options = database_options(config)?;
+    let store = AnyStore::connect(&database_options)
+        .await
+        .context("failed to initialize gateway store")?;
+    store
+        .reset_observability_rollups()
+        .await
+        .context("failed to reset observability rollups")?;
+    store
+        .refresh_observability_rollups(time::OffsetDateTime::now_utc())
+        .await
+        .context("failed to rebuild observability rollups")?;
+    println!("rebuilt observability rollups");
+    Ok(())
 }
 
 fn spawn_observability_rollup_loop(store: Arc<AnyStore>) {

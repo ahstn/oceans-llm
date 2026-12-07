@@ -525,6 +525,13 @@ impl AnyStore {
             Self::Postgres(store) => store.refresh_observability_rollups(now).await,
         }
     }
+
+    pub async fn reset_observability_rollups(&self) -> Result<(), StoreError> {
+        match self {
+            Self::Libsql(store) => store.reset_observability_rollups().await,
+            Self::Postgres(store) => store.reset_observability_rollups().await,
+        }
+    }
 }
 
 macro_rules! dispatch_store {

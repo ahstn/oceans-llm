@@ -305,8 +305,10 @@ pub async fn get_attribution_report(
         AttributionReportShape::Full => "full",
         AttributionReportShape::Harness => "harness",
     };
+    let (window_start, window_end) = report_window(window_days, OffsetDateTime::now_utc());
     let cache_key = format!(
-        "{window_days}:{shape_key}:{compare}:{}:{}",
+        "{window_days}:{}:{shape_key}:{compare}:{}:{}",
+        window_end.unix_timestamp(),
         user_id.map(|id| id.to_string()).unwrap_or_default(),
         repository.as_deref().unwrap_or(""),
     );
@@ -320,6 +322,8 @@ pub async fn get_attribution_report(
             build_attribution_report_view(
                 loader_state,
                 window_days,
+                window_start,
+                window_end,
                 shape,
                 compare,
                 user_id,
@@ -332,15 +336,17 @@ pub async fn get_attribution_report(
     Ok(Json(envelope(view)))
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn build_attribution_report_view(
     state: AppState,
     window_days: u16,
+    window_start: OffsetDateTime,
+    window_end: OffsetDateTime,
     shape: AttributionReportShape,
     compare: bool,
     user_id: Option<Uuid>,
     repository: Option<String>,
 ) -> Result<Arc<AttributionReportView>, AppError> {
-    let (window_start, window_end) = report_window(window_days, OffsetDateTime::now_utc());
     let report_query = AttributionReportQuery {
         from: window_start,
         to: last_included(window_end),

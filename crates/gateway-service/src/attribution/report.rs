@@ -365,7 +365,7 @@ where
                 .cloned()
                 .collect();
             combined.extend(previous_only_facts);
-            if combined.len() > MAX_REPORT_REQUEST_FACTS {
+            if combined.len() >= MAX_REPORT_REQUEST_FACTS {
                 load_request_facts(store, &previous_hashes, previous.to).await?
             } else {
                 combined.sort_by(|a, b| {

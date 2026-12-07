@@ -330,6 +330,12 @@ async fn postgres_observability_rollups_match_raw_aggregates_exactly() {
         .list_usage_user_leaderboard(window_start, window_end, 30)
         .await
         .expect("raw leaderboard");
+    let noon_window_start = today - Duration::days(2) + Duration::hours(12);
+    let noon_window_end = today + Duration::hours(12);
+    let raw_noon_leaderboard = store
+        .list_usage_user_leaderboard(noon_window_start, noon_window_end, 30)
+        .await
+        .expect("raw noon leaderboard");
     let raw_lb_buckets = store
         .list_usage_user_bucket_aggregates(window_start, window_end, 12, &[ada.user_id])
         .await
@@ -340,6 +346,56 @@ async fn postgres_observability_rollups_match_raw_aggregates_exactly() {
         .refresh_observability_rollups(now)
         .await
         .expect("refresh rollups");
+
+    // Verify watermarks actually advanced and each rollup table contains folded fixture rows so
+    // the parity assertions below cannot silently pass via raw fallback.
+    let expected_hourly_wm = (now.unix_timestamp() - 3_600).div_euclid(3_600) * 3_600;
+    let expected_daily_wm = (now.unix_timestamp() - 3_600).div_euclid(86_400) * 86_400;
+    for (rollup_name, table_name, expected_wm) in [
+        (
+            "harness_usage_hourly",
+            "harness_usage_hourly_rollups",
+            expected_hourly_wm,
+        ),
+        (
+            "user_harness_daily",
+            "user_harness_daily_rollups",
+            expected_daily_wm,
+        ),
+        (
+            "usage_hourly_owner",
+            "usage_hourly_owner_rollups",
+            expected_hourly_wm,
+        ),
+        (
+            "usage_hourly_model",
+            "usage_hourly_model_rollups",
+            expected_hourly_wm,
+        ),
+        ("usage_daily", "usage_daily_rollups", expected_daily_wm),
+    ] {
+        let watermark: Option<i64> = sqlx::query_scalar(
+            "SELECT watermark_epoch_s FROM observability_rollup_watermarks WHERE rollup_name = $1",
+        )
+        .bind(rollup_name)
+        .fetch_optional(store.pool())
+        .await
+        .expect("query rollup watermark");
+        assert_eq!(
+            watermark,
+            Some(expected_wm),
+            "expected `{rollup_name}` watermark to cover folded buckets"
+        );
+        let row_count: i64 =
+            sqlx::query_scalar(&format!("SELECT COUNT(*)::BIGINT FROM {table_name}"))
+                .fetch_one(store.pool())
+                .await
+                .expect("query rollup row count");
+        assert!(
+            row_count > 0,
+            "expected `{table_name}` to contain folded fixture rows"
+        );
+    }
 
     assert_debug_eq(
         &store
@@ -441,11 +497,43 @@ async fn postgres_observability_rollups_match_raw_aggregates_exactly() {
     );
     assert_debug_eq(
         &store
+            .list_usage_user_leaderboard(noon_window_start, noon_window_end, 30)
+            .await
+            .expect("rollup noon leaderboard"),
+        &raw_noon_leaderboard,
+        "usage noon leaderboard",
+    );
+    assert_debug_eq(
+        &store
             .list_usage_user_bucket_aggregates(window_start, window_end, 12, &[ada.user_id])
             .await
             .expect("rollup leaderboard buckets"),
         &raw_lb_buckets,
         "usage leaderboard buckets",
+    );
+
+    // Verify reset_observability_rollups clears all rollup tables + watermarks cleanly and can rebuild.
+    store
+        .reset_observability_rollups()
+        .await
+        .expect("reset observability rollups");
+    let wm_after_reset: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM observability_rollup_watermarks")
+            .fetch_one(store.pool())
+            .await
+            .expect("count watermarks after reset");
+    assert_eq!(wm_after_reset, 0);
+    store
+        .refresh_observability_rollups(now)
+        .await
+        .expect("rebuild rollups after reset");
+    assert_debug_eq(
+        &store
+            .list_usage_user_leaderboard(noon_window_start, noon_window_end, 30)
+            .await
+            .expect("rebuilt noon leaderboard"),
+        &raw_noon_leaderboard,
+        "rebuilt usage noon leaderboard",
     );
 
     store
