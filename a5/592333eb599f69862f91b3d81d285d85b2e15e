@@ -1,0 +1,14 @@
+docs/adr/2026-12-01-admin-ui-navigation-loading.md
+  h_2f452a9c375069 83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a5592333eb599f69862f91b3d81d285d85b2e15e",
+  "prompts": {},
+  "humans": {
+    "h_2f452a9c375069": {
+      "author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}

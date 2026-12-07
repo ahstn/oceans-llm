@@ -1,0 +1,270 @@
+crates/admin-ui/web/src/routes/-no-access-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-18
+crates/admin-ui/web/src/routes/observability/-mcp-invocations-search.ts
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-39
+crates/admin-ui/web/src/routes/observability/usage-costs.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 4
+crates/admin-ui/web/src/routes/-account-ready-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-39
+crates/admin-ui/web/src/routes/observability/-agent-sessions-search.ts
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-43
+crates/admin-ui/web/src/routes/observability/-request-logs-search.ts
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-54
+crates/admin-ui/web/src/routes/spend-controls.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 4-5
+crates/admin-ui/web/src/routes/observability/-leaderboard-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-444
+crates/admin-ui/web/src/test/routes/review-agent-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 9
+crates/admin-ui/web/src/routes/rate-limits.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1,8,10-11
+crates/admin-ui/web/src/test/routes/guardrail-settings-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 3
+crates/admin-ui/web/src/test/routes/leaderboard-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 4
+crates/admin-ui/web/src/test/routes/teams-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 12,314,335,353,380,414,466,523,555,575,590
+crates/admin-ui/web/src/routes/batches/-search.ts
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-47
+crates/admin-ui/web/src/routes/no-access.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 2
+crates/admin-ui/web/src/routes/oauth/-consent-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-166
+crates/admin-ui/web/src/routes/identity/service-accounts.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1,3
+crates/admin-ui/web/src/routes/observability/-attribution-concepts/concepts.ts
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-13,15-32,34-39,41-46,48-53,55-60,62-67,69-74,76-81,83-84
+  s_7fd78f87a3e7f4::t_8b417682ff096d 14,33,40,47,54,61,68,75,82
+crates/admin-ui/web/src/routes/observability/attribution.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1,9-10
+crates/admin-ui/web/src/test/routes/audit-log-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 4
+crates/admin-ui/web/src/routes/-models-search.ts
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-16
+crates/admin-ui/web/src/routes/observability/agent-sessions.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1,3-5
+crates/admin-ui/web/src/routes/review-agent.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1,6-7
+crates/admin-ui/web/src/test/routes/batches-route.test.tsx
+  s_7fd78f87a3e7f4::t_2d5299e387b3b3 18
+  s_7fd78f87a3e7f4::t_98d0516475fe98 7
+  s_fc12880257e1f7::t_00503331098db8 15-16,20,41-42,155-162,164-166,205,217-221,236-255
+crates/admin-ui/web/src/routes/rate-limits/-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-33,36-250
+  s_7fd78f87a3e7f4::t_8b417682ff096d 34-35
+crates/admin-ui/web/src/routes/observability/leaderboard.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 3-4
+crates/admin-ui/web/src/routes/login.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 3-4
+crates/admin-ui/web/src/routes/observability/-attribution-concepts/page.tsx
+  s_7fd78f87a3e7f4::t_8b417682ff096d 11
+  s_7fd78f87a3e7f4::t_c5bc8250c1ab6f 1,22
+  s_7fd78f87a3e7f4::t_ee5050782015e7 14
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 2-10,12-13,15-21,23-107
+crates/admin-ui/web/src/routes/api-keys.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 3-4
+crates/admin-ui/web/src/routes/skills/-skill-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-38,40-321
+  s_7fd78f87a3e7f4::t_da505bc3796f98 39
+crates/admin-ui/web/src/test/routes/attribution-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 6
+crates/admin-ui/web/src/routes/models.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-4
+crates/admin-ui/web/src/test/routes/spend-controls-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 19
+crates/admin-ui/web/src/routes/oauth/consent.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 2,4
+crates/admin-ui/web/src/routes/account-ready.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-2
+crates/admin-ui/web/src/routes/observability/-guardrails-search.ts
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-19
+crates/admin-ui/web/src/routes/skills/$id.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-2,4
+crates/admin-ui/web/src/routes/batches.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1,3-4
+  s_fc12880257e1f7::t_a334ccc246abf5 2,9
+crates/admin-ui/web/src/routes/observability/guardrails.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1,4-5
+crates/admin-ui/web/src/routes/account/-connections-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-237
+crates/admin-ui/web/src/routes/observability/-audit-log-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-30
+crates/admin-ui/web/src/routes/observability/-guardrails-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-51
+crates/admin-ui/web/src/test/routes/login-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 4
+crates/admin-ui/web/src/routes/observability/-agent-harnesses/page.tsx
+  s_7fd78f87a3e7f4::t_8b417682ff096d 19-20
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-18,21-408
+crates/admin-ui/web/src/routes/account/connections.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-3,5
+crates/admin-ui/web/src/routes/observability/-attribution/page.tsx
+  s_7fd78f87a3e7f4::t_8b417682ff096d 20-21,29,35,46-51
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-19,22-28,30-34,36-45,52-345
+crates/admin-ui/web/src/routes/batches/-page.tsx
+  s_7fd78f87a3e7f4::t_da505bc3796f98 26
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-23,27-30,32-36,38-54,56-112,114-131,133-149,150-238
+  s_fc12880257e1f7::t_a334ccc246abf5 24-25,31,37,55,113,132
+crates/admin-ui/web/src/routes/identity/-users/page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-155
+crates/admin-ui/web/src/routes/identity/-teams/page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-159
+crates/admin-ui/web/src/test/routes/mcp-invocations-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 5
+crates/admin-ui/web/src/routes/observability/audit-log.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1,4
+crates/admin-ui/web/src/test/routes/models-route.test.tsx
+  s_7fd78f87a3e7f4::t_2d5299e387b3b3 6
+  s_7fd78f87a3e7f4::t_98d0516475fe98 5
+crates/admin-ui/web/src/routes/profile/index.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 3-4
+crates/admin-ui/web/src/routes/observability/-usage-costs/page.tsx
+  s_7fd78f87a3e7f4::t_8b417682ff096d 23,34-38
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-22,24-33,39-406
+crates/admin-ui/web/src/test/routes/api-keys-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 5
+crates/admin-ui/web/src/routes/identity/teams.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 4
+crates/admin-ui/web/src/routes/observability/attribution_.concepts.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1,5-6
+crates/admin-ui/web/src/test/routes/agent-harnesses-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 5
+crates/admin-ui/web/src/test/routes/account-ready-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 3
+crates/admin-ui/web/src/routes/guardrails.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1,3
+crates/admin-ui/web/src/test/routes/agent-sessions-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 6
+crates/admin-ui/web/src/test/routes/guardrails-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 3
+crates/admin-ui/web/src/routes/observability/mcp-invocations.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-4
+crates/admin-ui/web/src/test/routes/request-logs-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 9
+crates/admin-ui/web/src/test/routes/usage-costs-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 11
+crates/admin-ui/web/src/routes/mcp/-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-104
+crates/admin-ui/web/src/routes/mcp/-workspace-search.ts
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-18
+crates/admin-ui/web/src/routes/observability/agent-harnesses.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 3-4
+crates/admin-ui/web/src/routes/-review-agent/page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-646
+crates/admin-ui/web/src/routes/observability/-request-logs-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-513
+crates/admin-ui/web/src/routes/profile/-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-159
+crates/admin-ui/web/src/routes/spend-controls/-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-46,52-61,63-70,72-76,79-623
+  s_7fd78f87a3e7f4::t_8b417682ff096d 47-51,62,71,77-78
+crates/admin-ui/web/src/routes/-guardrails-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-30
+crates/admin-ui/web/src/test/routes/oauth-consent-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 5
+crates/admin-ui/web/src/test/routes/rate-limits-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 12
+crates/admin-ui/web/src/routes/identity/-service-accounts-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-270
+crates/admin-ui/web/src/routes/skills/-skills.test.tsx
+  s_7fd78f87a3e7f4::t_da505bc3796f98 4
+crates/admin-ui/web/src/routes/identity/users.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1,4-5
+crates/admin-ui/web/src/routes/api-keys/-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-12,14-114
+  s_7fd78f87a3e7f4::t_8b417682ff096d 13
+crates/admin-ui/web/src/routes/mcp/index.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1,14-16
+crates/admin-ui/web/src/test/routes/account-connections-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 5
+crates/admin-ui/web/src/routes/observability/-mcp-invocations-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-744
+crates/admin-ui/web/src/test/routes/service-accounts-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 7
+crates/admin-ui/web/src/test/routes/mcp-navigation.test.tsx
+  s_7fd78f87a3e7f4::t_2d5299e387b3b3 5,42
+  s_7fd78f87a3e7f4::t_98d0516475fe98 4
+crates/admin-ui/web/src/test/routes/users-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 5,367
+crates/admin-ui/web/src/routes/observability/-agent-sessions-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-257
+crates/admin-ui/web/src/routes/-login-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-197
+crates/admin-ui/web/src/routes/observability/request-logs.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1,3-5
+crates/admin-ui/web/src/test/routes/profile-route.test.tsx
+  s_7fd78f87a3e7f4::t_98d0516475fe98 6
+crates/admin-ui/web/src/routes/-models-page.tsx
+  s_7fd78f87a3e7f4::t_8c5e4540ee8f81 1-1092
+.agents/skills/verify-oceans-admin/features/routing.json
+  s_7fd78f87a3e7f4::t_852d19e7ac2a75 218,250,283,325,357,533,630-631,649,770
+Cargo.lock
+  s_7fd78f87a3e7f4::t_d80bcf123cf3e0 1412,1414
+crates/admin-ui/web/e2e/admin-auth.e2e.ts
+  s_fc12880257e1f7::t_a60d65fdabc5f7 3-5,62-84
+  s_fc12880257e1f7::t_0d5dd32108dd45 85
+crates/admin-ui/web/src/routes/batches/-filter-bar.tsx
+  s_fc12880257e1f7::t_a334ccc246abf5 15-16,18-19,81-93,95-105,107-124,146-147
+crates/admin-ui/web/vite.config.ts
+  s_fc12880257e1f7::t_c4f2bceaac0241 10,29-30,41
+  s_fc12880257e1f7::t_7343cf0f19dd38 12-23
+crates/admin-ui/web/package.json
+  s_fc12880257e1f7::t_1f10d43648044d 44
+  s_fc12880257e1f7::t_4fe28d764f922d 7
+crates/admin-ui/web/e2e/admin-static-assets.e2e.ts
+  s_fc12880257e1f7::t_79552d5facb96f 88-122
+docs/adr/2026-12-01-admin-ui-production-assets.md
+  s_fc12880257e1f7::t_c4fb0c007e012b 1-27,40-52
+  s_fc12880257e1f7::t_72290a734ec6ed 28-39
+crates/admin-ui/web/precompress-assets.ts
+  s_fc12880257e1f7::t_4fe28d764f922d 2-7,9-10,12,15-17,19
+  s_fc12880257e1f7::t_ce51c99ef72ab8 1,8,11,13-14,18
+.agents/skills/verify-oceans-admin/features/batch-requests.md
+  s_fc12880257e1f7::t_3223dd88857fa2 31
+crates/admin-ui/web/src/routes/__root.tsx
+  s_fc12880257e1f7::t_a334ccc246abf5 4,48-54,56-59,81,101-106,142-146,181
+crates/admin-ui/web/server.ts
+  s_fc12880257e1f7::t_4fe28d764f922d 4,11-12,55-59,61-63,72-78,123,125
+  s_fc12880257e1f7::t_fa65bb4cc0e5d3 64,66-69,71
+  s_fc12880257e1f7::t_2b12ddcdbb44be 54
+  s_fc12880257e1f7::t_ce51c99ef72ab8 1,13-18,60,70,124
+  s_fc12880257e1f7::t_57d187797cfc6c 65
+crates/admin-ui/src/proxy.rs
+  s_fc12880257e1f7::t_4fe28d764f922d 73-75
+.agents/skills/verify-oceans-admin/features/password-sign-in.md
+  s_fc12880257e1f7::t_3223dd88857fa2 37
+crates/admin-ui/web/e2e/measure-loading.mjs
+  s_fc12880257e1f7::t_255a246ec20966 1-108,112-113,117-120,128
+  s_fc12880257e1f7::t_6e3a6df787bfab 109,111,114-116,121-127
+  s_fc12880257e1f7::t_ecaa32d4c9b9cd 110
+docs/adr/2026-12-01-admin-ui-navigation-loading.md
+  s_fc12880257e1f7::t_14cedfca1a6cb7 6-7
+crates/admin-ui/web/bun.lock
+  s_fc12880257e1f7::t_9c42265047834e 29,831-832,1197-1198
+crates/admin-ui/web/mise.toml
+  s_fc12880257e1f7::t_0f3cc76794556f 58-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "987491014e68e1b373b5807d09113782d5a27dfd",
+  "prompts": {},
+  "sessions": {
+    "s_7fd78f87a3e7f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "90fac265-cbe0-4bda-a416-f1b57f4b843b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    },
+    "s_fc12880257e1f7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a233ba-579c-7491-86a1-6ddb53f41ab3",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,128 @@
+.agents/skills/verify-oceans-admin/features/request-logs.md
+  s_7fbf0743ec3e57::t_a33bc573d05f44 37
+crates/admin-ui/web/src/routes/-model-benchmarks.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 6,99
+crates/admin-ui/web/e2e/skills-disabled.e2e.ts
+  s_7fbf0743ec3e57::t_a33bc573d05f44 8-12,16-19,22
+crates/admin-ui/web/src/components/ui/sheet.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 60-62
+crates/admin-ui/web/src/components/guardrails/decision-sheet.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 15-16,46-48,50,54-56,61
+crates/admin-ui/web/src/routes/mcp/-server-forms.ts
+  s_7fbf0743ec3e57::t_a33bc573d05f44 39-54,86,166-173,177,194
+crates/admin-ui/web/src/routes/mcp/-credentials.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 1-637
+crates/admin-ui/web/src/test/routes/request-logs-route.test.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 411-412,503,508-510,515
+.agents/skills/verify-oceans-admin/features/mcp.md
+  s_7fbf0743ec3e57::t_a33bc573d05f44 13,101
+crates/admin-ui/web/src/routes/batches/-components.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 1-7,14,240,296,305-320,366-372,391,397,400-402
+crates/admin-ui/web/src/components/observability/agent-sessions/session-labels.ts
+  s_7fbf0743ec3e57::t_a33bc573d05f44 1-6
+.agents/skills/verify-oceans-admin/features/batch-requests.md
+  s_7fbf0743ec3e57::t_a33bc573d05f44 32
+.agents/skills/verify-oceans-admin/features/skills.md
+  s_7fbf0743ec3e57::t_a33bc573d05f44 26
+crates/admin-ui/web/src/components/mcp/server-discovery.ts
+  s_7fbf0743ec3e57::t_a33bc573d05f44 39-50
+crates/admin-ui/web/src/components/mcp/server-registry.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 7-11
+  s_7fbf0743ec3e57::t_98204782e53efa 6
+crates/admin-ui/web/src/components/observability/agent-sessions/session-state-badge.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 1-16
+crates/admin-ui/web/src/lib/entity-tags.ts
+  s_7fbf0743ec3e57::t_a33bc573d05f44 1-15
+crates/admin-ui/web/src/routes/identity/-entity-tags.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 4
+crates/admin-ui/web/src/routes/-model-info-dialog.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 19,93,109,203,225,281,284,347,384-389,482-491,500-501
+crates/admin-ui/web/src/routes/identity/-teams/team-rows.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 30-31
+crates/admin-ui/web/src/routes/identity/-teams/membership-change-dialogs.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 98
+.agents/skills/verify-oceans-admin/features/agent-sessions.md
+  s_7fbf0743ec3e57::t_a33bc573d05f44 35
+crates/admin-ui/web/src/components/guardrails/decision-meta.ts
+  s_7fbf0743ec3e57::t_a33bc573d05f44 61-71
+crates/admin-ui/web/src/routes/identity/-user-form.ts
+  s_7fbf0743ec3e57::t_a33bc573d05f44 1
+crates/admin-ui/web/src/routes/identity/-users/user-details-dialog.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 18
+crates/admin-ui/web/src/routes/mcp/-components.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 18,59,66,69,294,305-307,310,312,315-317,436,439-441
+crates/admin-ui/web/src/routes/observability/-request-log-detail/attempts.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 8,55,71-72,74,76,91,96
+crates/admin-ui/web/src/routes/identity/service-accounts.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 12
+crates/admin-ui/web/src/routes/identity/-teams/team-form.ts
+  s_7fbf0743ec3e57::t_a33bc573d05f44 1
+crates/admin-ui/web/src/routes/observability/-request-log-detail/payloads.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 92,94
+.agents/skills/verify-oceans-admin/features/models.md
+  s_7fbf0743ec3e57::t_a33bc573d05f44 33
+crates/admin-ui/web/src/routes/identity/-teams/team-filters.ts
+  s_7fbf0743ec3e57::t_a33bc573d05f44 1
+crates/admin-ui/web/src/routes/skills/-error.test.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 53,58-65
+crates/admin-ui/web/src/routes/rate-limits/-policy-dialog.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 112
+crates/admin-ui/web/src/routes/mcp/-credential-owners.ts
+  s_7fbf0743ec3e57::t_a33bc573d05f44 1-116
+crates/admin-ui/web/src/routes/observability/-request-log-detail/request-log-detail.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 83
+crates/admin-ui/web/src/components/observability/agent-sessions/session-detail.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 35-37
+crates/admin-ui/web/src/routes/observability/-request-log-detail/format.ts
+  s_7fbf0743ec3e57::t_a33bc573d05f44 11,29-34,123-124,126-130
+crates/admin-ui/web/src/routes/mcp/-servers-tab.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 67-68,635-639,663-664,763
+.agents/skills/verify-oceans-admin/features/guardrails.md
+  s_7fbf0743ec3e57::t_a33bc573d05f44 31
+crates/admin-ui/web/src/routes/observability/-request-log-detail/summary.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 9,23,324,327,330,334
+crates/admin-ui/web/src/routes/skills/-error.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 3,5,9-16,20-31,36-39,69-96,98
+  s_7fbf0743ec3e57::t_7004e39d4ec7ba 97
+crates/admin-ui/web/src/test/routes/agent-sessions-route.test.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 686
+crates/admin-ui/web/src/test/routes/model-info-dialog.test.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 114-118,495-508
+  s_7fbf0743ec3e57::t_a39d1a414efd67 509-510
+crates/admin-ui/web/src/components/observability/agent-sessions/session-table.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 29-30
+crates/admin-ui/web/src/components/shared/entity-tags.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 1-135
+crates/admin-ui/web/src/routes/identity/-teams/add-members-dialog.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 49
+crates/admin-ui/web/src/routes/observability/-request-log-detail/tools.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 95,136-138
+  s_7fbf0743ec3e57::t_f8c6665dc295ff 139
+crates/admin-ui/web/src/test/routes/batches-route.test.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 250-274
+crates/admin-ui/web/src/test/routes/mcp-servers-route.test.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 15-17,57-58,62,198-209,279-306,1184-1418
+  s_7fbf0743ec3e57::t_1948fe390201c0 1419
+crates/admin-ui/web/src/test/routes/models-route.test.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 769-771
+crates/admin-ui/web/src/routes/identity/-teams/teams-list.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 31-32
+crates/admin-ui/web/src/components/observability/agent-session-diagnostics.tsx
+  s_7fbf0743ec3e57::t_a33bc573d05f44 7,55,159,181,205,335,339,343,352
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c820ab71b78941c6d729b35d36834fb0dcb14cf8",
+  "prompts": {},
+  "sessions": {
+    "s_7fbf0743ec3e57": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a8e4161f-5d72-4116-a965-35ffb5043af1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}

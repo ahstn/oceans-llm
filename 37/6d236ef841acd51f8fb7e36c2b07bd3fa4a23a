@@ -1,0 +1,14 @@
+Cargo.lock
+  h_2f452a9c375069 1412,1414
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "376d236ef841acd51f8fb7e36c2b07bd3fa4a23a",
+  "prompts": {},
+  "humans": {
+    "h_2f452a9c375069": {
+      "author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}

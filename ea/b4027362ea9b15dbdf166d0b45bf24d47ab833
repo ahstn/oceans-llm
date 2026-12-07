@@ -1,0 +1,23 @@
+crates/admin-ui/web/src/components/layout/app-shell.test.tsx
+  s_cae78910fb767d::t_1f7ab25ddd486f 23,25,29-34,45-46,177-179,187-197,205-211
+  s_cae78910fb767d::t_6ce6a0bfd4fd18 180-186,198-204
+  s_cae78910fb767d::t_453b60b2ad8b65 212
+crates/admin-ui/web/src/components/layout/app-shell.tsx
+  s_cae78910fb767d::t_1f7ab25ddd486f 24,56-65,67-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eab4027362ea9b15dbdf166d0b45bf24d47ab833",
+  "prompts": {},
+  "sessions": {
+    "s_cae78910fb767d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b252e6de-199c-440e-ac9c-8cc267bc148e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}

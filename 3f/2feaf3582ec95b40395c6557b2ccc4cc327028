@@ -1,0 +1,21 @@
+.agents/skills/merge-dependabot/SKILL.md
+  s_7fd78f87a3e7f4::t_f0410b36778b40 10,12-14
+.agents/skills/verify-oceans-admin/features/routing.json
+  s_7fd78f87a3e7f4::t_8d7ea5e15b3993 79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3f2feaf3582ec95b40395c6557b2ccc4cc327028",
+  "prompts": {},
+  "sessions": {
+    "s_7fd78f87a3e7f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "90fac265-cbe0-4bda-a416-f1b57f4b843b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
