@@ -13,9 +13,9 @@ export function getRouter() {
     basepath: '/admin',
     context: { queryClient },
     defaultPreload: 'intent',
-    // A page visited again within 15s shows its cached loader data without fetching it again.
+    // A page visited again within 60s shows its cached loader data without fetching it again.
     // Mutations call `router.invalidate()`, which reloads every cached match whatever its age.
-    defaultStaleTime: 15_000,
+    defaultStaleTime: 60_000,
     // The header's progress bar covers short waits. A navigation still loading after 1s swaps the
     // page for a skeleton, held for at least 500ms so it doesn't flash. Both are the router's
     // defaults, written out because the skeleton's timing is a design decision.

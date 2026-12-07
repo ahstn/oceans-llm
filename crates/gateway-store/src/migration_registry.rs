@@ -38,6 +38,7 @@ const READER_COMPATIBILITY: &[(u32, ReaderCompatibility)] = &[
     (85, ReaderCompatibility::RequiresReader(85)),
     (86, ReaderCompatibility::RequiresReader(86)),
     (87, ReaderCompatibility::Additive),
+    (88, ReaderCompatibility::Additive),
 ];
 
 /// libsql migrations that rebuild a table other tables reference, with that
@@ -615,6 +616,13 @@ pub(crate) const MIGRATION_REGISTRY: &[MigrationManifest] = &[
         checksum: "V87__request_log_list_order_index.sql",
         libsql_sql: include_str!("../migrations/V87__request_log_list_order_index.sql"),
         postgres_sql: include_str!("../migrations/postgres/V87__request_log_list_order_index.sql"),
+    },
+    MigrationManifest {
+        version: 88,
+        name: "observability_usage_rollups",
+        checksum: "V88__observability_usage_rollups.sql",
+        libsql_sql: include_str!("../migrations/V88__observability_usage_rollups.sql"),
+        postgres_sql: include_str!("../migrations/postgres/V88__observability_usage_rollups.sql"),
     },
 ];
 

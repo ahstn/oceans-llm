@@ -159,8 +159,17 @@ function readGatewayErrorBody(error: unknown, status: number) {
 }
 
 async function gatewayFetch(input: RequestInfo | URL, init?: RequestInit) {
+  let signal = init?.signal
+  if (!signal) {
+    try {
+      signal = currentRequestSignal()
+    } catch {
+      // Outside an active TanStack Start request context (for example in unit tests).
+    }
+  }
   const request = new Request(input, {
     ...init,
+    signal,
     headers: forwardRequestHeaders(mergeRequestHeaders(input, init?.headers)),
   })
   const response = await fetch(request)

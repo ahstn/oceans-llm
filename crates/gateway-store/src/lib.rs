@@ -87,6 +87,7 @@ pub(crate) mod tests {
     mod mcp_token_overhead;
     mod mcp_tool_versions;
     mod model_routing;
+    mod observability_rollups;
     mod request_log_list;
     mod request_log_purge;
     mod route_identity;

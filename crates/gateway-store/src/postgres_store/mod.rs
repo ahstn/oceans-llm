@@ -23,6 +23,7 @@ mod providers;
 mod rate_limits;
 mod request_logs;
 mod review_agent;
+mod rollups;
 mod routing;
 mod seed;
 mod skills;
@@ -85,8 +86,9 @@ use gateway_core::{
 };
 use sqlx::{
     Connection, PgPool, Row,
-    postgres::{PgPoolOptions, PgRow},
+    postgres::{PgConnectOptions, PgPoolOptions, PgRow},
 };
+use std::str::FromStr;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -100,6 +102,18 @@ use support::*;
 /// How long a pooled connection may sit idle before it is checked with a ping on checkout.
 const IDLE_CONNECTION_PING_AFTER: std::time::Duration = std::time::Duration::from_secs(60);
 
+/// Default per-statement timeout applied to pooled Postgres connections so runaway or
+/// abandoned queries cannot tie up database capacity indefinitely. Set
+/// `POSTGRES_STATEMENT_TIMEOUT_MS=0` to disable.
+const DEFAULT_POSTGRES_STATEMENT_TIMEOUT_MS: u64 = 30_000;
+
+fn postgres_statement_timeout_ms() -> u64 {
+    std::env::var("POSTGRES_STATEMENT_TIMEOUT_MS")
+        .ok()
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .unwrap_or(DEFAULT_POSTGRES_STATEMENT_TIMEOUT_MS)
+}
+
 #[derive(Clone)]
 pub struct PostgresStore {
     pool: PgPool,
@@ -107,6 +121,14 @@ pub struct PostgresStore {
 
 impl PostgresStore {
     pub async fn connect(url: &str, max_connections: u32) -> anyhow::Result<Self> {
+        let mut connect_options = PgConnectOptions::from_str(url)
+            .with_context(|| "failed parsing postgres connection URL".to_string())?;
+        let statement_timeout_ms = postgres_statement_timeout_ms();
+        if statement_timeout_ms > 0 && !url.contains("statement_timeout") {
+            connect_options = connect_options
+                .options([("statement_timeout", format!("{statement_timeout_ms}ms"))]);
+        }
+
         // sqlx pings every connection it hands out by default, which doubles the round trips of
         // each query. Only a connection that sat idle long enough for a proxy or failover to drop
         // it needs that check.
@@ -121,7 +143,7 @@ impl PostgresStore {
                     Ok(true)
                 })
             })
-            .connect(url)
+            .connect_with(connect_options)
             .await
             .with_context(|| "failed opening postgres connection pool".to_string())?;
 

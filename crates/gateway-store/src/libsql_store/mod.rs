@@ -135,6 +135,13 @@ impl LibsqlStore {
         })
     }
 
+    pub async fn refresh_observability_rollups(
+        &self,
+        _now: OffsetDateTime,
+    ) -> Result<(), StoreError> {
+        Ok(())
+    }
+
     /// Begins a write transaction on a connection of its own. Most store calls share
     /// `self.connection` (skills, routing, and rate limits open their own), so a transaction
     /// there would fail with "cannot start a transaction within a transaction" whenever another

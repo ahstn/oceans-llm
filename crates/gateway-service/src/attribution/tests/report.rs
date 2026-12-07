@@ -1453,6 +1453,86 @@ async fn the_summary_build_matches_the_full_reports_summary() {
 }
 
 #[tokio::test]
+async fn build_with_previous_matches_independent_report_and_summary() {
+    use crate::attribution::{build_attribution_report_with_previous, build_attribution_summary};
+
+    let dev = user_owner(Uuid::new_v4());
+    let current = AttributionReportQuery {
+        from: t0() + Duration::days(7),
+        to: t0() + Duration::days(14) - Duration::milliseconds(1),
+        ..query()
+    };
+    let previous = AttributionReportQuery {
+        from: t0(),
+        to: t0() + Duration::days(7) - Duration::milliseconds(1),
+        ..query()
+    };
+    let mut store = FakeStore::with_commits(vec![
+        commit(
+            1,
+            &dev,
+            REPOSITORY,
+            t0() + Duration::days(2),
+            vec![note_session("s_prev", &["h_shared", "h_prev_only"])],
+        ),
+        commit(
+            2,
+            &dev,
+            REPOSITORY,
+            t0() + Duration::days(9),
+            vec![note_session("s_curr", &["h_shared", "h_curr_only"])],
+        ),
+    ]);
+    store.pull_requests = Mutex::new(vec![
+        pull_request(11, &dev, t0() + Duration::days(3), &[1]),
+        pull_request(12, &dev, t0() + Duration::days(10), &[2]),
+    ]);
+    store.facts = vec![
+        request(
+            &dev,
+            "h_shared",
+            "req-prev-shared",
+            t0() + Duration::days(1),
+        ),
+        request(
+            &dev,
+            "h_prev_only",
+            "req-prev-only",
+            t0() + Duration::days(1) + Duration::hours(2),
+        ),
+        request(
+            &dev,
+            "h_shared",
+            "req-curr-shared",
+            t0() + Duration::days(8),
+        ),
+        request(
+            &dev,
+            "h_curr_only",
+            "req-curr-only",
+            t0() + Duration::days(8) + Duration::hours(2),
+        ),
+    ];
+
+    let expected_report = build_attribution_report(&store, &current)
+        .await
+        .expect("standalone current report");
+    let (expected_prev_summary, expected_prev_coverage) =
+        build_attribution_summary(&store, &previous)
+            .await
+            .expect("standalone previous summary");
+
+    let (actual_report, actual_prev_summary, actual_prev_coverage) =
+        build_attribution_report_with_previous(&store, &current, &previous)
+            .await
+            .expect("combined report with previous");
+
+    assert_eq!(actual_report, expected_report);
+    assert_eq!(actual_prev_summary, expected_prev_summary);
+    assert_eq!(actual_prev_coverage, expected_prev_coverage);
+}
+
+#[tokio::test]
 async fn the_harness_build_keeps_only_what_agent_harnesses_reads() {
     use crate::attribution::build_attribution_harness_report;
 

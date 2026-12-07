@@ -487,6 +487,44 @@ impl AnyStore {
             )),
         }
     }
+
+    pub async fn list_users_by_ids(
+        &self,
+        user_ids: &[Uuid],
+    ) -> Result<Vec<UserRecord>, StoreError> {
+        match self {
+            Self::Libsql(store) => store.list_users_by_ids(user_ids).await,
+            Self::Postgres(store) => store.list_users_by_ids(user_ids).await,
+        }
+    }
+
+    pub async fn list_service_accounts_by_ids(
+        &self,
+        service_account_ids: &[Uuid],
+    ) -> Result<Vec<gateway_core::ServiceAccountRecord>, StoreError> {
+        match self {
+            Self::Libsql(store) => {
+                store
+                    .list_service_accounts_by_ids(service_account_ids)
+                    .await
+            }
+            Self::Postgres(store) => {
+                store
+                    .list_service_accounts_by_ids(service_account_ids)
+                    .await
+            }
+        }
+    }
+
+    pub async fn refresh_observability_rollups(
+        &self,
+        now: OffsetDateTime,
+    ) -> Result<(), StoreError> {
+        match self {
+            Self::Libsql(store) => store.refresh_observability_rollups(now).await,
+            Self::Postgres(store) => store.refresh_observability_rollups(now).await,
+        }
+    }
 }
 
 macro_rules! dispatch_store {

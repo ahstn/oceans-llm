@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     future::Future,
     hash::Hash,
     sync::Arc,
@@ -16,6 +16,7 @@ pub enum CacheStatus {
 
 struct CacheEntry<V> {
     value: V,
+    fresh_until: tokio::time::Instant,
     expires_at: tokio::time::Instant,
 }
 
@@ -63,10 +64,19 @@ impl<K: Clone + Eq + Hash, V> Entries<K, V> {
 
 pub struct ResponseCache<K, V> {
     ttl: Duration,
+    stale_ttl: Duration,
     entries: Mutex<Entries<K, V>>,
     /// Held only to look up or remove a gate, never across an await, so a
     /// share can leave it from `Drop`.
     load_gates: LoadGates<K>,
+    /// Keys with an active background stale-while-revalidate refresh in flight.
+    refreshing: std::sync::Mutex<HashSet<K>>,
+}
+
+enum Lookup<V> {
+    Fresh(V),
+    Stale(V),
+    Miss,
 }
 
 type LoadGates<K> = std::sync::Mutex<HashMap<K, Arc<Mutex<()>>>>;
@@ -104,13 +114,20 @@ where
 {
     #[must_use]
     pub fn new(ttl: Duration) -> Self {
+        Self::new_with_stale(ttl, Duration::ZERO)
+    }
+
+    #[must_use]
+    pub fn new_with_stale(ttl: Duration, stale_ttl: Duration) -> Self {
         Self {
             ttl,
+            stale_ttl,
             entries: Mutex::new(Entries {
                 map: HashMap::new(),
                 expiry_order: VecDeque::new(),
             }),
             load_gates: std::sync::Mutex::new(HashMap::new()),
+            refreshing: std::sync::Mutex::new(HashSet::new()),
         }
     }
 
@@ -127,20 +144,7 @@ where
             return Ok((value, CacheStatus::Hit));
         }
 
-        let share = {
-            let mut load_gates = self
-                .load_gates
-                .lock()
-                .unwrap_or_else(|poison| poison.into_inner());
-            LoadGateShare {
-                gates: &self.load_gates,
-                key: key.clone(),
-                gate: load_gates
-                    .entry(key.clone())
-                    .or_insert_with(|| Arc::new(Mutex::new(())))
-                    .clone(),
-            }
-        };
+        let share = self.acquire_gate_share(&key);
         let _load_guard = share.gate.lock().await;
 
         if let Some(value) = self.get_fresh(&key).await {
@@ -151,22 +155,151 @@ where
             Ok(value) => value,
             Err(error) => return Err((error, CacheStatus::Miss)),
         };
-        self.entries.lock().await.insert(
-            key.clone(),
-            CacheEntry {
-                value: value.clone(),
-                expires_at: tokio::time::Instant::now() + self.ttl,
-            },
-        );
+        self.store(key, value.clone()).await;
 
         Ok((value, CacheStatus::Miss))
     }
 
+    /// Serves fresh entries immediately, serves stale entries (within `stale_ttl`) immediately
+    /// while triggering a single background refresh, and single-flights cold misses.
+    pub async fn get_or_load_swr<E, F, Fut>(
+        self: &Arc<Self>,
+        key: K,
+        loader: F,
+    ) -> Result<(V, CacheStatus), (E, CacheStatus)>
+    where
+        K: Send + Sync + 'static,
+        V: Send + Sync + 'static,
+        E: Send + 'static,
+        F: FnOnce() -> Fut + Send + 'static,
+        Fut: Future<Output = Result<V, E>> + Send + 'static,
+    {
+        match self.lookup(&key).await {
+            Lookup::Fresh(value) => return Ok((value, CacheStatus::Hit)),
+            Lookup::Stale(value) => {
+                self.spawn_background_refresh(key, loader);
+                return Ok((value, CacheStatus::Hit));
+            }
+            Lookup::Miss => {}
+        }
+
+        let share = self.acquire_gate_share(&key);
+        let _load_guard = share.gate.lock().await;
+
+        match self.lookup(&key).await {
+            Lookup::Fresh(value) | Lookup::Stale(value) => return Ok((value, CacheStatus::Hit)),
+            Lookup::Miss => {}
+        }
+
+        let value = match loader().await {
+            Ok(value) => value,
+            Err(error) => return Err((error, CacheStatus::Miss)),
+        };
+        self.store(key, value.clone()).await;
+
+        Ok((value, CacheStatus::Miss))
+    }
+
+    fn spawn_background_refresh<E, F, Fut>(self: &Arc<Self>, key: K, loader: F)
+    where
+        K: Send + Sync + 'static,
+        V: Send + Sync + 'static,
+        E: Send + 'static,
+        F: FnOnce() -> Fut + Send + 'static,
+        Fut: Future<Output = Result<V, E>> + Send + 'static,
+    {
+        {
+            let mut refreshing = self
+                .refreshing
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
+            if !refreshing.insert(key.clone()) {
+                return;
+            }
+        }
+        let cache = Arc::clone(self);
+        tokio::spawn(async move {
+            struct Guard<K: Eq + Hash, V> {
+                cache: Arc<ResponseCache<K, V>>,
+                key: K,
+            }
+            impl<K: Eq + Hash, V> Drop for Guard<K, V> {
+                fn drop(&mut self) {
+                    let mut set = self
+                        .cache
+                        .refreshing
+                        .lock()
+                        .unwrap_or_else(|poison| poison.into_inner());
+                    set.remove(&self.key);
+                }
+            }
+            let guard = Guard {
+                cache: Arc::clone(&cache),
+                key: key.clone(),
+            };
+            let share = cache.acquire_gate_share(&key);
+            let _load_guard = share.gate.lock().await;
+            if cache.get_fresh(&key).await.is_some() {
+                drop(guard);
+                return;
+            }
+            if let Ok(value) = loader().await {
+                cache.store(key, value).await;
+            }
+            drop(guard);
+        });
+    }
+
+    fn acquire_gate_share(&self, key: &K) -> LoadGateShare<'_, K> {
+        let mut load_gates = self
+            .load_gates
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        LoadGateShare {
+            gates: &self.load_gates,
+            key: key.clone(),
+            gate: load_gates
+                .entry(key.clone())
+                .or_insert_with(|| Arc::new(Mutex::new(())))
+                .clone(),
+        }
+    }
+
+    async fn store(&self, key: K, value: V) {
+        let now = tokio::time::Instant::now();
+        let fresh_until = now + self.ttl;
+        let expires_at = fresh_until + self.stale_ttl;
+        self.entries.lock().await.insert(
+            key,
+            CacheEntry {
+                value,
+                fresh_until,
+                expires_at,
+            },
+        );
+    }
+
+    async fn lookup(&self, key: &K) -> Lookup<V> {
+        let now = tokio::time::Instant::now();
+        let mut entries = self.entries.lock().await;
+        match entries.map.get(key) {
+            Some(entry) if entry.fresh_until > now => Lookup::Fresh(entry.value.clone()),
+            Some(entry) if entry.expires_at > now => Lookup::Stale(entry.value.clone()),
+            Some(_) => {
+                entries.map.remove(key);
+                Lookup::Miss
+            }
+            None => Lookup::Miss,
+        }
+    }
+
     async fn get_fresh(&self, key: &K) -> Option<V> {
+        let now = tokio::time::Instant::now();
         let entry = {
             let mut entries = self.entries.lock().await;
             match entries.map.get(key) {
-                Some(entry) if entry.expires_at > tokio::time::Instant::now() => Arc::clone(entry),
+                Some(entry) if entry.fresh_until > now => Arc::clone(entry),
+                Some(entry) if entry.expires_at > now => return None,
                 Some(_) => {
                     entries.map.remove(key);
                     return None;
@@ -228,6 +361,52 @@ mod tests {
         .await;
         assert!(cancelled.is_err());
         assert!(cache.load_gates.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn stale_entry_returns_immediately_and_refreshes_in_background() {
+        let cache = Arc::new(ResponseCache::new_with_stale(
+            Duration::from_millis(25),
+            Duration::from_secs(5),
+        ));
+        let load_count = Arc::new(AtomicUsize::new(0));
+
+        let (initial, status) = cache
+            .get_or_load_swr("7d", {
+                let load_count = Arc::clone(&load_count);
+                move || async move { Ok::<_, ()>(load_count.fetch_add(1, Ordering::SeqCst) + 1) }
+            })
+            .await
+            .expect("initial load");
+        assert_eq!(initial, 1);
+        assert_eq!(status, CacheStatus::Miss);
+
+        tokio::time::sleep(Duration::from_millis(40)).await;
+
+        let (stale_value, status) = cache
+            .get_or_load_swr("7d", {
+                let load_count = Arc::clone(&load_count);
+                move || async move { Ok::<_, ()>(load_count.fetch_add(1, Ordering::SeqCst) + 1) }
+            })
+            .await
+            .expect("stale hit");
+        assert_eq!(stale_value, 1);
+        assert_eq!(status, CacheStatus::Hit);
+
+        for _ in 0..50 {
+            if load_count.load(Ordering::SeqCst) == 2 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(load_count.load(Ordering::SeqCst), 2);
+
+        let (refreshed, status) = cache
+            .get_or_load_swr("7d", || async { Ok::<_, ()>(99) })
+            .await
+            .expect("fresh hit after background refresh");
+        assert_eq!(refreshed, 2);
+        assert_eq!(status, CacheStatus::Hit);
     }
 
     #[tokio::test]

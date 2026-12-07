@@ -43,7 +43,22 @@ mod request_log_purge;
 
 use local_demo_seed::{LOCAL_DEMO_USER_PASSWORD, seed_local_demo_data};
 
-const ADMIN_VIEW_CACHE_TTL: Duration = Duration::from_secs(30);
+const DEFAULT_ADMIN_VIEW_CACHE_TTL_SECS: u64 = 60;
+const DEFAULT_ADMIN_VIEW_CACHE_STALE_TTL_SECS: u64 = 300;
+const OBSERVABILITY_ROLLUP_REFRESH_INTERVAL: Duration = Duration::from_secs(60);
+
+fn admin_view_cache_ttls() -> (Duration, Duration) {
+    (
+        Duration::from_secs(env_u64(
+            "ADMIN_VIEW_CACHE_TTL_SECS",
+            DEFAULT_ADMIN_VIEW_CACHE_TTL_SECS,
+        )),
+        Duration::from_secs(env_u64(
+            "ADMIN_VIEW_CACHE_STALE_TTL_SECS",
+            DEFAULT_ADMIN_VIEW_CACHE_STALE_TTL_SECS,
+        )),
+    )
+}
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -307,6 +322,7 @@ async fn run_serve_with_store(
 
     let shutdown = Shutdown::new();
     let traffic = Arc::new(TrafficCounters::new());
+    let (admin_cache_ttl, admin_cache_stale_ttl) = admin_view_cache_ttls();
     let state = AppState {
         service: service.clone(),
         skills: build_skill_service(config, service.store().clone()).await?,
@@ -363,9 +379,26 @@ async fn run_serve_with_store(
         attribution_pages: config.attribution.pages,
         admin_permissions,
         mcp_organisation_publishing: config.mcp.registry.organisation_publishing,
-        leaderboard_cache: Arc::new(ResponseCache::new(ADMIN_VIEW_CACHE_TTL)),
-        harness_usage_cache: Arc::new(ResponseCache::new(ADMIN_VIEW_CACHE_TTL)),
-        spend_report_cache: Arc::new(ResponseCache::new(ADMIN_VIEW_CACHE_TTL)),
+        leaderboard_cache: Arc::new(ResponseCache::new_with_stale(
+            admin_cache_ttl,
+            admin_cache_stale_ttl,
+        )),
+        harness_usage_cache: Arc::new(ResponseCache::new_with_stale(
+            admin_cache_ttl,
+            admin_cache_stale_ttl,
+        )),
+        spend_report_cache: Arc::new(ResponseCache::new_with_stale(
+            admin_cache_ttl,
+            admin_cache_stale_ttl,
+        )),
+        attribution_report_cache: Arc::new(ResponseCache::new_with_stale(
+            admin_cache_ttl,
+            admin_cache_stale_ttl,
+        )),
+        profile_usage_cache: Arc::new(ResponseCache::new_with_stale(
+            admin_cache_ttl,
+            admin_cache_stale_ttl,
+        )),
         mcp_telemetry_cache: Arc::new(ResponseCache::new(
             gateway::http::handlers::MCP_TELEMETRY_CACHE_TTL,
         )),
@@ -376,6 +409,7 @@ async fn run_serve_with_store(
     };
     gateway::batch_worker::spawn(state.clone());
     spawn_mcp_client_oauth_cleanup_loop(state.store.clone(), state.mcp_client_oauth.clone());
+    spawn_observability_rollup_loop(state.store.clone());
     let app = build_router(state, load_admin_ui_config(args.admin_ui_upstream));
 
     let listener = TcpListener::bind(bind_address)
@@ -712,6 +746,22 @@ fn spawn_pricing_catalog_refresh_loop(
             interval.tick().await;
             if let Err(error) = service.refresh_pricing_catalog_if_stale().await {
                 tracing::warn!(error = %error, "background pricing catalog refresh failed");
+            }
+        }
+    });
+}
+
+fn spawn_observability_rollup_loop(store: Arc<AnyStore>) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(OBSERVABILITY_ROLLUP_REFRESH_INTERVAL);
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            interval.tick().await;
+            if let Err(error) = store
+                .refresh_observability_rollups(time::OffsetDateTime::now_utc())
+                .await
+            {
+                tracing::warn!(error = %error, "observability rollup refresh failed");
             }
         }
     });

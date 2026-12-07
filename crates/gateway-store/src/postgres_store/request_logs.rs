@@ -9,64 +9,132 @@ use gateway_core::{
 };
 
 const REQUEST_LOG_PURGE_BATCH_SIZE: i64 = 1_000;
+/// Cap request log list counts so unfiltered/broad queries stay sub-5ms on multi-million-row
+/// tables while small/filtered views (<= 10,000 rows) still return exact totals.
+const REQUEST_LOG_COUNT_CAP: i64 = 10_001;
 
-/// Shared FROM/WHERE for the request log list count and page queries. `$13` is the free-text
-/// search, matched case-insensitively against model keys and the caller's user name/email.
-/// C collation matches SQLite's ASCII-only lowercasing, independent of the database locale.
-/// `$14` keeps logs whose priced usage cost is above that many nano-dollars, matching usage on
-/// `(request_id, api_key_id)` as the list's cost column does. A pair shared by several logs is
-/// ambiguous, so, as in the usage lookup, none of those logs match.
-const REQUEST_LOG_LIST_FROM_WHERE: &str = r#"
-            FROM request_logs
-            LEFT JOIN users ON users.user_id = request_logs.user_id
-            WHERE ($1::text IS NULL OR request_logs.request_id = $1)
-              AND ($2::text IS NULL OR request_logs.model_key = $2)
-              AND ($3::text IS NULL OR request_logs.provider_key = $3)
-              AND ($4::bigint IS NULL OR request_logs.status_code = $4)
-              AND ($5::text IS NULL OR request_logs.user_id = $5)
-              AND ($6::text IS NULL OR request_logs.team_id = $6)
-              AND ($7::text IS NULL OR request_logs.service_account_id = $7)
-              AND ($8::text IS NULL OR request_logs.caller_service = $8)
-              AND ($9::text IS NULL OR request_logs.caller_component = $9)
-              AND ($10::text IS NULL OR request_logs.caller_env = $10)
-              AND (
-                ($11::text IS NULL AND $12::text IS NULL)
-                OR EXISTS (
-                  SELECT 1
-                  FROM request_log_tags
-                  WHERE request_log_tags.request_log_id = request_logs.request_log_id
-                    AND request_log_tags.tag_key = $11
-                    AND request_log_tags.tag_value = $12
-                )
-              )
-              AND (
-                $13::text IS NULL
-                OR strpos(lower(request_logs.model_key COLLATE "C"), lower($13 COLLATE "C")) > 0
-                OR strpos(
-                  lower(request_logs.resolved_model_key COLLATE "C"),
-                  lower($13 COLLATE "C")
-                ) > 0
-                OR strpos(lower(users.name COLLATE "C"), lower($13 COLLATE "C")) > 0
-                OR strpos(lower(users.email COLLATE "C"), lower($13 COLLATE "C")) > 0
-              )
-              AND (
-                $14::bigint IS NULL
-                OR EXISTS (
-                  SELECT 1
-                  FROM usage_cost_events AS ledger
-                  WHERE ledger.request_id = request_logs.request_id
-                    AND ledger.api_key_id = request_logs.api_key_id
-                    AND ledger.pricing_status IN ('priced', 'legacy_estimated')
-                    AND ledger.computed_cost_nanos > $14
-                    AND (
-                      SELECT COUNT(*)
-                      FROM request_logs AS same_key
-                      WHERE same_key.request_id = request_logs.request_id
-                        AND same_key.api_key_id = request_logs.api_key_id
-                    ) = 1
-                )
-              )
-"#;
+/// Appends dynamic `FROM request_logs [LEFT JOIN users] [WHERE ...]` clauses so Postgres never
+/// falls into a generic-plan cliff across 14 `($n IS NULL OR ...)` predicates and omits unused
+/// joins/subqueries when their filters are absent.
+fn push_request_log_from_where<'a>(
+    builder: &mut sqlx::QueryBuilder<'a, sqlx::Postgres>,
+    query: &'a RequestLogQuery,
+    search: Option<&'a str>,
+) {
+    builder.push(" FROM request_logs");
+    if search.is_some() {
+        builder.push(" LEFT JOIN users ON users.user_id = request_logs.user_id");
+    }
+
+    let mut has_where = false;
+    let push_cond =
+        |b: &mut sqlx::QueryBuilder<'a, sqlx::Postgres>, has_where: &mut bool, prefix: &str| {
+            b.push(if *has_where { " AND " } else { " WHERE " });
+            *has_where = true;
+            b.push(prefix);
+        };
+
+    if let Some(request_id) = query.request_id.as_deref() {
+        push_cond(builder, &mut has_where, "request_logs.request_id = ");
+        builder.push_bind(request_id);
+    }
+    if let Some(model_key) = query.model_key.as_deref() {
+        push_cond(builder, &mut has_where, "request_logs.model_key = ");
+        builder.push_bind(model_key);
+    }
+    if let Some(provider_key) = query.provider_key.as_deref() {
+        push_cond(builder, &mut has_where, "request_logs.provider_key = ");
+        builder.push_bind(provider_key);
+    }
+    if let Some(status_code) = query.status_code {
+        push_cond(builder, &mut has_where, "request_logs.status_code = ");
+        builder.push_bind(status_code);
+    }
+    if let Some(user_id) = query.user_id {
+        push_cond(builder, &mut has_where, "request_logs.user_id = ");
+        builder.push_bind(user_id.to_string());
+    }
+    if let Some(team_id) = query.team_id {
+        push_cond(builder, &mut has_where, "request_logs.team_id = ");
+        builder.push_bind(team_id.to_string());
+    }
+    if let Some(service_account_id) = query.service_account_id {
+        push_cond(
+            builder,
+            &mut has_where,
+            "request_logs.service_account_id = ",
+        );
+        builder.push_bind(service_account_id.to_string());
+    }
+    if let Some(service) = query.service.as_deref() {
+        push_cond(builder, &mut has_where, "request_logs.caller_service = ");
+        builder.push_bind(service);
+    }
+    if let Some(component) = query.component.as_deref() {
+        push_cond(builder, &mut has_where, "request_logs.caller_component = ");
+        builder.push_bind(component);
+    }
+    if let Some(env) = query.env.as_deref() {
+        push_cond(builder, &mut has_where, "request_logs.caller_env = ");
+        builder.push_bind(env);
+    }
+    if let (Some(tag_key), Some(tag_value)) = (query.tag_key.as_deref(), query.tag_value.as_deref())
+    {
+        push_cond(
+            builder,
+            &mut has_where,
+            "EXISTS (SELECT 1 FROM request_log_tags \
+             WHERE request_log_tags.request_log_id = request_logs.request_log_id \
+               AND request_log_tags.tag_key = ",
+        );
+        builder.push_bind(tag_key);
+        builder.push(" AND request_log_tags.tag_value = ");
+        builder.push_bind(tag_value);
+        builder.push(")");
+    }
+    if let Some(search) = search {
+        // C collation matches SQLite's ASCII-only lowercasing, independent of database locale.
+        push_cond(
+            builder,
+            &mut has_where,
+            "(strpos(lower(request_logs.model_key COLLATE \"C\"), lower(",
+        );
+        builder.push_bind(search);
+        builder.push(
+            " COLLATE \"C\")) > 0 \
+             OR strpos(lower(request_logs.resolved_model_key COLLATE \"C\"), lower(",
+        );
+        builder.push_bind(search);
+        builder.push(
+            " COLLATE \"C\")) > 0 \
+             OR strpos(lower(users.name COLLATE \"C\"), lower(",
+        );
+        builder.push_bind(search);
+        builder.push(
+            " COLLATE \"C\")) > 0 \
+             OR strpos(lower(users.email COLLATE \"C\"), lower(",
+        );
+        builder.push_bind(search);
+        builder.push(" COLLATE \"C\")) > 0)");
+    }
+    if let Some(min_cost_nanos) = query.min_cost_usd_nanos {
+        push_cond(
+            builder,
+            &mut has_where,
+            "EXISTS (SELECT 1 FROM usage_cost_events AS ledger \
+             WHERE ledger.request_id = request_logs.request_id \
+               AND ledger.api_key_id = request_logs.api_key_id \
+               AND ledger.pricing_status IN ('priced', 'legacy_estimated') \
+               AND ledger.computed_cost_nanos > ",
+        );
+        builder.push_bind(min_cost_nanos);
+        builder.push(
+            " AND (SELECT COUNT(*) FROM request_logs AS same_key \
+                   WHERE same_key.request_id = request_logs.request_id \
+                     AND same_key.api_key_id = request_logs.api_key_id) = 1)",
+        );
+    }
+}
 
 fn normalize_query(query: &RequestLogQuery) -> (i64, i64) {
     let page = query.page.max(1);
@@ -376,86 +444,61 @@ impl RequestLogRepository for PostgresStore {
     ) -> Result<RequestLogPage, StoreError> {
         let (page, offset) = normalize_query(query);
         let page_size = i64::from(query.page_size.clamp(1, MAX_REQUEST_LOG_PAGE_SIZE));
-        let request_id = query.request_id.as_deref();
-        let model_key = query.model_key.as_deref();
-        let provider_key = query.provider_key.as_deref();
-        let user_id = query.user_id.map(|value| value.to_string());
-        let team_id = query.team_id.map(|value| value.to_string());
-        let service_account_id = query.service_account_id.map(|value| value.to_string());
-        let service = query.service.as_deref();
-        let component = query.component.as_deref();
-        let env = query.env.as_deref();
-        let tag_key = query.tag_key.as_deref();
-        let tag_value = query.tag_value.as_deref();
-
         let search = query.q.as_deref().map(str::trim).filter(|q| !q.is_empty());
+        let count_cap = offset
+            .saturating_add(page_size)
+            .saturating_add(1)
+            .max(REQUEST_LOG_COUNT_CAP);
 
-        let total_row = sqlx::query(&format!("SELECT COUNT(*) {REQUEST_LOG_LIST_FROM_WHERE}"))
-            .bind(request_id)
-            .bind(model_key)
-            .bind(provider_key)
-            .bind(query.status_code)
-            .bind(user_id.clone())
-            .bind(team_id.clone())
-            .bind(service_account_id.clone())
-            .bind(service)
-            .bind(component)
-            .bind(env)
-            .bind(tag_key)
-            .bind(tag_value)
-            .bind(search)
-            .bind(query.min_cost_usd_nanos)
+        let mut count_builder =
+            sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT COUNT(*)::BIGINT FROM (SELECT 1");
+        push_request_log_from_where(&mut count_builder, query, search);
+        count_builder.push(" LIMIT ");
+        count_builder.push_bind(count_cap);
+        count_builder.push(") AS bounded_request_logs");
+        let total: i64 = count_builder
+            .build()
             .fetch_one(&self.pool)
             .await
+            .map_err(to_query_error)?
+            .try_get(0)
             .map_err(to_query_error)?;
-        let total: i64 = total_row.try_get(0).map_err(to_query_error)?;
 
-        let mut items = sqlx::query(&format!(
-            r#"
-            SELECT request_logs.request_log_id, request_logs.request_id,
-                   request_logs.api_key_id, request_logs.user_id, request_logs.team_id,
-                   request_logs.service_account_id, request_logs.model_key,
-                   request_logs.resolved_model_key, request_logs.provider_key,
-                   request_logs.status_code, request_logs.latency_ms,
-                   request_logs.prompt_tokens, request_logs.completion_tokens,
-                   request_logs.total_tokens, request_logs.has_payload,
-                   request_logs.request_payload_truncated,
-                   request_logs.response_payload_truncated, request_logs.caller_service,
-                   request_logs.caller_component, request_logs.caller_env,
-                   request_logs.metadata_json, request_logs.occurred_at,
-                   request_logs.error_code, request_logs.referenced_mcp_server_count,
-                   request_logs.exposed_tool_count, request_logs.invoked_tool_count,
-                   request_logs.filtered_tool_count, request_logs.user_agent_raw,
-                   request_logs.agent_harness_key, request_logs.agent_harness_label,
-                   request_logs.request_tool_count, request_logs.invoked_distinct_tool_count,
-                   request_logs.invoked_mcp_tool_count
-            {REQUEST_LOG_LIST_FROM_WHERE}
-            ORDER BY request_logs.occurred_at DESC, request_logs.request_log_id DESC
-            LIMIT $15 OFFSET $16
-            "#
-        ))
-        .bind(request_id)
-        .bind(model_key)
-        .bind(provider_key)
-        .bind(query.status_code)
-        .bind(user_id)
-        .bind(team_id)
-        .bind(service_account_id)
-        .bind(service)
-        .bind(component)
-        .bind(env)
-        .bind(tag_key)
-        .bind(tag_value)
-        .bind(search)
-        .bind(query.min_cost_usd_nanos)
-        .bind(page_size)
-        .bind(offset)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(to_query_error)?
-        .iter()
-        .map(decode_request_log_row)
-        .collect::<Result<Vec<_>, _>>()?;
+        let mut page_builder = sqlx::QueryBuilder::<sqlx::Postgres>::new(
+            r#"SELECT request_logs.request_log_id, request_logs.request_id,
+                      request_logs.api_key_id, request_logs.user_id, request_logs.team_id,
+                      request_logs.service_account_id, request_logs.model_key,
+                      request_logs.resolved_model_key, request_logs.provider_key,
+                      request_logs.status_code, request_logs.latency_ms,
+                      request_logs.prompt_tokens, request_logs.completion_tokens,
+                      request_logs.total_tokens, request_logs.has_payload,
+                      request_logs.request_payload_truncated,
+                      request_logs.response_payload_truncated, request_logs.caller_service,
+                      request_logs.caller_component, request_logs.caller_env,
+                      request_logs.metadata_json, request_logs.occurred_at,
+                      request_logs.error_code, request_logs.referenced_mcp_server_count,
+                      request_logs.exposed_tool_count, request_logs.invoked_tool_count,
+                      request_logs.filtered_tool_count, request_logs.user_agent_raw,
+                      request_logs.agent_harness_key, request_logs.agent_harness_label,
+                      request_logs.request_tool_count, request_logs.invoked_distinct_tool_count,
+                      request_logs.invoked_mcp_tool_count"#,
+        );
+        push_request_log_from_where(&mut page_builder, query, search);
+        page_builder.push(
+            " ORDER BY request_logs.occurred_at DESC, request_logs.request_log_id DESC LIMIT ",
+        );
+        page_builder.push_bind(page_size);
+        page_builder.push(" OFFSET ");
+        page_builder.push_bind(offset);
+
+        let mut items = page_builder
+            .build()
+            .fetch_all(&self.pool)
+            .await
+            .map_err(to_query_error)?
+            .iter()
+            .map(decode_request_log_row)
+            .collect::<Result<Vec<_>, _>>()?;
 
         let request_log_ids = items
             .iter()
@@ -483,44 +526,7 @@ impl RequestLogRepository for PostgresStore {
         window_end: time::OffsetDateTime,
         limit: u32,
     ) -> Result<Vec<HarnessUsageLeaderRecord>, StoreError> {
-        let rows = sqlx::query(
-            r#"
-            SELECT agent_harness_key,
-                   MIN(agent_harness_label) AS agent_harness_label,
-                   COUNT(*)::BIGINT AS request_count,
-                   CASE WHEN COUNT(*) = COUNT(prompt_tokens)
-                       THEN SUM(prompt_tokens)::BIGINT END AS prompt_tokens,
-                   CASE WHEN COUNT(*) = COUNT(completion_tokens)
-                       THEN SUM(completion_tokens)::BIGINT END AS completion_tokens,
-                   CASE WHEN COUNT(*) = COUNT(total_tokens)
-                       THEN SUM(total_tokens)::BIGINT END AS total_tokens
-            FROM request_logs
-            WHERE occurred_at >= $1
-              AND occurred_at < $2
-            GROUP BY agent_harness_key
-            ORDER BY request_count DESC, agent_harness_label ASC, agent_harness_key ASC
-            LIMIT $3
-            "#,
-        )
-        .bind(window_start.unix_timestamp())
-        .bind(window_end.unix_timestamp())
-        .bind(i64::from(limit))
-        .fetch_all(&self.pool)
-        .await
-        .map_err(to_query_error)?;
-
-        rows.iter()
-            .map(|row| {
-                Ok(HarnessUsageLeaderRecord {
-                    agent_harness_key: row.try_get(0).map_err(to_query_error)?,
-                    agent_harness_label: row.try_get(1).map_err(to_query_error)?,
-                    request_count: row.try_get(2).map_err(to_query_error)?,
-                    prompt_tokens: row.try_get(3).map_err(to_query_error)?,
-                    completion_tokens: row.try_get(4).map_err(to_query_error)?,
-                    total_tokens: row.try_get(5).map_err(to_query_error)?,
-                })
-            })
-            .collect()
+        rollups::list_harness_usage_leaders(&self.pool, window_start, window_end, limit).await
     }
 
     async fn list_harness_usage_bucket_aggregates(
@@ -530,41 +536,14 @@ impl RequestLogRepository for PostgresStore {
         bucket_hours: u8,
         agent_harness_keys: &[String],
     ) -> Result<Vec<HarnessUsageBucketRecord>, StoreError> {
-        if agent_harness_keys.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        let rows = sqlx::query(
-            r#"
-            SELECT agent_harness_key,
-                   $1 + (((occurred_at - $1) / $3) * $3) AS bucket_start,
-                   COUNT(*) AS request_count
-            FROM request_logs
-            WHERE occurred_at >= $1
-              AND occurred_at < $2
-              AND agent_harness_key = ANY($4)
-            GROUP BY agent_harness_key, bucket_start
-            ORDER BY bucket_start ASC, agent_harness_key ASC
-            "#,
+        rollups::list_harness_usage_bucket_aggregates(
+            &self.pool,
+            window_start,
+            window_end,
+            bucket_hours,
+            agent_harness_keys,
         )
-        .bind(window_start.unix_timestamp())
-        .bind(window_end.unix_timestamp())
-        .bind(i64::from(bucket_hours) * 60 * 60)
-        .bind(agent_harness_keys)
-        .fetch_all(&self.pool)
         .await
-        .map_err(to_query_error)?;
-
-        rows.iter()
-            .map(|row| {
-                let bucket_start: i64 = row.try_get(1).map_err(to_query_error)?;
-                Ok(HarnessUsageBucketRecord {
-                    agent_harness_key: row.try_get(0).map_err(to_query_error)?,
-                    bucket_start: unix_to_datetime(bucket_start)?,
-                    request_count: row.try_get(2).map_err(to_query_error)?,
-                })
-            })
-            .collect()
     }
 
     async fn list_user_harness_daily_usage(
@@ -573,40 +552,7 @@ impl RequestLogRepository for PostgresStore {
         window_end: time::OffsetDateTime,
         user_id: Uuid,
     ) -> Result<Vec<HarnessUsageDailyRecord>, StoreError> {
-        let rows = sqlx::query(
-            r#"
-            SELECT ((occurred_at / 86400) * 86400)::BIGINT AS day_start,
-                   agent_harness_key,
-                   MIN(agent_harness_label) AS agent_harness_label,
-                   COUNT(*)::BIGINT AS request_count,
-                   COALESCE(SUM(total_tokens), 0)::BIGINT AS total_tokens
-            FROM request_logs
-            WHERE occurred_at >= $1
-              AND occurred_at < $2
-              AND user_id = $3
-            GROUP BY day_start, agent_harness_key
-            ORDER BY day_start ASC, agent_harness_key ASC
-            "#,
-        )
-        .bind(window_start.unix_timestamp())
-        .bind(window_end.unix_timestamp())
-        .bind(user_id.to_string())
-        .fetch_all(&self.pool)
-        .await
-        .map_err(to_query_error)?;
-
-        rows.iter()
-            .map(|row| {
-                let day_start: i64 = row.try_get(0).map_err(to_query_error)?;
-                Ok(HarnessUsageDailyRecord {
-                    day_start: unix_to_datetime(day_start)?,
-                    agent_harness_key: row.try_get(1).map_err(to_query_error)?,
-                    agent_harness_label: row.try_get(2).map_err(to_query_error)?,
-                    request_count: row.try_get(3).map_err(to_query_error)?,
-                    total_tokens: row.try_get(4).map_err(to_query_error)?,
-                })
-            })
-            .collect()
+        rollups::list_user_harness_daily_usage(&self.pool, window_start, window_end, user_id).await
     }
 
     async fn get_request_log_detail(
