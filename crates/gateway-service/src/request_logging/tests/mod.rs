@@ -360,4 +360,5 @@ mod harness;
 mod measurement;
 mod persistence;
 mod stream;
+mod stream_privacy;
 mod tool_cardinality;

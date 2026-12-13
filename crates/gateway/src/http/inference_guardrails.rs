@@ -5,17 +5,18 @@ use futures_util::{StreamExt, stream};
 use gateway_core::{GatewayError, ProviderStream};
 use gateway_guardrails::{
     DecisionAction, DecisionRecord, EvaluationInput, EvaluationPayload, GuardPhase,
-    GuardrailEvaluation, PolicyResolver, PolicyTarget, UninspectedContent, is_shell_tool,
-    redact_prompt_secrets, uninspected_content_decision,
+    GuardrailEvaluation, PolicyMode, PolicyResolver, PolicyTarget, UninspectedContent,
+    is_shell_tool, redact_prompt_secrets, uninspected_content_decision,
 };
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
+use tokio::sync::{Semaphore, SemaphorePermit};
 use tracing::Instrument as _;
 
 use crate::http::{
     guardrail_events::{
-        record_guardrail_decisions_in_background, record_guardrail_evaluation,
-        uninspected_content_hash,
+        record_guardrail_decisions, record_guardrail_decisions_in_background,
+        record_guardrail_evaluation, uninspected_content_hash,
     },
     state::AppState,
 };
@@ -200,79 +201,197 @@ fn invalidate_native_replay(response: &mut Value) -> bool {
     removed
 }
 
-pub struct GuardStreamError {
-    pub error: GatewayError,
-    pub collector: Option<gateway_service::StreamResponseCollector>,
+// Acquisition never waits on the public stream. At the default per-stream cap,
+// at most 128 MiB of raw audit bytes can be retained across this process.
+static STREAM_AUDIT_SLOTS: Semaphore = Semaphore::const_new(32);
+
+pub(super) enum StreamGuard {
+    Live,
+    Audit(Box<StreamAudit>),
+    Buffered,
+}
+
+/// The release contract depends on what the selected policy can do to output,
+/// not on whether prompt protection or built-in observational checks are enabled.
+pub(super) fn stream_guard(state: &AppState, context: &InferenceGuardContext) -> StreamGuard {
+    let policy = PolicyResolver::new(&state.guardrail_config)
+        .resolve(PolicyTarget::ModelRoute(&context.route_key));
+    if !context.enabled || !policy.enabled {
+        return StreamGuard::Live;
+    }
+    if policy.mode == PolicyMode::Deny
+        || policy.managed_checks.iter().any(|name| {
+            state
+                .guardrail_config
+                .managed_checks
+                .get(name)
+                .is_some_and(|check| {
+                    check.phases.contains(&GuardPhase::ModelResponse)
+                        || check.phases.contains(&GuardPhase::GeneratedToolCall)
+                })
+        })
+    {
+        return StreamGuard::Buffered;
+    }
+    StreamGuard::Audit(Box::new(StreamAudit::new(
+        state,
+        context,
+        &STREAM_AUDIT_SLOTS,
+    )))
+}
+
+enum AuditCapture {
+    Buffered(Vec<u8>),
+    /// Hash of the captured prefix and the whole chunk that crossed the cap.
+    Overflowed(String),
+    /// No audit slot was available; no content was retained or inspected.
+    Unavailable,
+}
+
+/// Observes provider bytes without delaying or rewriting the public stream.
+/// The stream's finalization owner must call `finish`, including on cancellation.
+pub(super) struct StreamAudit {
+    state: AppState,
+    context: InferenceGuardContext,
+    capture: AuditCapture,
+    permit: Option<SemaphorePermit<'static>>,
+}
+
+impl StreamAudit {
+    fn new(state: &AppState, context: &InferenceGuardContext, slots: &'static Semaphore) -> Self {
+        let permit = slots.try_acquire().ok();
+        let capture = if permit.is_some() {
+            AuditCapture::Buffered(Vec::new())
+        } else {
+            AuditCapture::Unavailable
+        };
+        Self {
+            state: state.clone(),
+            context: context.clone(),
+            capture,
+            permit,
+        }
+    }
+
+    pub(super) fn observe(&mut self, chunk: &[u8]) {
+        let AuditCapture::Buffered(buffered) = &mut self.capture else {
+            return;
+        };
+        let required = buffered.len().saturating_add(chunk.len());
+        if required > self.context.stream_buffer_bytes {
+            let hash = uninspected_content_hash(&[buffered, chunk]);
+            self.capture = AuditCapture::Overflowed(hash);
+            self.permit = None;
+            return;
+        }
+        if required > buffered.capacity() {
+            // Grow geometrically, but never reserve beyond the policy's byte cap.
+            let capacity = required
+                .max(buffered.capacity().saturating_mul(2))
+                .min(self.context.stream_buffer_bytes);
+            buffered.reserve_exact(capacity - buffered.len());
+        }
+        buffered.extend_from_slice(chunk);
+    }
+
+    pub(super) async fn finish(self, complete: bool) {
+        let payload = match self.capture {
+            AuditCapture::Buffered(payload) if complete => payload,
+            capture => {
+                let (hash, overflowed, incomplete) = match capture {
+                    AuditCapture::Buffered(payload) => {
+                        (uninspected_content_hash(&[&payload]), false, true)
+                    }
+                    AuditCapture::Overflowed(hash) => (hash, true, !complete),
+                    AuditCapture::Unavailable => (uninspected_content_hash(&[]), false, true),
+                };
+                let policy = PolicyResolver::new(&self.state.guardrail_config)
+                    .resolve(PolicyTarget::ModelRoute(&self.context.route_key));
+                let mut decisions = Vec::with_capacity(2);
+                if overflowed {
+                    decisions.push(uninspected_content_decision(
+                        &policy,
+                        GuardPhase::ModelResponse,
+                        UninspectedContent::BufferExceeded,
+                        hash.clone(),
+                    ));
+                }
+                if incomplete {
+                    decisions.push(uninspected_content_decision(
+                        &policy,
+                        GuardPhase::ModelResponse,
+                        UninspectedContent::Incomplete,
+                        hash,
+                    ));
+                }
+                record_guardrail_decisions(
+                    &self.state,
+                    Some(&self.context.request_id),
+                    None,
+                    &decisions,
+                )
+                .await;
+                return;
+            }
+        };
+        // Reuse reconstruction and per-call deduplication, but never render a
+        // second answer. Persistence is awaited by the tracked finalizer.
+        if let Err(error) = inspect_sse_payload(&self.state, &self.context, &payload)
+            .instrument(tracing::info_span!(
+                "gateway.guardrails.stream",
+                gateway.guardrails.buffered_bytes = payload.len(),
+            ))
+            .await
+        {
+            tracing::warn!(%error, "observational stream inspection failed");
+        }
+    }
 }
 
 pub async fn guard_stream(
     state: &AppState,
     context: &InferenceGuardContext,
     mut upstream: ProviderStream,
-) -> Result<ProviderStream, Box<GuardStreamError>> {
+) -> Result<ProviderStream, GatewayError> {
     if !context.enabled {
         return Ok(upstream);
     }
     let mut buffered = Vec::new();
-    let mut collector = state.service.new_stream_response_collector();
     loop {
         let chunk = tokio::select! {
             biased;
             () = state.shutdown.cut_off_reached() => {
-                collector.finish();
-                return Err(Box::new(GuardStreamError {
-                    error: GatewayError::ServerShutdown,
-                    collector: Some(collector),
-                }));
+                return Err(GatewayError::ServerShutdown);
             }
             chunk = upstream.next() => chunk,
         };
         let Some(chunk) = chunk else { break };
-        let chunk = match chunk {
-            Ok(chunk) => chunk,
-            Err(error) => {
-                collector.finish();
-                return Err(Box::new(GuardStreamError {
-                    error: GatewayError::Provider(error),
-                    collector: Some(collector),
-                }));
-            }
-        };
-        collector.observe_chunk(&chunk);
+        let chunk = chunk.map_err(GatewayError::Provider)?;
         if buffered.len().saturating_add(chunk.len()) > context.stream_buffer_bytes {
             if release_uninspected_stream(
                 state,
                 context,
                 UninspectedContent::BufferExceeded,
                 &[&buffered, &chunk],
-            ) {
+            )
+            .await
+            {
                 let inspected = stream::iter([Ok(Bytes::from(buffered)), Ok(chunk)]);
                 return Ok(Box::pin(inspected.chain(upstream)));
             }
-            collector.finish();
-            return Err(Box::new(GuardStreamError {
-                error: GatewayError::PayloadTooLarge {
-                    limit_bytes: context.stream_buffer_bytes,
-                },
-                collector: Some(collector),
-            }));
+            return Err(GatewayError::PayloadTooLarge {
+                limit_bytes: context.stream_buffer_bytes,
+            });
         }
         buffered.extend_from_slice(&chunk);
     }
-    collector.finish();
     // Only the evaluation: the wait for upstream chunks above belongs to the upstream span.
     let guarded = guard_sse_payload(state, context, &buffered)
         .instrument(tracing::info_span!(
             "gateway.guardrails.stream",
             gateway.guardrails.buffered_bytes = buffered.len(),
         ))
-        .await
-        .map_err(|error| {
-            Box::new(GuardStreamError {
-                error,
-                collector: Some(collector),
-            })
-        })?;
+        .await?;
     Ok(Box::pin(stream::once(
         async move { Ok(Bytes::from(guarded)) },
     )))
@@ -282,7 +401,7 @@ pub async fn guard_stream(
 /// releases or rejects the stream, and returns whether the stream is released unchanged
 /// instead of failing the request. `gateway-guardrails` owns the mode semantics: audit mode
 /// releases it.
-fn release_uninspected_stream(
+async fn release_uninspected_stream(
     state: &AppState,
     context: &InferenceGuardContext,
     reason: UninspectedContent,
@@ -297,10 +416,13 @@ fn release_uninspected_stream(
         uninspected_content_hash(content),
     );
     let released = decision.action != DecisionAction::Deny;
-    record_guardrail_decisions_in_background(
+    record_guardrail_decisions(
         state,
-        vec![(context.request_id.clone(), vec![decision])],
-    );
+        Some(&context.request_id),
+        None,
+        std::slice::from_ref(&decision),
+    )
+    .await;
     released
 }
 
@@ -309,6 +431,21 @@ async fn guard_sse_payload(
     context: &InferenceGuardContext,
     payload: &[u8],
 ) -> Result<Vec<u8>, GatewayError> {
+    let Some(blocks) = inspect_sse_payload(state, context, payload).await? else {
+        return Ok(payload.to_vec());
+    };
+    let mut rendered = Vec::with_capacity(payload.len());
+    for block in blocks {
+        block.write_to(&mut rendered);
+    }
+    Ok(rendered)
+}
+
+async fn inspect_sse_payload<'a>(
+    state: &AppState,
+    context: &InferenceGuardContext,
+    payload: &'a [u8],
+) -> Result<Option<Vec<StreamBlock<'a>>>, GatewayError> {
     let source = match std::str::from_utf8(payload) {
         Ok(source) => source,
         Err(_)
@@ -317,9 +454,10 @@ async fn guard_sse_payload(
                 context,
                 UninspectedContent::Unparseable,
                 &[payload],
-            ) =>
+            )
+            .await =>
         {
-            return Ok(payload.to_vec());
+            return Ok(None);
         }
         Err(error) => {
             return Err(GatewayError::Internal(format!(
@@ -350,9 +488,10 @@ async fn guard_sse_payload(
                         context,
                         UninspectedContent::Unparseable,
                         &[source.as_bytes()],
-                    ) =>
+                    )
+                    .await =>
                 {
-                    return Ok(source.as_bytes().to_vec());
+                    return Ok(None);
                 }
                 Err(error) => return Err(error),
             };
@@ -518,11 +657,7 @@ async fn guard_sse_payload(
         }
     }
 
-    let mut rendered = Vec::with_capacity(payload.len());
-    for block in blocks {
-        block.write_to(&mut rendered);
-    }
-    Ok(rendered)
+    Ok(Some(blocks))
 }
 
 /// Replacements already decided for one tool call, keyed by tool name, shell-command shape,
@@ -1602,6 +1737,10 @@ fn escape_pointer(value: &str) -> String {
 mod regression_tests;
 
 #[cfg(test)]
+#[path = "inference_guardrails_stream_tests.rs"]
+mod stream_tests;
+
+#[cfg(test)]
 mod tests {
     use std::sync::Arc;
 
@@ -2165,34 +2304,26 @@ mod tests {
     }
 
     async fn recorded_stream_decisions(state: &AppState) -> Vec<(String, String)> {
-        // Stream failure decisions are written in the background, so wait for the write.
-        for _ in 0..100 {
-            let items = state
-                .store
-                .list_guardrail_decisions(&GuardrailDecisionQuery {
-                    page: 1,
-                    page_size: 10,
-                    request_id: Some("request-1".into()),
-                    evaluator: Some("stream_buffer".into()),
-                    ..Default::default()
-                })
-                .await
-                .expect("decisions")
-                .items;
-            if !items.is_empty() {
-                return items
-                    .iter()
-                    .map(|item| {
-                        (
-                            format!("{}:{}", item.action, item.reason_code),
-                            item.content_hash.clone(),
-                        )
-                    })
-                    .collect();
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-        Vec::new()
+        state
+            .store
+            .list_guardrail_decisions(&GuardrailDecisionQuery {
+                page: 1,
+                page_size: 10,
+                request_id: Some("request-1".into()),
+                evaluator: Some("stream_buffer".into()),
+                ..Default::default()
+            })
+            .await
+            .expect("decisions")
+            .items
+            .into_iter()
+            .map(|item| {
+                (
+                    format!("{}:{}", item.action, item.reason_code),
+                    item.content_hash,
+                )
+            })
+            .collect()
     }
 
     async fn stream_decision_actions(state: &AppState) -> Vec<String> {
@@ -2259,10 +2390,7 @@ mod tests {
             panic!("deny mode rejects an oversized stream");
         };
 
-        assert!(matches!(
-            failure.error,
-            GatewayError::PayloadTooLarge { .. }
-        ));
+        assert!(matches!(failure, GatewayError::PayloadTooLarge { .. }));
         assert_eq!(
             stream_decision_actions(&state).await,
             ["deny:stream.buffer_exceeded"],

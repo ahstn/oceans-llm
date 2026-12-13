@@ -113,6 +113,7 @@ struct RequestLogSummary {
     invoked_tools: InvokedToolCounts,
     /// The tier the provider reported serving; recorded as `metadata.served_service_tier`.
     served_service_tier: Option<ServiceTier>,
+    stream_capture_incomplete: bool,
 }
 
 impl RequestLogSummary {
@@ -134,6 +135,7 @@ impl RequestLogSummary {
             usage,
             invoked_tools,
             served_service_tier: None,
+            stream_capture_incomplete: false,
         }
     }
 
@@ -156,6 +158,7 @@ impl RequestLogSummary {
             usage: UsageSummary::default(),
             invoked_tools,
             served_service_tier: None,
+            stream_capture_incomplete: false,
         }
     }
 
@@ -602,15 +605,16 @@ where
         let usage = usage_summary_from_value(collector.usage());
         let invoked_tools = collector.invoked_tool_counts();
         let served_service_tier = collector.served_service_tier();
+        let stream_capture_incomplete = collector.capture_incomplete() || failure.is_some();
         let (response_json, response_payload_truncated) =
-            if self.payload_policy.should_capture_payloads() {
+            if self.payload_policy.should_capture_payloads() && !collector.payload_suppressed() {
                 let (response_json, response_payload_truncated) =
                     collector.into_payload(failure.as_ref());
                 (Some(response_json), response_payload_truncated)
             } else {
                 (None, false)
             };
-        let summary = match failure {
+        let mut summary = match failure {
             Some(failure) => RequestLogSummary::failure(
                 provider_key,
                 icon_metadata.clone(),
@@ -630,6 +634,9 @@ where
                 invoked_tools,
             ),
         };
+        // Delivery failure does not erase independently observed provider usage.
+        summary.usage = usage;
+        summary.stream_capture_incomplete = stream_capture_incomplete;
         self.persist_chat_log(
             api_key,
             context,
@@ -819,6 +826,12 @@ fn request_log_metadata(
         Value::String(context.operation.to_string()),
     );
     metadata.insert("stream".to_string(), Value::Bool(summary.stream));
+    if summary.stream {
+        metadata.insert(
+            "stream_capture_incomplete".to_string(),
+            Value::Bool(summary.stream_capture_incomplete),
+        );
+    }
     metadata.insert(
         "payload_policy".to_string(),
         payload_policy.metadata_value(),

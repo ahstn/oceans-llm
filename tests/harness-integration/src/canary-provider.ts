@@ -3,6 +3,8 @@ import type { AddressInfo } from "node:net";
 
 import { z } from "zod";
 
+import { StreamingCanary } from "./streaming-canary.js";
+
 /**
  * A local stand-in for an inference provider. It keeps every request body it receives, so a test
  * can check what left the gateway, and it answers from a script, so a test can make the "model"
@@ -58,8 +60,13 @@ export async function fetchCanaryCaptures(
 
 export async function startCanaryProvider(): Promise<CanaryProvider> {
   const captures: CanaryCapture[] = [];
+  const streaming = new StreamingCanary();
   const server = createServer((request, response) => {
-    handle(request, response, captures).catch((error: unknown) => {
+    handle(request, response, captures, streaming).catch((error: unknown) => {
+      if (response.headersSent) {
+        response.destroy(error instanceof Error ? error : new Error(String(error)));
+        return;
+      }
       response.writeHead(500, { "content-type": "application/json" });
       response.end(JSON.stringify({ error: { message: String(error) } }));
     });
@@ -74,6 +81,7 @@ export async function startCanaryProvider(): Promise<CanaryProvider> {
     capturesUrl: `${origin}/captures`,
     close: () =>
       new Promise((closed, failed) => {
+        streaming.close();
         server.close((error) => (error ? failed(error) : closed()));
         server.closeAllConnections();
       }),
@@ -84,6 +92,7 @@ async function handle(
   request: IncomingMessage,
   response: ServerResponse,
   captures: CanaryCapture[],
+  streaming: StreamingCanary,
 ): Promise<void> {
   const url = new URL(request.url ?? "/", "http://canary.invalid");
   if (request.method === "GET" && url.pathname === "/captures") {
@@ -97,7 +106,12 @@ async function handle(
     chunks.push(chunk as Buffer);
   }
   const body = Buffer.concat(chunks).toString("utf8");
+  if (url.pathname.startsWith("/streams/")) {
+    await streaming.control(request, response, body);
+    return;
+  }
   captures.push({ path: url.pathname, body });
+  if (request.method === "POST" && await streaming.respond(response, body)) return;
   if (request.method === "POST" && url.pathname === "/v1/responses") {
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify(responsesReply(body)));

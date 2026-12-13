@@ -17,6 +17,9 @@ pub(super) struct Rule {
     pub keywords: &'static [&'static str],
     pub pattern: &'static str,
     pub min_entropy: f32,
+    /// Applies placeholder heuristics, including repeated-character rejection.
+    /// Disable for exact credential shapes that can legitimately have low entropy.
+    pub reject_placeholders: bool,
     /// Rejects values made only of letters, `_`, `.` and `-`, or only of digits,
     /// which are usually identifiers or counts rather than secrets.
     pub reject_word_like: bool,
@@ -79,6 +82,7 @@ const fn provider(
         keywords,
         pattern,
         min_entropy,
+        reject_placeholders: true,
         reject_word_like: false,
     }
 }
@@ -95,11 +99,23 @@ const fn credential(
         keywords,
         pattern,
         min_entropy,
+        reject_placeholders: true,
         reject_word_like: false,
     }
 }
 
 pub(super) const RULES: &[Rule] = &[
+    // Oceans issues a simple UUID public ID and two simple UUIDs as the secret.
+    // Match the complete generated shape, not public display prefixes or examples.
+    Rule {
+        reject_placeholders: false,
+        ..provider(
+            "oceans-api-key",
+            &["gwk_"],
+            bounded!(r"(gwk_[0-9a-f]{32}\.[0-9a-f]{64})\b"),
+            0.0,
+        )
+    },
     // AI and inference providers.
     provider(
         "openai-api-key",
@@ -496,6 +512,7 @@ pub(super) const RULES: &[Rule] = &[
         ],
         pattern: r#"(?i)[[:word:].-]{0,50}?(?:access|auth|(?-i:[Aa]pi|API)|credential|creds|key|passw(?:or)?d|secret|token)(?:[ \t[:word:].-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([[:word:].=-]{10,150}|[a-z0-9][a-z0-9+/]{11,}={0,3})(?:[\x60'"\s;]|\\[nrtbf]|\\u[0-9A-Fa-f]{4}|$)"#,
         min_entropy: 3.5,
+        reject_placeholders: true,
         reject_word_like: true,
     },
 ];

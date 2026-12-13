@@ -197,9 +197,9 @@ fn is_secret(rule: &Rule, value: &str) -> bool {
     {
         return false;
     }
-    shannon_entropy(value) >= rule.min_entropy
+    (rule.min_entropy == 0.0 || shannon_entropy(value) >= rule.min_entropy)
         && !(rule.id.starts_with("aws-") && is_aws_example(value))
-        && !is_placeholder(value)
+        && (!rule.reject_placeholders || !is_placeholder(value))
 }
 
 /// The AWS documentation keys (`AKIAIOSFODNN7EXAMPLE`,

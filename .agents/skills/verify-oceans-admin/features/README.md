@@ -18,7 +18,7 @@ This directory is the maintained source for verification of the user-facing Ocea
 
 - `features[]` pairs a feature `id` with its recipe `file`, its `proof` (`{"drive": "<target>"}` or `{"manual": true}`), an optional `paid` flag, and path globs.
 - `shared[]` sends cross-cutting paths such as the admin shell, `gateway.yaml`, and the core inference path to a fixed smoke set of features.
-- `skip[]` lists paths with no local runtime surface, each with a reason. Skip rules win over feature matches.
+- `skip[]` lists paths with no local runtime surface, each with a reason and optional `except` globs. Skip rules win over feature matches unless that rule exempts the path. Harness tests, fixtures and their proof tooling are exempt so changes invalidate harness evidence.
 - Globs support `*`, `**`, `?`, and `{a,b}`.
 
 When you add a recipe or a UI route, add its routing entry in the same change. `scripts/plan-verification.test.mjs` fails when a recipe or an admin route file is unrouted.
@@ -32,7 +32,7 @@ When you add a recipe or a UI route, add its routing entry in the same change. `
 - Use `control-oceans-admin drive observability` for the combined Leaderboard and Agent Harnesses proof.
 - Use `control-oceans-admin drive backend-gateway` for the bounded OpenRouter, deterministic guardrail, generated-tool decision, and request-log proof.
 - Use `control-oceans-admin drive service-tiers` for the paid OpenRouter service tier A/B proof, the free tier rejections, tier discovery, and request-log tier evidence.
-- Use `control-oceans-admin drive harness-integration` for the paid Pi, OpenCode and packed-plugin trials in `tests/harness-integration`. It needs no launched stack.
+- Use `control-oceans-admin drive harness-integration` for the paid client trials and mandatory local streaming proof in `tests/harness-integration`. It needs no launched stack. `OCEANS_VERIFY_OPENROUTER_ONLY=1` excludes Vertex and Bedrock, not other tests or proof gates.
 - Use `control-oceans-admin drive mcp` for the MCP registry, Tool Sets workbench, grant checks, bounded live tool calls, and invocation proof. Read its credential preconditions before launch.
 - Use `control-oceans-admin drive profile` for the Profile landing page, budget meter, heatmap, and create-key links.
 - Use `control-oceans-admin drive skills` for browser uploads, immutable versions, archive digests, and owner access against native RustFS. Read its launch preconditions first.

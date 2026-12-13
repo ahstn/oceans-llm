@@ -429,6 +429,8 @@ pub enum UninspectedContent {
     BufferTimeout,
     /// The content is not valid UTF-8 SSE or JSON-RPC.
     Unparseable,
+    /// The stream ended before a complete response was observed.
+    Incomplete,
 }
 
 impl UninspectedContent {
@@ -437,6 +439,7 @@ impl UninspectedContent {
             Self::BufferExceeded => "stream.buffer_exceeded",
             Self::BufferTimeout => "stream.buffer_timeout",
             Self::Unparseable => "stream.unparseable",
+            Self::Incomplete => "stream.incomplete",
         })
     }
 }

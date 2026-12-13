@@ -44,7 +44,7 @@ async fn recorded_usage(
             "req_cache_ttl_and_estimates",
             provider_usage,
             gateway_core::ServiceTierOutcome::default(),
-            usage_estimate,
+            super::UsageEvidence::Final(usage_estimate),
             OffsetDateTime::now_utc(),
         )
         .await

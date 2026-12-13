@@ -39,6 +39,13 @@ const GUARDRAIL_MODELS = {
   deny: "harness-guardrail-canary",
   audit: "harness-guardrail-audit",
 } as const;
+const STREAMING_MODELS = {
+  ...GUARDRAIL_MODELS,
+  disabled: "harness-stream-disabled",
+  nativeAudit: "harness-stream-native-audit",
+  nativeDeny: "harness-stream-native-deny",
+  nativeDisabled: "harness-stream-native-disabled",
+} as const;
 const MANAGED_API_KEY = "gwk_harness.integration-secret";
 const MANAGED_ADMIN_EMAIL = "harness-admin@local";
 const MANAGED_ADMIN_PASSWORD = "harness-admin-password";
@@ -121,6 +128,10 @@ export default async function setup(context: TestProject): Promise<() => Promise
         auditModel: GUARDRAIL_MODELS.audit,
         capturesUrl: canary.capturesUrl,
         denyModel: GUARDRAIL_MODELS.deny,
+      },
+      streamingCanary: {
+        controlUrl: new URL("/streams", canary.baseUrl).href,
+        models: STREAMING_MODELS,
       },
       pluginModels: PLUGIN_MODELS,
       providerModels: {
@@ -633,6 +644,12 @@ guardrails:
   model_routes:
     ${JSON.stringify(`${GUARDRAIL_MODELS.audit}/canary/${JSON.parse(upstream.openai)}`)}:
       mode: audit
+    ${JSON.stringify(`${STREAMING_MODELS.disabled}/canary/${JSON.parse(upstream.openai)}`)}:
+      enabled: false
+    ${JSON.stringify(`${STREAMING_MODELS.nativeAudit}/canary-messages/${JSON.parse(upstream.anthropic)}`)}:
+      mode: audit
+    ${JSON.stringify(`${STREAMING_MODELS.nativeDisabled}/canary-messages/${JSON.parse(upstream.anthropic)}`)}:
+      enabled: false
 
 teams:
   - id: harness
@@ -656,7 +673,7 @@ service_accounts:
       - id: integration
         name: Harness Integration Key
         value: env.HARNESS_OCEANS_API_KEY
-        allowed_models: [${PLUGIN_MODELS.openai}, ${PLUGIN_MODELS.anthropic}, ${PLUGIN_MODELS.google}, ${PLUGIN_MODELS.textOnly}, ${GUARDRAIL_MODELS.deny}, ${GUARDRAIL_MODELS.audit}${vertexProject ? `, ${VERTEX_MODELS.google}` : ""}${bedrockRegion ? `, ${BEDROCK_MODELS.openai}, ${BEDROCK_MODELS.anthropic}` : ""}]
+        allowed_models: [${PLUGIN_MODELS.openai}, ${PLUGIN_MODELS.anthropic}, ${PLUGIN_MODELS.google}, ${PLUGIN_MODELS.textOnly}, ${Object.values(STREAMING_MODELS).join(", ")}${vertexProject ? `, ${VERTEX_MODELS.google}` : ""}${bedrockRegion ? `, ${BEDROCK_MODELS.openai}, ${BEDROCK_MODELS.anthropic}` : ""}]
 
 providers:
   - id: openrouter
@@ -673,6 +690,14 @@ providers:
     pricing_provider_id: openrouter
     auth:
       kind: bearer
+      token: literal.canary-provider-token
+
+  - id: canary-messages
+    type: anthropic_compat
+    base_url: ${JSON.stringify(canaryBaseUrl)}
+    pricing_provider_id: openrouter
+    auth:
+      kind: x_api_key
       token: literal.canary-provider-token
 ${vertexProvider}${bedrockProvider}
 models:
@@ -699,6 +724,18 @@ models:
       - provider: canary
         upstream_model: ${upstream.openai}
 
+  - id: ${STREAMING_MODELS.disabled}
+    description: Local streaming canary with guardrails disabled
+    routes:
+      - provider: canary
+        upstream_model: ${upstream.openai}
+
+${(["nativeAudit", "nativeDeny", "nativeDisabled"] as const).map((key) => `  - id: ${STREAMING_MODELS[key]}
+    description: Local native Messages streaming canary
+    routes:
+      - provider: canary-messages
+        upstream_model: ${upstream.anthropic}
+`).join("\n")}
   - id: ${PLUGIN_MODELS.openai}
     description: OpenAI matrix model and Responses plugin canary
     routes:

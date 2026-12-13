@@ -45,6 +45,26 @@ test('fingerprints are stable per feature and differ between features', () => {
   assert.notEqual(sourceFingerprint(['models']).sourceHash, sourceFingerprint(['mcp']).sourceHash)
 })
 
+test('harness fingerprints include streaming tests, fixtures and proof policy', () => {
+  const sources = {
+    'crates/gateway/src/http/handlers.rs': '100644 lifecycle-v1',
+    'tests/harness-integration/src/streaming.test.ts': '100644 streaming-v1',
+    'tests/harness-integration/src/canary-provider.ts': '100644 canary-v1',
+    '.agents/skills/verify-oceans-admin/scripts/drive-harness-integration.test.mjs': '100644 driver-test-v1',
+    '.agents/skills/verify-oceans-admin/scripts/harness-integration-proof.mjs': '100644 proof-policy-v1',
+    '.agents/skills/verify-oceans-admin/features/routing.json': '100644 routing-v1',
+    '.agents/skills/verify-oceans-admin/features/harness-integration.md': '100644 recipe-v1',
+  }
+  const before = sourceFingerprint(['harness-integration'], undefined, sources)
+  assert.equal(before.sourceFiles, Object.keys(sources).length)
+  for (const file of Object.keys(sources)) {
+    const after = sourceFingerprint(['harness-integration'], undefined, { ...sources, [file]: '100644 changed' })
+    assert.notEqual(after.sourceHash, before.sourceHash, file)
+  }
+  const unrelated = { ...sources, 'docs/unrelated.md': '100644 docs-only' }
+  assert.equal(sourceFingerprint(['harness-integration'], undefined, unrelated).sourceHash, before.sourceHash)
+})
+
 test('assessment rejects legacy, failing, forged, foreign, and stale proofs', () => {
   const good = buildEnvelope({ featureIds: ['models'], checks: [{ id: 'a', status: 'pass' }] })
   good.runId = 'run-a'

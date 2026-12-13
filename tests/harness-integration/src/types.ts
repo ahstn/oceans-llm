@@ -34,6 +34,18 @@ export interface GatewayRuntime {
     /** A model on the default `deny` policy. */
     denyModel: string;
   };
+  /** Deterministic, local-only streaming routes and HTTP latch, available in managed mode. */
+  streamingCanary?: {
+    controlUrl: string;
+    models: {
+      audit: string;
+      deny: string;
+      disabled: string;
+      nativeAudit: string;
+      nativeDeny: string;
+      nativeDisabled: string;
+    };
+  };
   /** OpenRouter model keys, which the plugin suite also uses. */
   pluginModels: {
     openai: string;

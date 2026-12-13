@@ -101,6 +101,24 @@ npm test --prefix tests/harness-integration -- src/guardrails-policy.test.ts
 
 The global setup still needs `OPENROUTER_API_KEY` to start the managed gateway, but these tests don't use it.
 
+## Live streaming regressions
+
+`src/streaming.test.ts` runs against the managed gateway and a loopback HTTP canary, with no paid inference. It covers Chat Completions, Responses, native Messages and Messages translated from Chat. It adds local audit, disabled and native Messages routes; it does not weaken the default deny policy or change the matrix.
+
+The provider writes a complete text event, then waits on an HTTP latch. Each live-route test must parse that text before it releases the provider's remaining text, usage and terminal event. Deadlines detect deadlocks; no sleep controls provider pacing. Both coalesced writes and byte-fragmented UTF-8/CRLF writes use the same assertions. The suite checks late usage after the Chat finish reason, terminal Responses usage, cumulative Messages usage and errors after output, including the flat Responses error envelope.
+
+Strict deny cases send a harmless prefix before a late destructive tool call. The caller must receive only the denial, and the saved response payload must contain neither the prefix nor the denied command. Usage must survive independently. Privacy cases check synthetic Oceans-key masking in the actual upstream request, then split a fake output credential across text events. The caller must receive the original output while stored payloads, including Responses snapshots, contain no secret fragments.
+
+A real private OpenCode server uses Oceans' generated config and the pinned Promise client. The test waits for a `session.text.delta` event while the provider latch is still closed, then checks the final assistant text and usage. It does not count CLI output lines or infer delivery from completed-message timestamps.
+
+Run this file in managed mode; an external-gateway run skips the local canary cases and does not prove streaming delivery:
+
+```sh
+npm test --prefix tests/harness-integration -- src/streaming.test.ts
+```
+
+Managed setup still requires `OPENROUTER_API_KEY` and performs its existing Context7 discovery, but these tests route inference only to the local provider. The managed integration verification must include a passing `streaming.test.ts`, not just the paid matrix.
+
 ## Oceans discovery plugin
 
 `src/opencode-plugin.test.ts` packs `packages/opencode-oceans` with Bun and loads that archive in a real private OpenCode server. The discovery config supplies only the gateway URL and the name of the Oceans key environment variable. A provider overlay adds request tags and output limits. It does not supply static models, API overrides, or capability overrides.

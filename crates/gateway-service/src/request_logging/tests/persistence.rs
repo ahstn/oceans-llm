@@ -897,6 +897,54 @@ data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"funct
 }
 
 #[tokio::test]
+async fn rejected_streams_keep_usage_but_never_store_or_analyze_the_body() {
+    let repo = Arc::new(InMemoryRepo::default());
+    let logging = RequestLogging::new(repo.clone());
+    let auth = sample_service_account_auth();
+    let context = logging.begin_chat_request(
+        "req_rejected",
+        "fast",
+        "fast",
+        &sample_request(true),
+        &BTreeMap::new(),
+        RequestTags::default(),
+    );
+    let mut collector = logging.new_stream_response_collector();
+    collector.observe_chunk(
+        b"data: {\"choices\":[{\"delta\":{\"content\":\"rejected-private-marker\"}}]}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":4,\"completion_tokens\":10,\"total_tokens\":14}}\n\ndata: [DONE]\n\n",
+    );
+    collector.suppress_payload();
+    assert!(collector.analysis_payload().is_none());
+    let logged = logging
+        .log_stream_result(
+            &auth,
+            &context,
+            StreamLogResultInput {
+                provider_key: "openai-prod".to_string(),
+                icon_metadata: sample_icon_metadata(),
+                latency_ms: 120,
+                collector,
+                failure: Some(StreamFailureSummary {
+                    status_code: 403,
+                    error_code: "guardrail_denied".to_string(),
+                }),
+                attempts: Vec::new(),
+            },
+        )
+        .await
+        .expect("rejected stream log");
+    assert!(logged.analysis_response.is_none());
+    let logs = repo.logs.lock().expect("logs lock");
+    assert_eq!(logs[0].status_code, Some(403));
+    assert_eq!(logs[0].prompt_tokens, Some(4));
+    assert_eq!(logs[0].completion_tokens, Some(10));
+    assert_eq!(logs[0].total_tokens, Some(14));
+    assert_eq!(logs[0].metadata["stream_capture_incomplete"], true);
+    assert!(!logs[0].has_payload);
+    assert!(repo.payloads.lock().expect("payloads lock").is_empty());
+}
+
+#[tokio::test]
 async fn stream_event_storage_cap_does_not_stop_usage_parsing() {
     let repo = Arc::new(InMemoryRepo::default());
     let logging = RequestLogging::new_with_payload_policy(
@@ -946,9 +994,12 @@ data: {"usage":{"prompt_tokens":4,"completion_tokens":5,"total_tokens":9}}
     let payload = repo.payloads.lock().expect("payloads lock");
     assert_eq!(logs[0].total_tokens, Some(9));
     assert!(logs[0].response_payload_truncated);
-    assert_eq!(
-        payload[0].response_json["events"].as_array().unwrap().len(),
-        1
+    assert!(
+        payload[0].response_json["events"]
+            .as_array()
+            .unwrap()
+            .is_empty(),
+        "a retained prefix cannot be safely redacted after capture overflows"
     );
 }
 

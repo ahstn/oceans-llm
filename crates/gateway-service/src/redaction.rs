@@ -5,8 +5,10 @@ use serde_json::{Map, Value, json};
 use agent_session_analysis::identity::{REDACTED_VALUE, SESSION_ANALYSIS_DIAGNOSTIC_HEADERS};
 
 mod large_fields;
+mod stream;
 
 pub use large_fields::{truncate_large_payload_fields, truncate_large_payload_fields_with_count};
+pub(crate) use stream::redact_stream_events;
 
 const SENSITIVE_HEADERS: &[&str] = &[
     "authorization",

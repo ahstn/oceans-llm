@@ -188,3 +188,9 @@ Those would all preserve older, weaker patterns that make future maintenance har
 ## Attribution
 
 This ADR was prepared through collaborative human + AI implementation and documentation work.
+
+## Supersession note: usage evidence and public transcripts (2026-12-13)
+
+The incremental SSE framing rules remain. The request-log collector is no longer the authority for provider completion, protocol errors, usage accounting or session affinity. Provider evidence is observed before public translation; bounded transcript capture sees only output allowed for delivery. Synthetic compatibility counters do not count as provider usage. Truncating, omitting or disabling payload capture must not change settlement.
+
+When text secret scanning is enabled, it checks logical text and tool arguments across events, including retained replay copies. Content that is incomplete or over the capture limit is omitted if it cannot be scanned safely. This changes neither the scanner tiers nor their opt-in defaults. Output rejected before release is excluded from transcripts and session analysis, without discarding its independent provider usage. See [Request logs](https://oceans-llm.com/observability/request-logs/#streams).

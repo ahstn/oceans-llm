@@ -84,7 +84,7 @@ async fn recorded_usage(
             "req_service_tier",
             Some(provider_usage),
             service_tiers,
-            UsageEstimateInput::default(),
+            super::UsageEvidence::Final(UsageEstimateInput::default()),
             OffsetDateTime::now_utc(),
         )
         .await

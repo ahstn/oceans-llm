@@ -697,7 +697,7 @@ async fn native_cross_block_text_denies_phrase_before_releasing_fragmented_strea
             panic!("a denied phrase across native text blocks reached the consumer");
         };
 
-        assert_denied(failure.error);
+        assert_denied(failure);
     }
 }
 
@@ -810,11 +810,8 @@ async fn native_boundary_denies_complete_tool_start_input_without_json_deltas() 
     let Err(failure) = guard_stream(&state, &stream_guard_context(1 << 20), upstream).await else {
         panic!("complete native tool input bypassed generated-tool-call guardrails");
     };
-    let GatewayError::GuardrailDenied { reason_code, .. } = failure.error else {
-        panic!(
-            "expected destructive command denial, got {:?}",
-            failure.error
-        );
+    let GatewayError::GuardrailDenied { reason_code, .. } = failure else {
+        panic!("expected destructive command denial, got {:?}", failure);
     };
     assert_eq!(reason_code, "filesystem.recursive_force_remove");
 }
@@ -839,7 +836,7 @@ async fn native_boundary_transforms_complete_tool_start_input_as_object_preservi
 
     let mut guarded = guard_stream(&state, &stream_guard_context(1 << 20), upstream)
         .await
-        .unwrap_or_else(|failure| panic!("tool transformation failed: {:?}", failure.error));
+        .unwrap_or_else(|failure| panic!("tool transformation failed: {:?}", failure));
     let mut rendered = Vec::new();
     while let Some(chunk) = guarded.next().await {
         rendered.extend_from_slice(&chunk.expect("guarded stream chunk"));
@@ -1091,7 +1088,7 @@ async fn fragmented_native_streams_still_enforce_both_guardrail_phases() {
             else {
                 panic!("fragmented {phase:?} stream bypassed guardrails");
             };
-            assert_denied(failure.error);
+            assert_denied(failure);
         }
     }
 }
@@ -1253,10 +1250,10 @@ async fn denies_a_streamed_tool_call_with_an_array_command_beside_another_comman
         else {
             panic!("streamed tool call {arguments} bypassed generated-tool-call guardrails");
         };
-        let GatewayError::GuardrailDenied { reason_code, .. } = failure.error else {
+        let GatewayError::GuardrailDenied { reason_code, .. } = failure else {
             panic!(
                 "expected destructive command denial for {arguments}, got {:?}",
-                failure.error
+                failure
             );
         };
         assert_eq!(reason_code, "filesystem.recursive_force_remove");

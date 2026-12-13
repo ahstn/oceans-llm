@@ -51,6 +51,15 @@ use tier_pricing::{
 const AGENT_ANALYSIS_MAX_IN_FLIGHT_INGESTIONS: usize = 64;
 const AGENT_ANALYSIS_QUEUE_RETENTION: Duration = Duration::days(7);
 
+/// A partial stream can report cumulative counters before the provider finishes.
+/// They count toward token limits but are not an invoice.
+pub enum UsageEvidence {
+    Final(UsageEstimateInput),
+    /// Failed delivery with final counts. Never substitute estimated rates.
+    Confirmed,
+    Partial,
+}
+
 #[derive(Debug, Clone)]
 pub struct RecordedChatUsage {
     pub pricing_status: UsagePricingStatus,
@@ -1136,7 +1145,7 @@ where
         request_id: &str,
         provider_usage: Option<Value>,
         service_tiers: ServiceTierOutcome,
-        usage_estimate: UsageEstimateInput,
+        evidence: UsageEvidence,
         occurred_at: OffsetDateTime,
     ) -> Result<RecordedChatUsage, GatewayError> {
         let ownership_scope_key = usage_ownership_scope_key(auth)?;
@@ -1189,7 +1198,7 @@ where
         self.price_usage(
             &mut record,
             &usage_summary,
-            usage_estimate,
+            evidence,
             model,
             route,
             occurred_at,
@@ -1233,7 +1242,7 @@ where
         &self,
         record: &mut UsageLedgerRecord,
         usage_summary: &UsageSummary,
-        usage_estimate: UsageEstimateInput,
+        evidence: UsageEvidence,
         model: &GatewayModel,
         route: &ModelRoute,
         occurred_at: OffsetDateTime,
@@ -1245,7 +1254,7 @@ where
                     provider_key = %route.provider_key,
                     model_key = %model.model_key,
                     reason = %reason,
-                    "ignoring malformed provider-reported usage cost; pricing from token rates"
+                    "ignoring malformed provider-reported usage cost"
                 );
                 None
             });
@@ -1253,8 +1262,20 @@ where
             apply_provider_reported_cost(record, cost_usd);
             return Ok(());
         }
+        let exact_only = matches!(evidence, UsageEvidence::Confirmed);
+        if matches!(evidence, UsageEvidence::Partial)
+            || (exact_only
+                && (usage_summary.prompt_tokens.is_none()
+                    || usage_summary.completion_tokens.is_none()))
+        {
+            record.unpriced_reason = Some("incomplete_stream_usage".to_string());
+            return Ok(());
+        }
         // A bare `total_tokens` has no input/output split to price, so it is estimated too.
-        if usage_summary.prompt_tokens.is_none() && usage_summary.completion_tokens.is_none() {
+        if let UsageEvidence::Final(usage_estimate) = evidence
+            && usage_summary.prompt_tokens.is_none()
+            && usage_summary.completion_tokens.is_none()
+        {
             warn!(
                 request_id = %record.request_id,
                 provider_key = %route.provider_key,
@@ -1272,7 +1293,12 @@ where
             route,
             occurred_at,
         )
-        .await
+        .await?;
+        if exact_only && record.pricing_status == UsagePricingStatus::LegacyEstimated {
+            record.pricing_status = UsagePricingStatus::Unpriced;
+            record.computed_cost_usd = Money9::ZERO;
+        }
+        Ok(())
     }
 
     /// Prices a request the provider reported no token counts for from its sizes, as an
@@ -1883,7 +1909,8 @@ mod tests {
     };
 
     use super::{
-        BatchUsageInput, GatewayService, PreV84Charge, aggregate_batch_usage, is_same_batch_charge,
+        BatchUsageInput, GatewayService, PreV84Charge, UsageEvidence, aggregate_batch_usage,
+        is_same_batch_charge,
     };
 
     #[test]
@@ -2232,7 +2259,7 @@ mod tests {
                     "total_tokens": 1_500_000
                 })),
                 gateway_core::ServiceTierOutcome::default(),
-                UsageEstimateInput::default(),
+                UsageEvidence::Final(UsageEstimateInput::default()),
                 occurred_at,
             )
             .await
@@ -3094,7 +3121,7 @@ mod tests {
                 "req_missing_embedding_usage",
                 Some(json!({"statistics": {"billable_character_count": 999}})),
                 gateway_core::ServiceTierOutcome::default(),
-                UsageEstimateInput::default(),
+                UsageEvidence::Final(UsageEstimateInput::default()),
                 OffsetDateTime::now_utc(),
             )
             .await
@@ -3180,7 +3207,7 @@ mod tests {
                     "total_tokens": 1_500_000
                 })),
                 gateway_core::ServiceTierOutcome::default(),
-                UsageEstimateInput::default(),
+                UsageEvidence::Final(UsageEstimateInput::default()),
                 occurred_at,
             )
             .await
@@ -3322,7 +3349,7 @@ mod tests {
                     "total_tokens": 1_500_000
                 })),
                 gateway_core::ServiceTierOutcome::default(),
-                UsageEstimateInput::default(),
+                UsageEvidence::Final(UsageEstimateInput::default()),
                 occurred_at,
             )
             .await
@@ -3451,7 +3478,7 @@ mod tests {
                     "total_tokens": 122_000
                 })),
                 gateway_core::ServiceTierOutcome::default(),
-                UsageEstimateInput::default(),
+                UsageEvidence::Final(UsageEstimateInput::default()),
                 OffsetDateTime::now_utc(),
             )
             .await
@@ -3509,7 +3536,7 @@ mod tests {
                     "output_tokens_details": {"reasoning_tokens": 95}
                 })),
                 gateway_core::ServiceTierOutcome::default(),
-                UsageEstimateInput::default(),
+                UsageEvidence::Final(UsageEstimateInput::default()),
                 OffsetDateTime::now_utc(),
             )
             .await
@@ -3692,6 +3719,24 @@ mod tests {
         let repo = Arc::new(UsageAccountingRepo::default());
         let service = GatewayService::new(repo.clone(), Arc::new(PassThroughPlanner));
 
+        let interrupted = service
+            .record_chat_usage(
+                &auth,
+                &model,
+                &route,
+                "req_cancelled_after_usage",
+                Some(json!({"input_tokens": 2_000, "output_tokens": 10,
+                    "input_tokens_details": {"cached_tokens": 1_000, "cache_write_tokens": 500}})),
+                gateway_core::ServiceTierOutcome::default(),
+                UsageEvidence::Confirmed,
+                OffsetDateTime::now_utc(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(interrupted.pricing_status, UsagePricingStatus::Unpriced);
+        let cancelled = repo.events.lock().unwrap().pop().unwrap();
+        assert_eq!(cancelled.computed_cost_usd, Money9::ZERO);
+        assert_eq!(cancelled.cache_write_tokens, Some(500));
         let recorded = service
             .record_chat_usage(
                 &auth,
@@ -3707,7 +3752,7 @@ mod tests {
                     }
                 })),
                 gateway_core::ServiceTierOutcome::default(),
-                UsageEstimateInput::default(),
+                UsageEvidence::Final(UsageEstimateInput::default()),
                 OffsetDateTime::now_utc(),
             )
             .await
@@ -3762,7 +3807,7 @@ mod tests {
                     }
                 })),
                 gateway_core::ServiceTierOutcome::default(),
-                UsageEstimateInput::default(),
+                UsageEvidence::Final(UsageEstimateInput::default()),
                 OffsetDateTime::now_utc(),
             )
             .await
@@ -3804,7 +3849,7 @@ mod tests {
                     }
                 })),
                 gateway_core::ServiceTierOutcome::default(),
-                UsageEstimateInput::default(),
+                UsageEvidence::Final(UsageEstimateInput::default()),
                 OffsetDateTime::now_utc(),
             )
             .await

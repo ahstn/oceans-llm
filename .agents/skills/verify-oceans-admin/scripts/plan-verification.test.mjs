@@ -111,7 +111,7 @@ test('Messages routing preserves separate live/log coverage and skips unrelated 
   assert.equal(unrelated.skipped.length, 3)
 })
 
-test('inference endpoint and OpenCode plugin changes select the paid harness trials', () => {
+test('inference, lifecycle, harness and proof changes select the paid harness trials', () => {
   for (const file of [
     'packages/opencode-oceans/src/models.ts',
     'packages/opencode-oceans/package.json',
@@ -123,6 +123,39 @@ test('inference endpoint and OpenCode plugin changes select the paid harness tri
     'crates/gateway-core/src/protocol/translate.rs',
     'crates/gateway-service/src/model_metadata/listing.rs',
     'crates/gateway-client-config/src/templates/opencode.rs',
+    'crates/gateway/src/http/mod.rs',
+    'crates/gateway/src/http/inference_guardrails/stream_buffer.rs',
+    'crates/gateway/src/http/request_tracing.rs',
+    'crates/gateway-core/src/domain.rs',
+    'crates/gateway-guardrails/src/evaluation.rs',
+    'crates/gateway-guardrails/src/policy.rs',
+    'crates/gateway-providers/src/streaming.rs',
+    'crates/gateway-providers/src/anthropic/streaming.rs',
+    'crates/gateway-providers/src/vertex/google_stream.rs',
+    'crates/gateway-service/src/service.rs',
+    'crates/gateway-service/src/service/tier_pricing.rs',
+    'crates/gateway-service/src/usage.rs',
+    'crates/gateway-service/src/request_logging.rs',
+    'crates/gateway-service/src/request_logging/stream.rs',
+    'tests/harness-integration/src/streaming.test.ts',
+    'tests/harness-integration/src/global-setup.ts',
+    'tests/harness-integration/src/canary-provider.ts',
+    'tests/harness-integration/vitest.config.ts',
+    'tests/harness-integration/README.md',
+    '.agents/skills/verify-oceans-admin/scripts/drive-harness-integration.mjs',
+    '.agents/skills/verify-oceans-admin/scripts/drive-harness-integration.test.mjs',
+    '.agents/skills/verify-oceans-admin/scripts/harness-integration-proof.mjs',
+    '.agents/skills/verify-oceans-admin/scripts/plan-verification.mjs',
+    '.agents/skills/verify-oceans-admin/scripts/plan-verification.test.mjs',
+    '.agents/skills/verify-oceans-admin/scripts/proof.mjs',
+    '.agents/skills/verify-oceans-admin/scripts/proof.test.mjs',
+    '.agents/skills/verify-oceans-admin/scripts/proof-cli.mjs',
+    '.agents/skills/verify-oceans-admin/scripts/control-oceans-admin',
+    '.agents/skills/verify-oceans-admin/scripts/control-oceans-admin.test.mjs',
+    '.agents/skills/verify-oceans-admin/features/routing.json',
+    '.agents/skills/verify-oceans-admin/features/harness-integration.md',
+    '.agents/skills/verify-oceans-admin/features/README.md',
+    '.agents/skills/verify-oceans-admin/SKILL.md',
   ]) {
     const feature = planFor([file], routing).proofs.find((proof) => proof.id === 'harness-integration')
     assert.ok(feature, file)
@@ -135,4 +168,28 @@ test('inference endpoint and OpenCode plugin changes select the paid harness tri
     'crates/admin-ui/web/src/routes/models.tsx',
   ], routing)
   assert.ok(!unrelated.proofs.some((proof) => proof.id === 'harness-integration'))
+})
+
+test('streaming proof routing adds to existing live, Messages and log gates', () => {
+  const plan = planFor(['crates/gateway/src/http/handlers.rs'], routing)
+  for (const id of ['harness-integration', 'live-llm-requests', 'anthropic-messages', 'request-logs']) {
+    assert.ok(plan.proofs.some((proof) => proof.id === id), id)
+  }
+})
+
+test('skip exceptions apply only to the rule that declares them', () => {
+  const fixture = {
+    skip: [
+      { reason: 'tests', paths: ['tests/**'], except: ['tests/harness/**'] },
+      { reason: 'unrelated docs', paths: ['**/*.md'] },
+    ],
+    shared: [],
+    features: [{ id: 'harness', file: 'harness.md', paths: ['tests/harness/**'] }],
+  }
+  const plan = planFor(['tests/harness/stream.test.ts', 'tests/harness/README.md', 'tests/other.test.ts'], fixture)
+  assert.deepEqual(plan.proofs[0].because, ['tests/harness/stream.test.ts'])
+  assert.deepEqual(plan.skipped, [
+    { path: 'tests/harness/README.md', reason: 'unrelated docs' },
+    { path: 'tests/other.test.ts', reason: 'tests' },
+  ])
 })

@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-Guardrails check model and tool traffic at the point where it would cause an effect: before a prompt reaches a provider, before model output or an MCP result reaches the caller, before an MCP call reaches its server, and before an agent harness runs a shell command. In `audit` mode a match is recorded and the operation continues. In `deny` mode a match stops it.
+Guardrails check prompts, model output, MCP traffic and agent shell commands. In `audit` mode a match is recorded and the operation continues. In `deny` mode a match stops it before release. Prompt checks always run before the provider call. Model streams can run live when output checks only observe; checks that can deny or transform output hold it before release. See [Model streams](#model-streams).
 
 Policy comes only from the `guardrails` block in `gateway.yaml`. There's no header, token, or request field that lets a caller skip a check or choose a scope. The policy does follow the route or MCP server a request uses, though. A caller who can use a model or MCP server with a weaker override gets that weaker policy, so keep overrides and [access grants](/access/identity-and-access/) aligned.
 
@@ -18,8 +18,8 @@ Each check runs in one phase. A pack or managed check only sees the phases it ap
 | Phase | When it runs |
 | --- | --- |
 | `prompt` | Before the gateway calls the provider. |
-| `model_response` | Before model output reaches the caller. |
-| `generated_tool_call` | After the gateway rebuilds a complete tool call from model output, and before the caller gets it. |
+| `model_response` | Before release on buffered routes; at finalisation on live audit routes. |
+| `generated_tool_call` | After the gateway rebuilds a complete tool call, before release on buffered routes or at finalisation on live audit routes. |
 | `mcp_call` | Before an MCP tool call reaches its server, and before the gateway looks up upstream credentials. |
 | `mcp_result` | Before an MCP result reaches the caller. |
 | `harness_pre_tool` | When an agent harness hook asks before it runs a shell command. See [Harness hooks](#harness-hooks). |
@@ -100,7 +100,7 @@ guardrails:
 | `mode` | `audit` | `audit` or `deny`. |
 | `packs` | `[]` | Built-in pack IDs. |
 | `managed_checks` | `[]` | Names of checks defined under `guardrails.managed_checks`. |
-| `stream_buffer_bytes` | `4194304` (4 MiB) | The most a guarded stream or MCP result can buffer. Must be above `0`. |
+| `stream_buffer_bytes` | `4194304` (4 MiB) | The cap for a model stream's audit copy or pre-release buffer, and for a guarded MCP result. Must be above `0`. |
 | `stream_buffer_timeout_ms` | `120000` | How long a direct MCP result can stay open while it buffers. `1` to `600000`. Model streams have no such timeout. |
 | `secret_redaction` | Off | See [Secret redaction](#secret-redaction). |
 
@@ -187,7 +187,7 @@ Redaction needs both `enabled: true` on the policy and `secret_redaction.enabled
 
 | Tier | Default | Detects |
 | --- | --- | --- |
-| `provider_tokens` | On | Tokens with a known prefix: AI providers (OpenAI, Anthropic, Google, Groq, xAI, OpenRouter, Hugging Face, and others), GitHub, GitLab, AWS access key IDs, Slack, Stripe, package registries, JWTs, and PEM private keys. |
+| `provider_tokens` | On | Tokens with a known prefix: Oceans-issued API keys, AI providers (OpenAI, Anthropic, Google, Groq, xAI, OpenRouter, Hugging Face, and others), GitHub, GitLab, AWS access key IDs, Slack, Stripe, package registries, JWTs, and PEM private keys. |
 | `credentials` | On | Values that need context: the password in a connection URI, `Authorization: Bearer` tokens, values assigned to names that contain `password`, `secret`, `token`, `api_key`, or `private_key` at a word boundary, and provider-specific assignments such as `AWS_SECRET_ACCESS_KEY=...`. |
 | `generic` | Off | The gitleaks `generic-api-key` rule: high-entropy values assigned to names such as `key`, `token`, or `secret`. Expect an increase in false positives. |
 
@@ -235,7 +235,7 @@ Managed-check transformations are stored only after the provider accepts the bat
 
 When any enabled policy redacts secrets, the gateway runs the same detection on captured [request-log](/observability/request-logs/) payloads: requests, responses, stream events, provider attempt details, and MCP invocations. It uses every tier that any redacting policy turns on, and disables a rule only if every redacting policy disables it.
 
-Secrets in responses are therefore redacted in the logs, even though the caller still gets the response as the model produced it. Streamed responses are scanned one event at a time, so a secret that the provider splits across two stream events isn't redacted in the log.
+Log masking does not change the response sent to the caller. For streams, it checks logical text and tool arguments across events, rather than scanning each fragment alone. Content that is incomplete or exceeds the capture limit is omitted when it cannot be scanned safely. See [Request logs](/observability/request-logs/#streams) for the capture rules. A masked log is not proof that the prompt sent upstream was masked; prompt redaction is a separate step.
 
 ## Managed checks
 
@@ -369,7 +369,19 @@ Masked or sanitised text from a managed check goes to the next check, and then t
 
 ### Model streams
 
-When a policy is on, the gateway buffers a provider stream up to `stream_buffer_bytes` and releases nothing until the final decision. When the policy is off, streams pass through as normal.
+The selected route's effective policy controls when Oceans releases output. You don't need a separate streaming switch.
+
+| Effective policy | Release behaviour |
+| --- | --- |
+| Guardrails disabled | Live: forward normalised output as it arrives. |
+| `audit`, with no active managed check in `model_response` or `generated_tool_call` | Live: keep prompt checks as configured and observe output without changing it. Built-in packs, prompt redaction, and prompt-only managed checks do not hold the response. |
+| Enabled `deny`, or enabled `audit` with an active managed check in `model_response` or `generated_tool_call` | Buffered: hold output until checks finish. Managed output checks can transform content even in `audit` mode. |
+
+These rules apply to Chat Completions, Responses, native Messages and Messages translated from Chat. Empty packs or a request without tools do not bypass buffered checks.
+
+On a live audit route, the caller can receive text or tool calls before the audit finishes. The gateway keeps a bounded copy for inspection at finalisation. If that copy exceeds `stream_buffer_bytes`, it records one overflow decision, drops the copy and keeps forwarding. Cancellation, shutdown or a broken stream leaves an incomplete audit, not a successful inspection. Audit cannot retract output or prevent a client from acting on a tool call it has received.
+
+On a buffered route, nothing is released before the final decision. A deny returns an error without a prefix of the rejected output. The rejected body is not kept as a caller transcript or passed to session analysis; provider usage is retained separately for accounting.
 
 The gateway can't inspect a stream in these cases. Each records a `stream_buffer` decision:
 
@@ -378,7 +390,9 @@ The gateway can't inspect a stream in these cases. Each records a `stream_buffer
 | The stream is larger than `stream_buffer_bytes`. | `stream.buffer_exceeded` | `413` |
 | The stream isn't valid UTF-8, or a `data:` line holds invalid JSON. | `stream.unparseable` | `500` |
 
-In `deny` mode the decision is a `fail_closed` deny. In `audit` mode it's a `fail_open` audit, and the gateway releases the stream unchanged, without any managed-check masks. Lines that don't start with `data:` aren't checked as JSON.
+In `deny` mode the decision is a `fail_closed` deny. In `audit` mode it's a `fail_open` audit, and the stream continues unchanged, without any managed-check masks. On a buffered audit route, this also releases the held bytes. Audit mode therefore does not guarantee output masking when inspection fails; lowering the buffer limit is not a privacy control. Lines that don't start with `data:` aren't checked as JSON.
+
+Once a live response has started, a later error cannot change its HTTP status. Check the recorded outcome and audit completeness, not just the initial `200`.
 
 ### Direct MCP results
 
@@ -453,7 +467,7 @@ Both have the attributes `guardrail.phase`, `guardrail.action`, `guardrail.evalu
 ## Limits
 
 - Managed-check content: `max_content_bytes`, 256 KiB by default.
-- Guarded stream or direct MCP result: `stream_buffer_bytes`, 4 MiB by default.
+- Model-stream audit copy, pre-release buffer or guarded direct MCP result: `stream_buffer_bytes`, 4 MiB by default.
 - Direct MCP result wait: `stream_buffer_timeout_ms`, 120 seconds by default, 10 minutes at most.
 - MCP request body: the gateway rejects a body larger than 4 MiB on `/mcp` and `/mcp/<server_key>` with `413 request_body_too_large`, before it sends anything upstream.
 - Managed-check timeout: `timeout_ms`, 2 seconds by default, 120 seconds at most.
@@ -477,7 +491,7 @@ Both have the attributes `guardrail.phase`, `guardrail.action`, `guardrail.evalu
     Change one model route or MCP server to `deny`, and restart the gateway.
   </Step>
   <Step title="Confirm the deny">
-    Confirm that denied MCP calls make no upstream requests, denied harness calls start no local process, and guarded streams release nothing early.
+    Confirm that denied MCP calls make no upstream requests, denied harness calls start no local process, and deny-mode model streams release nothing early.
   </Step>
   <Step title="Expand">
     Move more routes and servers to `deny`, one at a time, after you've watched each one for a while.

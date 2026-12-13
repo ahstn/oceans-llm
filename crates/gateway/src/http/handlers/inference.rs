@@ -355,43 +355,22 @@ impl InferenceExecution<'_> {
         let route = &self.route;
         let guard_context = &self.guard_context;
         let icon_metadata = &self.icon_metadata;
-        // Stream guardrails buffer the upstream stream, so their work belongs to the stream span.
-        let stream = enforce_guarded_stream_after_provider(
-            state,
-            auth,
-            rate_limit_team,
-            resolved,
-            request_log_context,
-            route,
-            icon_metadata.clone(),
-            request_started_at,
-            attempt_started_at,
-            guard_context,
-            stream,
-        )
-        .instrument(stream_trace.span())
-        .await?;
-        let requires_message_stop = matches!(format, InferenceResponseFormat::NativeMessages(_));
-        let (stream, upstream_headers) = match format {
-            InferenceResponseFormat::OpenAi => (stream, None),
-            InferenceResponseFormat::NativeMessages(headers) => (
-                native_messages::stream_with_model(
-                    stream,
-                    resolved.selection.requested_model.model_key.clone(),
-                ),
-                Some(headers),
-            ),
-            InferenceResponseFormat::TranslatedMessages => (
-                anthropic_messages_stream_from_openai(
-                    stream,
-                    resolved.selection.requested_model.model_key.clone(),
-                ),
-                None,
-            ),
+        let guard = stream_guard(state, guard_context);
+        let buffered = matches!(guard, StreamGuard::Buffered);
+        Span::current().record(
+            "gateway.stream.release",
+            if buffered { "buffered" } else { "live" },
+        );
+        let audit = match guard {
+            StreamGuard::Audit(audit) => Some(audit),
+            StreamGuard::Live | StreamGuard::Buffered => None,
         };
-        let body_stream = wrap_stream_with_request_logging(LoggingBodyStreamState {
-            upstream: stream,
-            finalization: Some(StreamFinalization {
+        let requires_message_stop = matches!(format, InferenceResponseFormat::NativeMessages(_));
+        // Own the outcome before a blocking guard can await or the handler can
+        // be dropped. Only approved bytes enter the public transcript.
+        let mut body = LoggingBodyStreamState::new(
+            stream,
+            StreamFinalization {
                 service: state.service.clone(),
                 metrics: state.metrics.clone(),
                 auth: auth.clone(),
@@ -408,14 +387,43 @@ impl InferenceExecution<'_> {
                 attempt_started_at,
                 saw_terminal_event: false,
                 requires_message_stop,
+                audit,
                 collector: state.service.new_stream_response_collector(),
                 stream_trace,
                 request_span: Span::current(),
                 #[cfg(test)]
                 test_gate: None,
-            }),
-            shutdown: state.shutdown.clone(),
-        });
+            },
+            state.shutdown.clone(),
+        );
+        let mut upstream_headers = None;
+        if buffered || !matches!(format, InferenceResponseFormat::OpenAi) {
+            let mut stream = body.before_projection();
+            if buffered {
+                stream = match guard_stream(state, guard_context, stream).await {
+                    Ok(checked) => checked,
+                    Err(error) => {
+                        let error = body
+                            .finalize(StreamTermination::BeforeRelease(error))
+                            .await
+                            .expect_err("rejected stream");
+                        return Err(AppError(error));
+                    }
+                };
+            }
+            let model = &resolved.selection.requested_model.model_key;
+            body.upstream = Some(match format {
+                InferenceResponseFormat::OpenAi => stream,
+                InferenceResponseFormat::NativeMessages(headers) => {
+                    upstream_headers = Some(headers);
+                    native_messages::stream_with_model(stream, model.clone())
+                }
+                InferenceResponseFormat::TranslatedMessages => {
+                    anthropic_messages_stream_from_openai(stream, model.clone())
+                }
+            });
+        }
+        let body_stream = wrap_stream_with_request_logging(body);
 
         let mut response = Response::builder()
             .status(axum::http::StatusCode::OK)

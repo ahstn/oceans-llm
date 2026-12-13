@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-Oceans LLM charges a request at the cost the provider reports, or at its token usage times the route's rates. When a rate or the usage is missing, it charges an estimate and records why. When it can't price a request at all, the request still shows in reports and request logs, but it doesn't consume budget. This page explains where prices come from, how Oceans picks one, and what admins should check when prices look stale or missing.
+Oceans LLM charges a request at the cost the provider reports, or at its token usage times the route's rates. For eligible responses, a gap in rates or usage can lead to an estimate with a recorded reason. Cancelled streams follow stricter rules: only confirmed provider evidence can produce a charge, with no estimates. When Oceans can't price a request, it doesn't consume budget. This page explains where prices come from, how Oceans picks one, and what admins should check when prices look stale or missing.
 
 ## Ledger states
 
@@ -18,7 +18,7 @@ Every spend event has one of four pricing states. Only two of them count toward 
 | `unpriced` | Usage exists, but Oceans has no rates that can price or estimate it. | No |
 | `usage_missing` | The provider response had no usable usage counters, and Oceans couldn't estimate them. | No |
 
-An estimate counts toward spend, so traffic with a gap in its rates or usage still uses budget. Each estimate records its reason on the spend event. A cost the provider reports always wins over an estimate.
+An estimate counts toward spend, so eligible traffic with a gap in its rates or usage still uses budget. Each estimate records its reason on the spend event. A valid cost the provider reports always wins over an estimate. These estimate rules do not apply to [cancelled streams](#cancelled-streams).
 
 Oceans sets `legacy_estimated` in these cases:
 
@@ -282,9 +282,26 @@ Neither state counts toward spend totals or budget windows. Both stay visible in
 
 ## Streaming usage
 
-OpenAI-compatible providers usually return usage on a stream only when the request includes `stream_options.include_usage = true`. Oceans adds it to every streaming Chat Completions request, so callers that leave it out are still billed. A route opts out with `compatibility.openai_compat.supports_stream_usage: false` when its upstream rejects `stream_options`.
+OpenAI-compatible providers usually return usage on a stream only when the request includes `stream_options.include_usage = true`. Oceans adds it to streaming Chat Completions requests on `openai_compat` and `gcp_cloud_run_openai_compat` routes, so callers that leave it out are still billed. A route opts out with `compatibility.openai_compat.supports_stream_usage: false` when its upstream rejects `stream_options`.
 
-This improves usage capture but doesn't guarantee exact billing. A provider may still omit final usage. Oceans then estimates the tokens from the request size and the streamed text, or records `usage_missing` when the route has no rates. The option applies to Chat Completions streams. Responses streams read usage from the completed response event.
+On these routes, provider usage-only chunks are always forwarded, even when the caller omits `include_usage` or sets it to `false`. They stay separate from the final choice chunk. Repeated usage reports remain cumulative snapshots, not counts to add together. Oceans does not create a usage chunk when the provider sends none.
+
+This improves usage capture but doesn't guarantee exact billing. A provider may still omit final usage. For a successful stream, Oceans then estimates tokens from the request size and generated text, or records `usage_missing` when the route has no rates. The option applies to Chat Completions streams. Responses streams read usage from the completed response event.
+
+Provider usage is collected before output checks and public protocol translation. It does not depend on request-log capture, retained text or event limits. Output rejected before release can still have a cost; its usage is kept without storing the rejected body. Compatibility counters inserted into a translated response, including placeholder zeroes, are not evidence of provider usage.
+
+### Cancelled streams
+
+A client disconnect stops upstream work but does not prove that the provider charged nothing. Delivery outcome and provider completion are separate facts. Oceans records the cancellation even if it happens while output is still held for guardrails.
+
+Cancellation can produce a charge only from:
+
+- An explicit, valid provider-reported cost already received, even without complete token counts.
+- Completed provider usage that can be priced without an estimate using the route's rates or the persisted catalog.
+
+A partial usage snapshot is not a completed bill. Reported partial token counts still count against token rate limits, but do not produce a spend charge on their own. Missing or incomplete charge evidence remains unknown, not confirmed zero.
+
+Oceans does not estimate cancelled work or make a provider generation lookup or other external request to recover its cost. It settles the evidence it has once under the request's owner. A cancellation cannot create a second charge or charge token limits twice. A request-log failure does not undo a ledger write.
 
 ## Decisions usage
 

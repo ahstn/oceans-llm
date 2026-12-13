@@ -203,6 +203,77 @@ data: {"type":"error","error":{"code":"upstream_failed"}}
 }
 
 #[test]
+fn interim_usage_is_not_an_invoice_until_all_chat_choices_finish() {
+    let mut collector = StreamResponseCollector::metering();
+    collector.observe_chunk(b"data: {\"choices\":[{\"index\":0,\"finish_reason\":\"stop\"},{\"index\":1,\"delta\":{\"content\":\"A\"}}]}\n\n");
+    let trailer =
+        b"data: {\"choices\":[],\"usage\":{\"prompt_tokens\":30,\"completion_tokens\":3}}\n\n";
+    collector.observe_chunk(trailer);
+    assert!(!collector.has_final_usage());
+    collector.observe_chunk(b"data: {\"choices\":[{\"index\":1,\"finish_reason\":\"stop\"}]}\n\n");
+    assert!(!collector.has_final_usage());
+    collector.observe_chunk(trailer);
+    assert!(collector.has_final_usage());
+}
+
+#[test]
+fn truncated_messages_mask_partial_output_even_after_projection() {
+    for projected in [false, true] {
+        let mut collector = StreamResponseCollector::default();
+        collector.observe_chunk(b"data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"text\":\"partial-key\"}}\n\n");
+        if projected {
+            let mut provider = StreamResponseCollector::metering();
+            provider.observe_chunk(b"data: {\"choices\":[{\"finish_reason\":\"length\"}]}\n\n");
+            collector.use_provider_facts(provider);
+        } else {
+            collector.observe_chunk(b"data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}\n\n");
+        }
+        collector.observe_chunk(b"data: {\"type\":\"message_stop\"}\n\n");
+        collector.finish();
+        assert!(collector.analysis_payload().is_none());
+        let (stored, truncated) = collector.into_payload(None);
+        assert!(truncated);
+        assert!(!stored.to_string().contains("partial-key"));
+    }
+}
+
+#[test]
+fn summary_codes_do_not_copy_provider_credentials_or_messages() {
+    for code in [
+        format!("gwk_{}.{}", "a".repeat(32), "b".repeat(64)),
+        "private text".into(),
+        "x".repeat(65),
+    ] {
+        let mut collector = StreamResponseCollector::metering();
+        collector
+            .observe_chunk(format!("event: error\ndata: {}\n\n", json!({"code":code})).as_bytes());
+        assert_eq!(collector.failure().unwrap().error_code, "stream_error");
+    }
+}
+
+#[test]
+fn synthesized_event_names_count_towards_capture_but_not_metering() {
+    let mut collector = StreamResponseCollector::with_payload_policy(RequestLogPayloadPolicy::new(
+        RequestLogPayloadCaptureMode::RedactedPayloads,
+        1024,
+        128,
+        20,
+        Vec::new(),
+    ));
+    collector.observe_chunk(
+        format!(
+            "event: {}\ndata: {{\"usage\":{{\"completion_tokens\":7}}}}\n\ndata: [DONE]\n\n",
+            "z".repeat(256)
+        )
+        .as_bytes(),
+    );
+    collector.finish();
+    assert_eq!(collector.usage().unwrap()["completion_tokens"], 7);
+    assert!(collector.analysis_payload().is_none());
+    assert!(collector.into_payload(None).1);
+}
+
+#[test]
 fn collector_reads_nested_responses_failure() {
     let mut collector = StreamResponseCollector::default();
 
@@ -407,7 +478,7 @@ fn collector_reassembles_split_utf8_and_error_frames() {
 fn collector_accepts_data_prefix_without_space() {
     let mut collector = StreamResponseCollector::default();
 
-    collector.observe_chunk(b"data:{\"value\":1}\n\n");
+    collector.observe_chunk(b"data:{\"value\":1}\n\ndata: [DONE]\n\n");
     collector.finish();
 
     let (payload, truncated) = collector.into_payload(None);

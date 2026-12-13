@@ -7,7 +7,7 @@ sidebar:
 
 This page follows one inference request from the HTTP edge to the usage ledger. It shows the order of the checks, the error each check returns, and whether the gateway writes a request log row or a ledger row for that outcome. Other pages own the policy for each step. This page links to them instead of repeating them.
 
-The short version: the gateway checks access, rate limits and request shape first, and those failures return before any request log row exists. Guardrail and budget rejections happen after a route is chosen, so they write a summary row with no provider attempts. Anything that reaches the provider writes a request log row with one attempt. Usage accounting writes a ledger row after the provider returns.
+The short version: the gateway checks access, rate limits and request shape first, and those failures return before any request log row exists. Prompt guardrail and budget rejections happen after a route is chosen, so they write a summary row with no provider attempts. Anything that reaches the provider has one attempt. Request logs record the delivery outcome; the usage ledger records spend from separate provider evidence. Logging still follows the caller's logging settings and payload policy.
 
 ## Request path
 
@@ -25,9 +25,9 @@ The gateway runs these steps in order for `/v1/chat/completions`, `/v1/responses
 10. **Guardrails.** Prompt guardrails run on the selected route. A block returns `403 guardrail_policy_denied`. Redaction rules can rewrite the prompt before it goes upstream. See [Gateway guardrails](/operations/gateway-guardrails/).
 11. **Budget gate.** The gateway checks hard budget limits for the request's owner and model. A rejection returns `422 budget_exceeded` by default. No provider call happens. See [Budgets](/spend/budgets/).
 12. **Provider execution.** The provider adapter applies the route's compatibility transforms and calls the upstream. There's one attempt. The gateway doesn't retry or fall back to another route ([issue #118](https://github.com/ahstn/oceans-llm/issues/118)). Upstream failures map to the errors in [Provider failures](#provider-failures).
-13. **Usage accounting.** After the provider returns, the gateway normalises usage, prices it, applies it to budget windows and writes one ledger row. It also charges token-based rate limits. This happens before the response guardrail runs, so a response that a guardrail blocks is still charged.
-14. **Response guardrails.** Response guardrails run on the provider output. A block returns an error to the caller after the charge in step 13.
-15. **Request log.** The gateway writes the request log row for the outcome the caller saw, with one attempt record.
+13. **Usage accounting.** For a non-stream response, the gateway normalises usage, prices it, applies it to budget windows and writes one ledger row. It also charges token-based rate limits. Streams settle through the finalisation described below. In both cases, a response guardrail block does not erase provider usage.
+14. **Response guardrails.** Checks that can deny or transform output run before release. Live audit checks observe output without holding it. A pre-release block returns an error and excludes the rejected body from logs and session analysis.
+15. **Request log.** The gateway writes the delivery outcome and one attempt record, subject to logging settings. A logging failure does not undo accounting.
 
 Compatibility transforms change the outbound provider request only. They don't change the public model name, alias resolution, grants or request log attribution. [Provider API compatibility](/reference/provider-api-compatibility/) lists the transforms.
 
@@ -40,17 +40,21 @@ Compatibility transforms change the outbound provider request only. They don't c
 
 ## Streaming requests
 
-A streamed response starts with `200` and `text/event-stream`. After that, the status can't change, so later failures reach the caller as an error event or a cut stream.
+A streamed response starts with `200` and `text/event-stream` only after any pre-release checks allow it. After that, the status can't change, so later failures reach the caller as an error event or a cut stream. The selected route's [guardrail policy](/operations/gateway-guardrails/#model-streams) decides whether output streams live or stays buffered.
+
+One finalisation path owns the request from acceptance of the provider stream, before any output check can wait for the full body. It records completion, failure or cancellation once, including a disconnect before response headers. Settlement and route completion precede the final log and session analysis. Errors and cancellations do not extend successful session affinity.
 
 | Stream outcome | Request log | Ledger |
 | --- | --- | --- |
 | The provider fails before the stream starts | Row with the error status and a `stream_start_error` attempt | No row |
-| The stream completes | Row with status `200` and a success attempt | Row from the last usage snapshot, else an estimate or `usage_missing` |
+| The stream completes | Row with status `200` and a success attempt | Row from provider usage, else an eligible estimate or `usage_missing` |
 | The provider sends an error event | Row with the failure status and code | Charges the last usage snapshot. Without one, nothing is charged or estimated |
 | The upstream transport fails mid-stream | Row with a `stream_error` attempt | Charges the last usage snapshot. Without one, nothing is charged or estimated |
-| The client disconnects | Row recorded in the background | No row. Reported tokens still count against token rate limits |
+| The client disconnects | Row with `499 client_cancelled`, recorded in the background | Charge only from a valid provider cost or completed provider usage, without estimates. Partial reported counts still apply to token limits. |
 
-The stream logger parses SSE across UTF-8 and frame boundaries. It keeps the latest usage snapshot it sees. Chat Completions streams usually report usage at the top level of a chunk. Responses streams report it on the completed event as `response.usage`. Bedrock streams are converted to OpenAI-compatible SSE before this step (see [AWS Bedrock](/providers/aws-bedrock/)). Payload policy can cap the stored stream events without affecting usage or error parsing.
+Provider usage, protocol errors and completion are observed before public translation, separately from the bounded request-log transcript. Chat Completions usually reports usage at the top level of a chunk; Responses reports it as `response.usage`. Repeated usage snapshots are not added together. Placeholder counters in a translated response are not provider evidence. Disabling or truncating payload capture does not change accounting or stream success.
+
+[Pricing catalog and accounting](/spend/pricing-and-accounting/#cancelled-streams) explains confirmed usage on cancellation. [Request logs](/observability/request-logs/#streams) explains omission of incomplete content and masking across events.
 
 ## Failure modes
 
@@ -70,7 +74,7 @@ Every error body carries `type` and `code`. `/v1/messages` uses the Anthropic er
 | Prompt guardrail block | `403` | `policy_error` / `guardrail_policy_denied` | Summary row, no attempts | No |
 | Budget exceeded | `422` (default) | `budget_error` / `budget_exceeded` | Summary row, no attempts | No |
 | Provider error | upstream status, `502` or `504` | `upstream_error` / see below | Row with one attempt | Only if usage was reported |
-| Response guardrail block | `403` | `policy_error` / `guardrail_policy_denied` | Row with one attempt | Yes (already charged) |
+| Response guardrail block | `403` | `policy_error` / `guardrail_policy_denied` | Row with one attempt, without the rejected body | Provider usage is accounted independently |
 
 A summary row or attempt row is only written when request logging applies to the caller. Service-account keys are always logged. A user's key is logged only when that user has request logging turned on. Payload storage follows the [payload policy](/observability/request-logs/#payload-policy).
 
@@ -158,4 +162,4 @@ Request logs and ledger rows are separate records for separate jobs.
 - MCP invocation records hold per-tool status, policy result, latency and sanitised metadata. See [MCP invocations](/extensions/mcp-invocations/).
 - `usage_cost_events` holds spend for budgets and reports.
 
-Because they're separate, a request can have a log row and an `unpriced` ledger row, or a log row and no ledger row (a cancelled stream), or a ledger row and no log row (a user with request logging turned off). Payload policy, redaction and retention are owned by [Observability and request logs](/observability/).
+Because they're separate, a request can have a log row and an `unpriced` ledger row, a log row without a charge, or a ledger row and no log row when request logging is off. A cancelled delivery can still have a confirmed provider cost. Neither a missing transcript nor a rejected body erases usage. Payload policy, redaction and retention are owned by [Observability and request logs](/observability/).
