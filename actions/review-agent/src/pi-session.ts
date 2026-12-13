@@ -182,7 +182,6 @@ export async function runPiSession(request: PiWorkerRequest, resultPath: string)
   const diff = deserializeReviewDiff(request.reviewDiff)
   const settings = SettingsManager.inMemory({
     defaultProjectTrust: 'never',
-    enableInstallTelemetry: false,
   })
   const loader = new DefaultResourceLoader({
     cwd: dirname(agentDir),
