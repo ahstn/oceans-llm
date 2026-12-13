@@ -30,7 +30,10 @@ fn audit_for(state: &AppState, context: &InferenceGuardContext) -> StreamAudit {
     *audit
 }
 
-async fn decisions(state: &AppState, request_id: &str) -> Vec<GuardrailDecisionEventRecord> {
+pub(super) async fn decisions(
+    state: &AppState,
+    request_id: &str,
+) -> Vec<GuardrailDecisionEventRecord> {
     state
         .store
         .list_guardrail_decisions(&GuardrailDecisionQuery {

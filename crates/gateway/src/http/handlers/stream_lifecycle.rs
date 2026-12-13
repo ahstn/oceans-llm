@@ -4,8 +4,6 @@ use futures_util::stream as futures_stream;
 
 pub(super) struct LoggingBodyStreamState {
     pub(super) upstream: Option<ProviderStream>,
-    // Also cover an approved buffer held by a backpressured response body.
-    pub(super) buffer_slot: Option<tokio::sync::SemaphorePermit<'static>>,
     // Only this owner can take the finalizer. A projecting adapter borrows it
     // synchronously when it pulls its input, never across an await.
     pub(super) finalization: Arc<std::sync::Mutex<Option<StreamFinalization>>>,
@@ -113,7 +111,6 @@ impl LoggingBodyStreamState {
     ) -> Self {
         Self {
             upstream: Some(upstream),
-            buffer_slot: None,
             delivery: finalization
                 .stream_trace
                 .delivery(finalization.request_span.clone()),
@@ -223,6 +220,29 @@ fn finalizer_unavailable() -> GatewayError {
     GatewayError::Internal("stream finalizer unavailable".into())
 }
 
+/// Keeps an approved buffer's slot while a projection still holds frames derived
+/// from it. A projection pulls its input again only after it has handed out every
+/// frame from the buffer, so the slot goes then, at EOF, or when the body drops
+/// the projection on a terminal frame, an error or cancellation.
+pub(super) fn hold_buffer_slot(
+    mut approved: ProviderStream,
+    slot: tokio::sync::SemaphorePermit<'static>,
+) -> ProviderStream {
+    let mut slot = Some(slot);
+    let mut buffer_taken = false;
+    Box::pin(futures_stream::poll_fn(move |cx| {
+        if buffer_taken {
+            drop(slot.take());
+        }
+        let item = std::task::ready!(approved.as_mut().poll_next(cx));
+        buffer_taken = true;
+        if item.is_none() {
+            drop(slot.take());
+        }
+        std::task::Poll::Ready(item)
+    }))
+}
+
 pub(super) fn wrap_stream_with_request_logging(
     state: LoggingBodyStreamState,
 ) -> impl futures_util::Stream<Item = Result<axum::body::Bytes, std::io::Error>> {
@@ -261,7 +281,6 @@ pub(super) fn wrap_stream_with_request_logging(
                 {
                     return Some((Err(std::io::Error::other(error.to_string())), state));
                 }
-                state.buffer_slot = None;
                 state.delivery.record_yield(observation.has_text);
                 Some((Ok(chunk), state))
             }

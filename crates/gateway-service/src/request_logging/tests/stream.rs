@@ -403,6 +403,15 @@ fn collector_recognizes_root_response_id_from_sse_event_name() {
 }
 
 #[test]
+fn named_terminal_with_non_string_type_still_finishes_and_reports_usage() {
+    let mut collector = StreamResponseCollector::default();
+    let observed = collector.observe_chunk(b"event: response.completed\ndata: {\"type\":null,\"response\":{\"id\":\"resp_named\",\"usage\":{\"output_tokens\":3}}}\n\n");
+    assert!(observed.ends_stream);
+    assert_eq!(collector.response_id(), Some("resp_named"));
+    assert_eq!(collector.usage().unwrap()["output_tokens"], 3);
+}
+
+#[test]
 fn collector_retains_id_from_terminal_only_incomplete_response() {
     let mut collector = StreamResponseCollector::default();
     let terminal = collector.observe_chunk(
@@ -538,6 +547,33 @@ fn collector_reports_first_output_usage_and_terminal_events() {
     let done = collector.observe_chunk(b"data: [DONE]\n\n");
     assert!(done.has_terminal_event);
     assert!(done.ends_stream);
+}
+
+#[test]
+fn bedrock_reasoning_is_semantic_output_but_not_public_text() {
+    let mut collector = StreamResponseCollector::default();
+    let frame = |blocks| {
+        let value = json!({"choices":[{"delta":{"provider_metadata":{"aws_bedrock":{
+            "reasoning":{"source":"bedrock_converse_stream","blocks":blocks}
+        }}}}]});
+        format!("data: {value}\n\n")
+    };
+    let metadata = frame(json!([
+        {"type":"reasoning_signature","signature":"signature"},
+        {"type":"reasoning_text","text":""}
+    ]));
+    let observation = collector.observe_chunk(metadata.as_bytes());
+    assert!(!observation.has_output);
+    assert!(!observation.has_text);
+
+    let reasoning = frame(json!([{"type":"reasoning_text","text":"thought"}]));
+    let observation = collector.observe_chunk(reasoning.as_bytes());
+    assert!(observation.has_output);
+    assert!(!observation.has_text);
+
+    let text =
+        collector.observe_chunk(b"data: {\"choices\":[{\"delta\":{\"content\":\"answer\"}}]}\n\n");
+    assert!(text.has_text);
 }
 
 #[test]

@@ -120,7 +120,7 @@ fn channel_identity_keeps_choices_blocks_and_tool_calls_separate() {
         json!({"choices":[{"index":0,"delta":{"content":"fixture-secret-"}},{"index":1,"delta":{"content":"value"}}]}),
         json!({"choices":[{"index":1,"delta":{"content":" harmless"}},{"index":0,"delta":{"content":"safe"}}]}),
         json!({"type":"content_block_delta","index":0,"delta":{"text":"fixture-secret-"}}),
-        json!({"type":"content_block_delta","index":1,"delta":{"text":"value"}}),
+        json!({"type":"content_block_delta","index":1,"delta":{"thinking":"value"}}),
         json!({"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"value\":\"fixture-secret-"}},{"index":1,"function":{"arguments":"{\"value\":\"value"}}]}}]}),
         json!({"choices":[{"delta":{"tool_calls":[{"index":1,"function":{"arguments":" safe\"}"}},{"index":0,"function":{"arguments":"safe\"}"}}]}}]}),
     ]);
@@ -133,6 +133,134 @@ fn channel_identity_keeps_choices_blocks_and_tool_calls_separate() {
         payload["events"][4]["choices"][0]["delta"]["tool_calls"][0]["function"]["arguments"],
         "{\"value\":\"fixture-secret-"
     );
+}
+
+#[test]
+fn secrets_split_across_answer_parts_mask_only_the_parts_they_span() {
+    let text = |index: u64, text: &str| json!({"type":"content_block_delta","index":index,"delta":{"type":"text_delta","text":text}});
+    let output = |output_index: u64, content_index: u64, delta: &str| json!({"type":"response.output_text.delta","output_index":output_index,"content_index":content_index,"delta":delta});
+    let message = |parts: &[&str]| {
+        let parts: Vec<_> = parts
+            .iter()
+            .map(|text| json!({"type":"output_text","text":text}))
+            .collect();
+        json!({"type":"message","content":parts})
+    };
+    let cases = [
+        // Native text blocks around a tool call form one answer; thinking is apart.
+        (
+            vec![
+                text(0, "safe "),
+                text(1, "fixture-secret-"),
+                json!({"type":"content_block_delta","index":2,"delta":{"type":"thinking_delta","thinking":"value"}}),
+                json!({"type":"content_block_start","index":3,"content_block":{"type":"tool_use","id":"toolu_1","name":"read","input":{}}}),
+                json!({"type":"content_block_delta","index":3,"delta":{"type":"input_json_delta","partial_json":"{\"q\":\"safe\"}"}}),
+                text(4, "value"),
+                text(5, " safe"),
+            ],
+            vec!["/events/1/delta/text", "/events/5/delta/text"],
+            vec![
+                ("/events/0/delta/text", "safe "),
+                ("/events/2/delta/thinking", "value"),
+                ("/events/4/delta/partial_json", "{\"q\":\"safe\"}"),
+                ("/events/6/delta/text", " safe"),
+            ],
+        ),
+        // One item's content parts form one answer in deltas and snapshots alike;
+        // another item's text is a separate answer.
+        (
+            vec![
+                output(0, 0, "fixture-secret-"),
+                output(0, 1, "value"),
+                output(1, 0, "safe"),
+                json!({"type":"response.output_item.done","output_index":0,"item":message(&["fixture-secret-", "value"])}),
+                json!({"type":"response.completed","response":{"output":[message(&["fixture-secret-", "value"]), message(&["safe"])]}}),
+            ],
+            vec![
+                "/events/0/delta",
+                "/events/1/delta",
+                "/events/3/item/content/0/text",
+                "/events/3/item/content/1/text",
+                "/events/4/response/output/0/content/0/text",
+                "/events/4/response/output/0/content/1/text",
+            ],
+            vec![
+                ("/events/2/delta", "safe"),
+                ("/events/4/response/output/1/content/0/text", "safe"),
+            ],
+        ),
+        // Reasoning summary parts, and parts sent only in a final snapshot.
+        (
+            vec![
+                json!({"type":"response.reasoning_summary_text.delta","output_index":0,"summary_index":0,"delta":"fixture-secret-"}),
+                json!({"type":"response.reasoning_summary_text.delta","output_index":0,"summary_index":1,"delta":"value"}),
+                json!({"type":"response.completed","response":{"output":[{"type":"reasoning","summary":[]}, message(&["safe ", "fixture-secret-", "value"])]}}),
+            ],
+            vec![
+                "/events/0/delta",
+                "/events/1/delta",
+                "/events/2/response/output/1/content/1/text",
+                "/events/2/response/output/1/content/2/text",
+            ],
+            vec![("/events/2/response/output/1/content/0/text", "safe ")],
+        ),
+    ];
+    for (events, masked, kept) in cases {
+        for payload in views(collector(), events, true) {
+            for pointer in &masked {
+                assert_eq!(payload.pointer(pointer).unwrap(), "[REDACTED]", "{payload}");
+            }
+            for (pointer, text) in &kept {
+                assert_eq!(payload.pointer(pointer).unwrap(), text, "{payload}");
+            }
+        }
+    }
+    // Blocks named only by the SSE event line join the same way.
+    let mut collector = collector();
+    for (index, text) in [(0, "fixture-secret-"), (1, "value")] {
+        let data = json!({"index":index,"delta":{"type":"text_delta","text":text}});
+        collector.observe_chunk(format!("event: content_block_delta\ndata: {data}\n\n").as_bytes());
+    }
+    collector.observe_chunk(b"event: message_stop\ndata: {}\n\n");
+    collector.finish();
+    let stored = collector.into_payload(None).0;
+    for index in 0..2 {
+        assert_eq!(
+            stored["events"][index]["delta"]["text"], "[REDACTED]",
+            "{stored}"
+        );
+    }
+}
+
+#[test]
+fn indexed_and_positional_choices_are_redacted_separately() {
+    for snapshot in [false, true] {
+        // Indexed choice 1 splits a secret around a fragment of positional choice 1.
+        let mut events = vec![
+            json!({"choices":[{"index":1,"delta":{"content":"fixture-secret-"}}]}),
+            json!({"choices":[{"index":0,"delta":{"content":"zero"}},{"delta":{"content":" SAFE "}}]}),
+            json!({"choices":[{"index":1,"delta":{"content":"value"}}]}),
+        ];
+        if snapshot {
+            events.push(json!({"choices":[{"index":1,"message":{"content":SECRET}},{"message":{"content":"positional"}}]}));
+        }
+        for payload in views(collector(), events, true) {
+            for event in [0, 2] {
+                assert_eq!(
+                    payload["events"][event]["choices"][0]["delta"]["content"], "[REDACTED]",
+                    "{payload}"
+                );
+            }
+            let choices = &payload["events"][1]["choices"];
+            assert_eq!(choices[0]["delta"]["content"], "zero", "{payload}");
+            assert_eq!(choices[1]["delta"]["content"], " SAFE ", "{payload}");
+            if snapshot {
+                let choices = &payload["events"][3]["choices"];
+                assert_eq!(choices[0]["message"]["content"], "[REDACTED]", "{payload}");
+                assert_eq!(choices[1]["message"]["content"], "positional", "{payload}");
+            }
+        }
+    }
 }
 
 #[test]
@@ -354,6 +482,55 @@ fn masked_tool_arguments_without_a_scanner_also_drop_replay_and_token_copies() {
             );
             assert!(choice.get("logprobs").is_none());
             assert!(event.get("token_ids").is_none());
+        }
+    }
+}
+
+#[test]
+fn object_tool_arguments_without_a_scanner_are_checked_like_argument_strings() {
+    let copies = json!({
+        "provider_metadata":{"vendor":{"native_event":{"note":"copy"},"trace":"kept"}},
+        "logprobs":[{"token":"copy","bytes":[99]}],
+        "token_ids":[1,2]
+    });
+    for (arguments, masked) in [
+        (json!({"password":"private-value"}), true),
+        (json!({"auth":{"token":12345},"path":"/tmp/x"}), true),
+        (json!({"path":"/tmp/x"}), false),
+    ] {
+        for (mut event, pointer) in [
+            (
+                json!({"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"login","input":arguments}}),
+                "/content_block/input",
+            ),
+            (
+                json!({"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"name":"login","arguments":arguments}}]}}]}),
+                "/choices/0/delta/tool_calls/0/function/arguments",
+            ),
+        ] {
+            event
+                .as_object_mut()
+                .unwrap()
+                .extend(copies.as_object().unwrap().clone());
+            let original = vec![event];
+            let mut events = original.clone();
+            assert!(redact_stream_events(
+                &mut events,
+                &RequestLogPayloadPolicy::default(),
+                true,
+            ));
+            if !masked {
+                assert_eq!(events, original);
+                continue;
+            }
+            let event = &events[0];
+            assert_eq!(event.pointer(pointer).unwrap(), "[REDACTED]", "{event}");
+            assert_eq!(
+                event["provider_metadata"],
+                json!({"vendor":{"trace":"kept"}})
+            );
+            assert!(event.get("logprobs").is_none(), "{event}");
+            assert!(event.get("token_ids").is_none(), "{event}");
         }
     }
 }

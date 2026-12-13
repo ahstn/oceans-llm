@@ -1,12 +1,16 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    ops::Range,
+};
 
 use agent_session_analysis::identity::REDACTED_VALUE;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::{RequestLogPayloadPolicy, redact_json_value_with_policy};
 
-// Charge repeated path/group copies, container overhead and text copies before
-// allocating any channels. The raw capture limit alone cannot bound those copies.
+// Charge repeated path/group copies, container overhead and text copies, including
+// serialized arguments and joined answers, before allocating any channels. The raw
+// capture limit alone cannot bound those copies.
 const MAX_REDACTION_WORK: usize = 4 * 1024 * 1024;
 const MAX_REDACTION_DEPTH: usize = 64;
 
@@ -37,11 +41,15 @@ struct Channel {
     text: String,
     locations: Vec<(usize, String)>,
     json: bool,
+    /// The answer whose parts a reader joins, and this part's place in it.
+    answer: Option<(String, u64)>,
 }
 
 /// Redact logical fields, not individual SSE fragments. Mask the entire channel
 /// when a check changes it: distributing replacement bytes back into fragments
-/// could split a replacement or leave part of a secret behind.
+/// could split a replacement or leave part of a secret behind. A reader also joins
+/// the parts of one answer, such as a message's text blocks, so a scanner checks
+/// each answer's joined text and masks the parts that a match spans.
 ///
 /// Structural checks parse the stored text itself, so they apply whether or not
 /// the stream completed. Only a secret scanner can miss a value that a limit or
@@ -77,20 +85,30 @@ pub(crate) fn redact_stream_events(
     for (event_index, event) in events.iter().enumerate() {
         collect_snapshot_strings(event, event_index, "", &delta_locations, &mut channels);
     }
+    let channels: Vec<_> = channels
+        .into_values()
+        .map(|channel| {
+            let (index, pointer) = &channel.locations[0];
+            let owner = channel_owner(&events[*index], *index, pointer, &items);
+            (owner, channel)
+        })
+        .collect();
     // A final snapshot may complete a field whose deltas contain only its prefix.
     // If either representation is unsafe, omit both within that logical owner.
     let mut masked_owners = BTreeSet::new();
     let mut masked_output = false;
-    for channel in channels.values() {
+    for (owner, channel) in &channels {
         if (scanning && !complete) || channel_needs_masking(channel, policy) {
-            let (index, pointer) = &channel.locations[0];
-            masked_output |= !is_output_copy(pointer);
-            masked_owners.insert(channel_owner(&events[*index], *index, pointer, &items));
+            masked_output |= !is_output_copy(&channel.locations[0].1);
+            masked_owners.insert(owner.clone());
         }
     }
-    for channel in channels.into_values() {
-        let (index, pointer) = &channel.locations[0];
-        if masked_owners.contains(&channel_owner(&events[*index], *index, pointer, &items)) {
+    // Only a scanner reads plain text, and it masks an incomplete capture whole.
+    if scanning && complete {
+        mask_split_answers(&channels, policy, &mut masked_owners);
+    }
+    for (owner, channel) in channels {
+        if masked_owners.contains(&owner) {
             for (event_index, pointer) in channel.locations {
                 if let Some(value) = events[event_index].pointer_mut(&pointer) {
                     *value = Value::String(REDACTED_VALUE.to_string());
@@ -104,6 +122,83 @@ pub(crate) fn redact_stream_events(
             .for_each(|event| omit_output_copies(event, false));
     }
     true
+}
+
+/// Scan the joined parts of each answer, since a secret can span parts that each
+/// pass alone. Mask only the parts that the change spans. A part that is already
+/// masked is joined as stored, so it separates its neighbours.
+fn mask_split_answers(
+    channels: &[(String, Channel)],
+    policy: &RequestLogPayloadPolicy,
+    masked_owners: &mut BTreeSet<String>,
+) {
+    let mut answers = BTreeMap::<&str, Vec<(u64, &str, &str)>>::new();
+    for (owner, channel) in channels {
+        if let Some((answer, order)) = &channel.answer {
+            answers.entry(answer.as_str()).or_default().push((
+                *order,
+                owner.as_str(),
+                channel.text.as_str(),
+            ));
+        }
+    }
+    let mut spanned = Vec::new();
+    for parts in answers.values_mut().filter(|parts| parts.len() > 1) {
+        parts.sort_by_key(|&(order, ..)| order);
+        let mut joined = String::new();
+        let mut spans = Vec::with_capacity(parts.len());
+        for &(_, owner, text) in parts.iter() {
+            let text = if masked_owners.contains(owner) {
+                REDACTED_VALUE
+            } else {
+                text
+            };
+            spans.push(joined.len()..joined.len() + text.len());
+            joined.push_str(text);
+        }
+        let joined = Value::String(joined);
+        let redacted = redact_json_value_with_policy(&joined, policy);
+        if redacted == joined {
+            continue;
+        }
+        let changed = changed_span(
+            joined.as_str().unwrap_or_default(),
+            redacted.as_str().unwrap_or_default(),
+        );
+        let before = spanned.len();
+        spanned.extend(
+            parts
+                .iter()
+                .zip(&spans)
+                .filter(|(_, span)| {
+                    !span.is_empty() && span.start < changed.end && changed.start < span.end
+                })
+                .map(|(&(_, owner, _), _)| owner),
+        );
+        // A change that removes no bytes spans no part, so no part is known safe.
+        if spanned.len() == before {
+            spanned.extend(parts.iter().map(|&(_, owner, _)| owner));
+        }
+    }
+    masked_owners.extend(spanned.into_iter().map(str::to_string));
+}
+
+/// The bytes of `original` between the longest prefix and suffix it shares with
+/// `redacted`.
+fn changed_span(original: &str, redacted: &str) -> Range<usize> {
+    let (original, redacted) = (original.as_bytes(), redacted.as_bytes());
+    let prefix = original
+        .iter()
+        .zip(redacted)
+        .take_while(|(left, right)| left == right)
+        .count();
+    let suffix = original[prefix..]
+        .iter()
+        .rev()
+        .zip(redacted[prefix..].iter().rev())
+        .take_while(|(left, right)| left == right)
+        .count();
+    prefix..original.len() - suffix
 }
 
 fn within_redaction_budget(events: &[Value]) -> bool {
@@ -227,10 +322,7 @@ fn channel_owner(
             .get("choices")
             .and_then(|choices| choices.get(position as usize))
     {
-        let index = choice
-            .get("index")
-            .and_then(Value::as_u64)
-            .unwrap_or(position);
+        let id = choice_identity(choice, position as usize);
         if let Some(position) = nested_index("tool_calls") {
             let tool = choice
                 .get("delta")
@@ -241,13 +333,13 @@ fn channel_owner(
                 .and_then(|tool| tool.get("index"))
                 .and_then(Value::as_u64)
                 .unwrap_or(position);
-            return format!("choice:{index}:tool:{tool_index}:{field}");
+            return format!("choice:{id}:tool:{tool_index}:{field}");
         }
         if segments.contains(&"function_call") {
-            return format!("choice:{index}:legacy-tool:{field}");
+            return format!("choice:{id}:legacy-tool:{field}");
         }
         return format!(
-            "choice:{index}:{field}:{}",
+            "choice:{id}:{field}:{}",
             nested_index("content").unwrap_or(0)
         );
     }
@@ -281,6 +373,16 @@ fn channel_owner(
         return format!("block:{index}:{field}");
     }
     format!("event:{event_index}:{pointer}")
+}
+
+/// Metering tracks a choice without an `index` by its position, apart from indexed
+/// choices. Channels and owners do too, so fragments of different choices that
+/// share a number are never joined or masked together.
+fn choice_identity(choice: &Value, position: usize) -> String {
+    choice.get("index").and_then(Value::as_u64).map_or_else(
+        || format!("position:{position}"),
+        |index| format!("index:{index}"),
+    )
 }
 
 /// Whether the event, or an object that contains the field, is typed as reasoning.
@@ -320,17 +422,14 @@ fn collect_event_channels(
 ) {
     if let Some(choices) = event.get("choices").and_then(Value::as_array) {
         for (position, choice) in choices.iter().enumerate() {
-            let index = choice
-                .get("index")
-                .and_then(Value::as_u64)
-                .unwrap_or(position as u64);
+            let id = choice_identity(choice, position);
             for field in ["delta", "text"] {
                 if let Some(value) = choice.get(field) {
                     collect_strings(
                         value,
                         event_index,
                         &format!("/choices/{position}/{field}"),
-                        &format!("choice:{index}:{field}"),
+                        &format!("choice:{id}:{field}"),
                         false,
                         channels,
                     );
@@ -359,18 +458,24 @@ fn collect_event_channels(
                 } else {
                     key.as_str()
                 };
-                // The opening empty input object is not an argument fragment.
+                // An opening input object is a complete snapshot, not an argument
+                // fragment.
                 if key == "input" && !value.is_string() {
                     continue;
                 }
+                let group = format!("block:{index}:{}", escape_pointer(channel_key));
                 collect_strings(
                     value,
                     event_index,
                     &format!("/{field}/{}", escape_pointer(key)),
-                    &format!("block:{index}:{}", escape_pointer(channel_key)),
+                    &group,
                     key == "partial_json" || key == "input",
                     channels,
                 );
+                // Native text blocks form one visible answer.
+                if key == "text" && value.is_string() {
+                    set_answer(channels, &group, "message:text".to_string(), index);
+                }
             }
         }
     } else if let Some(delta) = event.get("delta") {
@@ -389,15 +494,61 @@ fn collect_event_channels(
             .or_else(|| event.get("summary_index"))
             .and_then(Value::as_u64)
             .unwrap_or(0);
-        collect_strings(
-            delta,
-            event_index,
-            "/delta",
-            &format!("response:{item}:{part}:{kind}"),
-            is_response_arguments_event(kind),
-            channels,
-        );
+        let group = format!("response:{item}:{part}:{kind}");
+        let arguments = is_response_arguments_event(kind);
+        collect_strings(delta, event_index, "/delta", &group, arguments, channels);
+        // One item's content or summary parts of a kind form one answer.
+        if !arguments && delta.is_string() {
+            set_answer(channels, &group, format!("response:{item}:{kind}"), part);
+        }
     }
+}
+
+fn set_answer(channels: &mut BTreeMap<String, Channel>, group: &str, answer: String, order: u64) {
+    if let Some(channel) = channels.get_mut(group) {
+        channel.answer = Some((answer, order));
+    }
+}
+
+/// Sibling `content` or `summary` parts of one snapshot, such as one item's output
+/// text parts, form one answer per field.
+fn snapshot_answer(event_index: usize, pointer: &str, key: &str) -> Option<(String, u64)> {
+    if !matches!(key, "text" | "refusal") {
+        return None;
+    }
+    let (parts, position) = pointer
+        .strip_suffix(key)?
+        .strip_suffix('/')?
+        .rsplit_once('/')?;
+    let position = position.parse().ok()?;
+    (parts.ends_with("/content") || parts.ends_with("/summary"))
+        .then(|| (format!("snapshot:{event_index}:{parts}:{key}"), position))
+}
+
+/// Complete tool arguments sent as an object beside the tool's name, rather than as
+/// a JSON string. They are checked as serialized JSON, so their field names count.
+/// An empty opening input holds nothing, and a schema property named `input` has
+/// no tool name beside it.
+fn is_structured_arguments(fields: &Map<String, Value>, key: &str) -> bool {
+    matches!(key, "arguments" | "input")
+        && fields.get("name").is_some_and(Value::is_string)
+        && fields
+            .get(key)
+            .and_then(Value::as_object)
+            .is_some_and(|arguments| !arguments.is_empty())
+}
+
+fn push_fragment(
+    channels: &mut BTreeMap<String, Channel>,
+    group: &str,
+    text: &str,
+    location: (usize, String),
+    json: bool,
+) {
+    let channel = channels.entry(group.to_string()).or_default();
+    channel.text.push_str(text);
+    channel.locations.push(location);
+    channel.json |= json;
 }
 
 fn response_item_indices(events: &[Value]) -> BTreeMap<String, u64> {
@@ -435,12 +586,13 @@ fn collect_strings(
     channels: &mut BTreeMap<String, Channel>,
 ) {
     match value {
-        Value::String(text) => {
-            let channel = channels.entry(group.to_string()).or_default();
-            channel.text.push_str(text);
-            channel.locations.push((event_index, pointer.to_string()));
-            channel.json |= json;
-        }
+        Value::String(text) => push_fragment(
+            channels,
+            group,
+            text,
+            (event_index, pointer.to_string()),
+            json,
+        ),
         Value::Array(values) => {
             for (position, value) in values.iter().enumerate() {
                 let index = value
@@ -462,15 +614,27 @@ fn collect_strings(
                 if matches!(key.as_str(), "id" | "type" | "role") {
                     continue;
                 }
-                collect_strings(
-                    value,
-                    event_index,
-                    &format!("{pointer}/{}", escape_pointer(key)),
-                    &format!("{group}/{}", escape_pointer(key)),
-                    json || (value.is_string()
-                        && matches!(key.as_str(), "arguments" | "partial_json")),
-                    channels,
-                );
+                let pointer = format!("{pointer}/{}", escape_pointer(key));
+                let group = format!("{group}/{}", escape_pointer(key));
+                if is_structured_arguments(values, key) {
+                    push_fragment(
+                        channels,
+                        &group,
+                        &value.to_string(),
+                        (event_index, pointer),
+                        true,
+                    );
+                } else {
+                    collect_strings(
+                        value,
+                        event_index,
+                        &pointer,
+                        &group,
+                        json || (value.is_string()
+                            && matches!(key.as_str(), "arguments" | "partial_json")),
+                        channels,
+                    );
+                }
             }
         }
         _ => {}
@@ -505,13 +669,25 @@ fn collect_snapshot_strings(
                         | "input"
                 ) && value.is_string()
                 {
+                    let group = format!("snapshot:{event_index}:{pointer}");
                     collect_strings(
                         value,
                         event_index,
                         &pointer,
-                        &format!("snapshot:{event_index}:{pointer}"),
+                        &group,
                         matches!(key.as_str(), "arguments" | "partial_json"),
                         channels,
+                    );
+                    if let Some((answer, order)) = snapshot_answer(event_index, &pointer, key) {
+                        set_answer(channels, &group, answer, order);
+                    }
+                } else if is_structured_arguments(values, key) {
+                    push_fragment(
+                        channels,
+                        &format!("snapshot:{event_index}:{pointer}"),
+                        &value.to_string(),
+                        (event_index, pointer),
+                        true,
                     );
                 } else if key == "input" && value.is_object() {
                     collect_strings(

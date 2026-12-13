@@ -1850,6 +1850,93 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn native_buffered_stream_holds_slot_across_message_start_rewrite() {
+        static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+        let harness = StreamTestHarness::new().await;
+        let approved = concat!(
+            "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"upstream\"}}\n\n",
+            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"part\"}}\n\n",
+            "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+        );
+        let upstream = Box::pin(stream::once(async move {
+            Ok(Bytes::from_static(approved.as_bytes()))
+        }));
+        let (_, mut state) = harness.logging_state("buffered-native", upstream);
+        let metered = state.before_projection().unwrap();
+        state.upstream = Some(super::native_messages::stream_with_model(
+            super::hold_buffer_slot(metered, SLOTS.try_acquire().unwrap()),
+            "fast".into(),
+        ));
+        let mut body = Box::pin(wrap_stream_with_request_logging(state));
+        let first = body.next().await.unwrap().unwrap();
+        assert!(first.starts_with(b"event: message_start"));
+        assert_eq!(SLOTS.available_permits(), 0);
+        let tail = body.next().await.unwrap().unwrap();
+        assert!(tail.starts_with(b"event: content_block_delta"));
+        assert_eq!(SLOTS.available_permits(), 1);
+        assert!(body.next().await.is_none());
+        assert!(harness.shutdown.finish_tasks().await);
+    }
+
+    #[tokio::test]
+    async fn translated_buffered_stream_holds_slot_until_derived_frames_are_delivered() {
+        static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+        let harness = StreamTestHarness::new().await;
+        for cancel in [false, true] {
+            let upstream: ProviderStream = Box::pin(stream::iter([
+                Ok(Bytes::from_static(
+                    b"data: {\"id\":\"chatcmpl_slot\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hel\"}}]}\n\n",
+                )),
+                Ok(Bytes::from_static(
+                    b"data: {\"id\":\"chatcmpl_slot\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"lo\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1}}\n\ndata: [DONE]\n\n",
+                )),
+            ]));
+            let (_, mut state) =
+                harness.logging_state(&format!("buffered-translation-{cancel}"), upstream);
+            // Like the strict guard: drain the provider, then release one approved buffer.
+            let approved = state
+                .before_projection()
+                .unwrap()
+                .map(|chunk| chunk.unwrap())
+                .collect::<Vec<_>>()
+                .await
+                .concat();
+            let approved: ProviderStream =
+                Box::pin(stream::once(async move { Ok(Bytes::from(approved)) }));
+            state.upstream = Some(super::anthropic_messages_stream_from_openai(
+                super::hold_buffer_slot(approved, SLOTS.try_acquire().unwrap()),
+                "fast".to_string(),
+            ));
+            let mut body = Box::pin(wrap_stream_with_request_logging(state));
+            if cancel {
+                body.next().await.unwrap().unwrap();
+                assert_eq!(SLOTS.available_permits(), 0);
+                drop(body);
+                assert_eq!(SLOTS.available_permits(), 1, "body drop releases the slot");
+                continue;
+            }
+            let mut held_frames = 0;
+            loop {
+                let frame = body.next().await.unwrap().unwrap();
+                if frame.starts_with(b"event: message_stop") {
+                    assert_eq!(SLOTS.available_permits(), 1, "terminal frame releases");
+                    break;
+                }
+                assert_eq!(
+                    SLOTS.available_permits(),
+                    0,
+                    "translated frame {held_frames} released the slot early"
+                );
+                held_frames += 1;
+            }
+            // message_start, block start, two text deltas, block stop and message_delta.
+            assert!(held_frames >= 5, "only {held_frames} frames were held");
+            assert!(body.next().await.is_none());
+        }
+        assert!(harness.shutdown.finish_tasks().await);
+    }
+
+    #[tokio::test]
     async fn only_adapter_confirmed_failure_counts_can_use_exact_rates() {
         for confirmed in [false, true] {
             let harness = StreamTestHarness::new().await;

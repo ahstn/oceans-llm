@@ -181,7 +181,7 @@ impl StreamResponseCollector {
             };
             // Named SSE events can carry the type only in the event line.
             let mut retained_bytes = payload.len();
-            if parsed.get("type").is_none()
+            if parsed.get("type").and_then(Value::as_str).is_none()
                 && let (Some(kind), Some(object)) = (event.event.as_deref(), parsed.as_object_mut())
             {
                 retained_bytes = retained_bytes.saturating_add(kind.len() + 10);
@@ -561,6 +561,18 @@ fn choice_has_output(choice: &Value) -> bool {
     ]
     .iter()
     .any(|key| delta.get(*key).is_some_and(non_empty_value))
+        || delta
+            .pointer("/provider_metadata/aws_bedrock/reasoning/blocks")
+            .and_then(Value::as_array)
+            .is_some_and(|blocks| {
+                blocks.iter().any(|block| {
+                    block.get("type").and_then(Value::as_str) == Some("reasoning_text")
+                        && block
+                            .get("text")
+                            .and_then(Value::as_str)
+                            .is_some_and(|text| !text.is_empty())
+                })
+            })
 }
 
 fn non_empty_value(value: &Value) -> bool {

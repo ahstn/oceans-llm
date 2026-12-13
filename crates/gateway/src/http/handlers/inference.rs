@@ -420,13 +420,14 @@ impl InferenceExecution<'_> {
             },
             state.shutdown.clone(),
         );
-        body.buffer_slot = buffer_slot;
         let mut upstream_headers = None;
         if buffered || !matches!(format, InferenceResponseFormat::OpenAi) {
             let mut stream = body.before_projection().map_err(AppError)?;
-            if buffered {
+            if let Some(slot) = buffer_slot {
                 stream = match guard_stream(state, guard_context, stream).await {
-                    Ok(checked) => checked,
+                    // The slot covers the approved buffer until the response
+                    // projection has handed out every frame derived from it.
+                    Ok(checked) => hold_buffer_slot(checked, slot),
                     Err(error) => {
                         let error = body
                             .finalize(StreamTermination::BeforeRelease(error))

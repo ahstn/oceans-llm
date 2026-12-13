@@ -96,21 +96,26 @@ function responsesFrames(first: string, second: string, ending: StreamEnding) {
 
 function messagesFrames(first: string, second: string, ending: StreamEnding) {
   const event = (type: string, value: Record<string, unknown>) => sse({ type, ...value }, type);
-  const text = (value: string) => event("content_block_delta", { index: 0, delta: { type: "text_delta", text: value } });
+  const block = (index: number, text: string) =>
+    event("content_block_start", { index, content_block: { type: "text", text: "" } })
+    + event("content_block_delta", { index, delta: { type: "text_delta", text } })
+    + event("content_block_stop", { index });
   const before = event("message_start", { message: {
     id: "msg_stream_canary", type: "message", role: "assistant", model: "claude-haiku-5-5",
     content: [], stop_reason: null, stop_sequence: null,
     usage: { input_tokens: STREAM_USAGE.input, output_tokens: 0 },
-  } }) + event("content_block_start", { index: 0, content_block: { type: "text", text: "" } }) + text(first);
+  } }) + block(0, first);
   if (ending === "error") return {
     before,
     after: event("error", { error: { type: "api_error", message: STREAM_ERROR } }),
   };
-  let after = text(second) + event("content_block_stop", { index: 0 });
+  // The visible answer (including the split credential in the privacy case)
+  // crosses a block boundary, not just a transport or delta boundary.
+  let after = block(1, second);
   if (ending === "deny") {
-    after += event("content_block_start", { index: 1, content_block: { type: "tool_use", id: "call_canary", name: "bash", input: {} } })
-      + event("content_block_delta", { index: 1, delta: { type: "input_json_delta", partial_json: JSON.stringify({ command: BLOCKED_COMMAND }) } })
-      + event("content_block_stop", { index: 1 });
+    after += event("content_block_start", { index: 2, content_block: { type: "tool_use", id: "call_canary", name: "bash", input: {} } })
+      + event("content_block_delta", { index: 2, delta: { type: "input_json_delta", partial_json: JSON.stringify({ command: BLOCKED_COMMAND }) } })
+      + event("content_block_stop", { index: 2 });
   }
   return {
     before,
