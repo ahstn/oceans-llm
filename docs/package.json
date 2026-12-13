@@ -14,30 +14,30 @@
     "deploy": "wrangler pages deploy"
   },
   "dependencies": {
-    "@cloudflare/nimbus-docs": "^0.19.2",
-    "@fontsource-variable/geist": "5.3.0",
-    "@fontsource-variable/geist-mono": "5.3.0",
-    "@iconify-json/ph": "^1.2.0",
-    "@readme/httpsnippet": "11.4.0",
-    "@resvg/resvg-js": "^2.6.2",
-    "@scalar/openapi-parser": "0.28.12",
-    "astro": "7.3.3",
-    "clsx": "^2.1.1",
+    "@cloudflare/nimbus-docs": "0.20.2",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@iconify-json/ph": "1.2.2",
+    "@readme/httpsnippet": "11.6.0",
+    "@resvg/resvg-js": "2.6.2",
+    "@scalar/openapi-parser": "0.29.35",
+    "astro": "7.5.0",
+    "clsx": "2.1.1",
     "openapi-sampler": "1.7.11",
-    "satori": "^0.63.2",
-    "sharp": "^0.35.4",
-    "tailwind-merge": "^3.7.3"
+    "satori": "0.64.3",
+    "sharp": "0.35.6",
+    "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.8",
-    "@astrojs/language-server": "2.16.13",
-    "@tailwindcss/vite": "^4.3.5",
-    "pagefind": "^1.5.2",
-    "tailwindcss": "^4.3.5",
-    "typescript": "^5.8.3",
-    "wrangler": "^4.95.0"
+    "@astrojs/check": "0.9.12",
+    "@astrojs/language-server": "2.17.4",
+    "@tailwindcss/vite": "4.3.5",
+    "pagefind": "1.6.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "wrangler": "4.173.1"
   },
   "overrides": {
-    "fflate": "^0.8.3"
+    "fflate": "0.8.4"
   }
 }
