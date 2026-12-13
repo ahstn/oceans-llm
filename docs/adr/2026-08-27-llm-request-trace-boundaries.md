@@ -98,3 +98,11 @@ These spans were added for steps that had no span:
 - `gateway.guardrails.prompt`, `gateway.guardrails.redact` and `gateway.guardrails.response`, and `gateway.guardrails.stream` for the evaluation of a buffered stream
 
 `gateway.guardrails.stream` covers only the evaluation. The time spent buffering the upstream stream belongs to the client span.
+
+## Supersession note: provider and delivery boundaries (2026-12-13)
+
+Provider milestones are observed before output guardrails and public protocol translation. They do not measure client delivery. First meaningful provider output, first public text, first body yield, stream end and terminal persistence are separate boundaries. A body yield is not proof that the client received it; client-side timing is still needed to detect downstream buffering.
+
+One finalisation owner starts when the provider stream is accepted, before a guardrail can wait for the full response. It handles completion, failure and cancellation once, including disconnects before headers. Provider usage drives settlement independently of the saved transcript. Route completion and settlement precede log persistence and session analysis, and a log failure does not undo a ledger write.
+
+The earlier statement that cancellation creates no usage cost is superseded. Cancellation can charge an explicit valid provider cost or completed provider usage priced without estimates. Partial counts alone apply only to token limits. No external cost lookup runs on cancellation, and unknown spend is not treated as confirmed zero. The delivery outcome remains cancelled even when provider usage is complete. See [Pricing catalog and accounting](https://oceans-llm.com/spend/pricing-and-accounting/#cancelled-streams).

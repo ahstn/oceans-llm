@@ -1,21 +1,22 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, btree_map::Entry};
 
 use axum::body::Bytes;
 use futures_util::{StreamExt, stream};
 use gateway_core::{GatewayError, ProviderStream};
 use gateway_guardrails::{
     DecisionAction, DecisionRecord, EvaluationInput, EvaluationPayload, GuardPhase,
-    GuardrailEvaluation, PolicyResolver, PolicyTarget, UninspectedContent, is_shell_tool,
-    redact_prompt_secrets, uninspected_content_decision,
+    GuardrailEvaluation, PolicyResolver, PolicyTarget, StreamRelease, UninspectedContent,
+    is_shell_tool, redact_prompt_secrets, uninspected_content_decision,
 };
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
+use tokio::sync::{Semaphore, SemaphorePermit};
 use tracing::Instrument as _;
 
 use crate::http::{
     guardrail_events::{
-        record_guardrail_decisions_in_background, record_guardrail_evaluation,
-        uninspected_content_hash,
+        record_guardrail_decisions, record_guardrail_decisions_in_background,
+        record_guardrail_evaluation, uninspected_content_hash,
     },
     state::AppState,
 };
@@ -200,45 +201,199 @@ fn invalidate_native_replay(response: &mut Value) -> bool {
     removed
 }
 
-pub struct GuardStreamError {
-    pub error: GatewayError,
-    pub collector: Option<gateway_service::StreamResponseCollector>,
+// Acquisition never waits on the public stream. At the default per-stream cap,
+// at most 128 MiB of raw audit bytes can be retained across this process.
+static STREAM_AUDIT_SLOTS: Semaphore = Semaphore::const_new(32);
+
+static STREAM_BUFFER_SLOTS: Semaphore = Semaphore::const_new(32);
+
+pub(super) enum StreamGuard {
+    Live,
+    Audit(Box<StreamAudit>),
+    Buffered(SemaphorePermit<'static>),
+}
+
+/// Reserve enforcing capacity before dispatch. Never send an unchecked request
+/// upstream just because the process is busy.
+pub(super) fn stream_guard(
+    state: &AppState,
+    context: &InferenceGuardContext,
+) -> Result<StreamGuard, GatewayError> {
+    reserve_guard(state, context, &STREAM_BUFFER_SLOTS)
+}
+
+fn reserve_guard(
+    state: &AppState,
+    context: &InferenceGuardContext,
+    slots: &'static Semaphore,
+) -> Result<StreamGuard, GatewayError> {
+    if !context.enabled {
+        return Ok(StreamGuard::Live);
+    }
+    let config = &state.guardrail_config;
+    let policy = PolicyResolver::new(config).resolve(PolicyTarget::ModelRoute(&context.route_key));
+    match policy.stream_release(&config.managed_checks) {
+        StreamRelease::Live => Ok(StreamGuard::Live),
+        StreamRelease::Buffered => slots
+            .try_acquire()
+            .map(StreamGuard::Buffered)
+            .map_err(|_| GatewayError::StreamBufferBusy),
+        StreamRelease::LiveAudited => Ok(StreamGuard::Audit(Box::new(StreamAudit::new(
+            state,
+            context,
+            &STREAM_AUDIT_SLOTS,
+        )))),
+    }
+}
+
+enum AuditCapture {
+    Buffered(Vec<u8>),
+    /// Hash of the captured prefix and the whole chunk that crossed the cap.
+    Overflowed(String),
+    /// No audit slot was available; no content was retained or inspected.
+    Unavailable,
+}
+
+/// Observes provider bytes without delaying or rewriting the public stream.
+/// The stream's finalization owner must call `finish`, including on cancellation.
+pub(super) struct StreamAudit {
+    state: AppState,
+    context: InferenceGuardContext,
+    capture: AuditCapture,
+    permit: Option<SemaphorePermit<'static>>,
+    #[cfg(test)]
+    pub(super) persistence_gate: Option<(
+        tokio::sync::oneshot::Sender<()>,
+        tokio::sync::oneshot::Receiver<()>,
+    )>,
+}
+
+impl StreamAudit {
+    fn new(state: &AppState, context: &InferenceGuardContext, slots: &'static Semaphore) -> Self {
+        let permit = slots.try_acquire().ok();
+        let capture = if permit.is_some() {
+            AuditCapture::Buffered(Vec::new())
+        } else {
+            AuditCapture::Unavailable
+        };
+        Self {
+            state: state.clone(),
+            context: context.clone(),
+            capture,
+            permit,
+            #[cfg(test)]
+            persistence_gate: None,
+        }
+    }
+
+    pub(super) fn observe(&mut self, chunk: &[u8]) {
+        let AuditCapture::Buffered(buffered) = &mut self.capture else {
+            return;
+        };
+        let required = buffered.len().saturating_add(chunk.len());
+        if required > self.context.stream_buffer_bytes {
+            let hash = uninspected_content_hash(&[buffered, chunk]);
+            self.capture = AuditCapture::Overflowed(hash);
+            self.permit = None;
+            return;
+        }
+        if required > buffered.capacity() {
+            // Grow geometrically, but never reserve beyond the policy's byte cap.
+            let capacity = required
+                .max(buffered.capacity().saturating_mul(2))
+                .min(self.context.stream_buffer_bytes);
+            buffered.reserve_exact(capacity - buffered.len());
+        }
+        buffered.extend_from_slice(chunk);
+    }
+
+    pub(super) fn schedule(self, complete: bool) {
+        let tasks = self.state.shutdown.tasks().clone();
+        tasks.spawn(self.finish(complete).in_current_span());
+    }
+
+    async fn finish(self, complete: bool) {
+        #[cfg(test)]
+        let gate = self.persistence_gate;
+        let Self {
+            state,
+            context,
+            capture,
+            permit,
+            ..
+        } = self;
+        let mut inspection = StreamInspection::new(&state, &context);
+        let outcome = match capture {
+            AuditCapture::Buffered(payload) if complete => {
+                let result = inspect_sse_payload(&mut inspection, &payload)
+                    .instrument(tracing::info_span!(
+                        "gateway.guardrails.stream",
+                        gateway.guardrails.buffered_bytes = payload.len(),
+                    ))
+                    .await;
+                match result {
+                    Ok(Some(_)) => "inspected",
+                    Ok(None) => "unparseable",
+                    Err(error) => {
+                        tracing::warn!(%error, "observational stream inspection failed");
+                        "failed"
+                    }
+                }
+            }
+            AuditCapture::Buffered(payload) => {
+                inspection.uninspected(
+                    UninspectedContent::Incomplete,
+                    uninspected_content_hash(&[&payload]),
+                );
+                "incomplete"
+            }
+            AuditCapture::Overflowed(hash) => {
+                if !complete {
+                    inspection.uninspected(UninspectedContent::Incomplete, hash.clone());
+                }
+                inspection.uninspected(UninspectedContent::BufferExceeded, hash);
+                "overflow"
+            }
+            AuditCapture::Unavailable => {
+                inspection.uninspected(
+                    UninspectedContent::Incomplete,
+                    uninspected_content_hash(&[]),
+                );
+                "unavailable"
+            }
+        };
+        // The raw copy and parsed frames are gone. A slow decision store must
+        // not occupy a capture slot, even on a malformed or cancelled stream.
+        drop(permit);
+        #[cfg(test)]
+        if let Some((entered, resume)) = gate {
+            let _ = entered.send(());
+            let _ = resume.await;
+        }
+        state.metrics.record_stream_audit(outcome);
+        inspection.persist().await;
+    }
 }
 
 pub async fn guard_stream(
     state: &AppState,
     context: &InferenceGuardContext,
     mut upstream: ProviderStream,
-) -> Result<ProviderStream, Box<GuardStreamError>> {
+) -> Result<ProviderStream, GatewayError> {
     if !context.enabled {
         return Ok(upstream);
     }
     let mut buffered = Vec::new();
-    let mut collector = state.service.new_stream_response_collector();
     loop {
         let chunk = tokio::select! {
             biased;
             () = state.shutdown.cut_off_reached() => {
-                collector.finish();
-                return Err(Box::new(GuardStreamError {
-                    error: GatewayError::ServerShutdown,
-                    collector: Some(collector),
-                }));
+                return Err(GatewayError::ServerShutdown);
             }
             chunk = upstream.next() => chunk,
         };
         let Some(chunk) = chunk else { break };
-        let chunk = match chunk {
-            Ok(chunk) => chunk,
-            Err(error) => {
-                collector.finish();
-                return Err(Box::new(GuardStreamError {
-                    error: GatewayError::Provider(error),
-                    collector: Some(collector),
-                }));
-            }
-        };
-        collector.observe_chunk(&chunk);
+        let chunk = chunk.map_err(GatewayError::Provider)?;
         if buffered.len().saturating_add(chunk.len()) > context.stream_buffer_bytes {
             if release_uninspected_stream(
                 state,
@@ -249,30 +404,19 @@ pub async fn guard_stream(
                 let inspected = stream::iter([Ok(Bytes::from(buffered)), Ok(chunk)]);
                 return Ok(Box::pin(inspected.chain(upstream)));
             }
-            collector.finish();
-            return Err(Box::new(GuardStreamError {
-                error: GatewayError::PayloadTooLarge {
-                    limit_bytes: context.stream_buffer_bytes,
-                },
-                collector: Some(collector),
-            }));
+            return Err(GatewayError::PayloadTooLarge {
+                limit_bytes: context.stream_buffer_bytes,
+            });
         }
         buffered.extend_from_slice(&chunk);
     }
-    collector.finish();
     // Only the evaluation: the wait for upstream chunks above belongs to the upstream span.
     let guarded = guard_sse_payload(state, context, &buffered)
         .instrument(tracing::info_span!(
             "gateway.guardrails.stream",
             gateway.guardrails.buffered_bytes = buffered.len(),
         ))
-        .await
-        .map_err(|error| {
-            Box::new(GuardStreamError {
-                error,
-                collector: Some(collector),
-            })
-        })?;
+        .await?;
     Ok(Box::pin(stream::once(
         async move { Ok(Bytes::from(guarded)) },
     )))
@@ -288,20 +432,7 @@ fn release_uninspected_stream(
     reason: UninspectedContent,
     content: &[&[u8]],
 ) -> bool {
-    let policy = PolicyResolver::new(&state.guardrail_config)
-        .resolve(PolicyTarget::ModelRoute(&context.route_key));
-    let decision = uninspected_content_decision(
-        &policy,
-        GuardPhase::ModelResponse,
-        reason,
-        uninspected_content_hash(content),
-    );
-    let released = decision.action != DecisionAction::Deny;
-    record_guardrail_decisions_in_background(
-        state,
-        vec![(context.request_id.clone(), vec![decision])],
-    );
-    released
+    StreamInspection::new(state, context).uninspected(reason, uninspected_content_hash(content))
 }
 
 async fn guard_sse_payload(
@@ -309,32 +440,208 @@ async fn guard_sse_payload(
     context: &InferenceGuardContext,
     payload: &[u8],
 ) -> Result<Vec<u8>, GatewayError> {
-    let source = match std::str::from_utf8(payload) {
-        Ok(source) => source,
-        Err(_)
-            if release_uninspected_stream(
-                state,
-                context,
-                UninspectedContent::Unparseable,
-                &[payload],
-            ) =>
-        {
-            return Ok(payload.to_vec());
-        }
-        Err(error) => {
-            return Err(GatewayError::Internal(format!(
-                "provider stream was not UTF-8: {error}"
-            )));
-        }
+    let mut inspection = StreamInspection::new(state, context);
+    let Some(blocks) = inspect_sse_payload(&mut inspection, payload).await? else {
+        return Ok(payload.to_vec());
     };
-    let mut blocks = Vec::new();
-    let mut tool_fragments = BTreeMap::<String, ToolCallFragments>::new();
-    let mut text_locations = Vec::<(String, usize, String)>::new();
-    let mut snapshot_text_locations = Vec::<(String, usize, String)>::new();
-    let mut replay_locations_by_group = BTreeMap::<(String, String), Vec<(usize, String)>>::new();
+    let mut rendered = Vec::with_capacity(payload.len());
+    for block in blocks {
+        block.write_to(&mut rendered);
+    }
+    Ok(rendered)
+}
 
+/// Group a stream's decisions under one persistence deadline. Evaluation never
+/// waits for the decision store; blocking checks still finish before release.
+struct StreamInspection<'a> {
+    state: &'a AppState,
+    context: &'a InferenceGuardContext,
+    policy: gateway_guardrails::EffectivePolicy,
+    decisions: Vec<DecisionRecord>,
+}
+
+struct CheckedOutput {
+    output: EvaluationPayload,
+    transformed: bool,
+}
+
+impl<'a> StreamInspection<'a> {
+    fn new(state: &'a AppState, context: &'a InferenceGuardContext) -> Self {
+        let policy = PolicyResolver::new(&state.guardrail_config)
+            .resolve(PolicyTarget::ModelRoute(&context.route_key));
+        Self {
+            state,
+            context,
+            policy,
+            decisions: Vec::new(),
+        }
+    }
+
+    fn uninspected(&mut self, reason: UninspectedContent, hash: String) -> bool {
+        let decision =
+            uninspected_content_decision(&self.policy, GuardPhase::ModelResponse, reason, hash);
+        let release = decision.action != DecisionAction::Deny;
+        self.decisions.push(decision);
+        release
+    }
+
+    async fn evaluate(
+        &mut self,
+        mut input: EvaluationInput,
+    ) -> Result<CheckedOutput, GatewayError> {
+        if let Some(prompt) = &self.context.associated_prompt {
+            input = input.with_associated_prompt(prompt);
+        }
+        let mut evaluation = self
+            .state
+            .guardrail_engine
+            .evaluate(&self.policy, &self.state.guardrail_config, input)
+            .await;
+        let allowed = ensure_allowed(&evaluation);
+        let transformed = evaluation
+            .decisions
+            .iter()
+            .any(|decision| decision.transformed);
+        self.decisions.append(&mut evaluation.decisions);
+        allowed?;
+        Ok(CheckedOutput {
+            output: evaluation.output,
+            transformed,
+        })
+    }
+
+    // The audit already runs on a tracked task. Drain its batch here so Drop
+    // cannot schedule it a second time.
+    async fn persist(mut self) {
+        let decisions = std::mem::take(&mut self.decisions);
+        record_guardrail_decisions(self.state, Some(&self.context.request_id), None, &decisions)
+            .await;
+    }
+}
+
+impl Drop for StreamInspection<'_> {
+    fn drop(&mut self) {
+        // A buffered request may be cancelled during a later managed check.
+        // Hand off only finished decisions, never the stream or its permit.
+        if self.decisions.is_empty() {
+            return;
+        }
+        let state = self.state.clone();
+        let request_id = self.context.request_id.clone();
+        let decisions = std::mem::take(&mut self.decisions);
+        self.state.shutdown.tasks().spawn(
+            async move {
+                record_guardrail_decisions(&state, Some(&request_id), None, &decisions).await;
+            }
+            .in_current_span(),
+        );
+    }
+}
+
+type StreamLocations = BTreeMap<String, Vec<(usize, String)>>;
+
+#[derive(Default)]
+struct StreamParts<'a> {
+    blocks: Vec<StreamBlock<'a>>,
+    tools: BTreeMap<String, ToolCallFragments>,
+    text: StreamLocations,
+    copies: BTreeMap<(String, String), Vec<(usize, String)>>,
+}
+
+// A Responses stream can establish the link between item_id and output_index
+// after the first delta, including in the final response's output array.
+#[derive(Default)]
+struct ResponseItems<'a> {
+    indices: BTreeMap<&'a str, u64>,
+    ids: BTreeMap<u64, &'a str>,
+}
+
+impl<'a> ResponseItems<'a> {
+    fn observe(&mut self, value: &'a Value) {
+        if let (Some(index), Some(id)) = (
+            value.get("output_index").and_then(Value::as_u64),
+            stream_item_id(value),
+        ) {
+            self.link(index, id);
+        }
+        if let Some(output) = value
+            .pointer("/response/output")
+            .or_else(|| value.get("output"))
+            .and_then(Value::as_array)
+        {
+            for (index, item) in output.iter().enumerate() {
+                if let Some(id) = item.get("id").and_then(Value::as_str) {
+                    self.link(index as u64, id);
+                }
+            }
+        }
+    }
+
+    fn link(&mut self, index: u64, id: &'a str) {
+        self.indices.insert(id, index);
+        self.ids.insert(index, id);
+    }
+}
+
+fn stream_item_id(value: &Value) -> Option<&str> {
+    value
+        .get("item_id")
+        .and_then(Value::as_str)
+        .or_else(|| value.pointer("/item/id").and_then(Value::as_str))
+}
+
+// Keep derived identities separate from the JSON and its original rewrite pointers.
+struct StreamFrame<'a> {
+    value: &'a Value,
+    kind: Option<&'a str>,
+    output_index: Option<u64>,
+    item_id: Option<&'a str>,
+}
+
+impl<'a> StreamFrame<'a> {
+    fn new(raw: &'a str, value: &'a Value, items: &ResponseItems<'a>) -> Self {
+        let kind = value.get("type").and_then(Value::as_str).or_else(|| {
+            sse_lines(raw)
+                .filter_map(|(line, _)| line.strip_prefix("event:").map(str::trim))
+                .last()
+        });
+        let id = stream_item_id(value);
+        let output_index = value
+            .get("output_index")
+            .and_then(Value::as_u64)
+            .or_else(|| id.and_then(|id| items.indices.get(id).copied()));
+        let item_id = id.or_else(|| output_index.and_then(|index| items.ids.get(&index).copied()));
+        Self {
+            value,
+            kind,
+            output_index,
+            item_id,
+        }
+    }
+
+    fn choice_index(&self, position: &str) -> Option<u64> {
+        self.value
+            .get("choices")?
+            .get(position.parse::<usize>().ok()?)?
+            .get("index")?
+            .as_u64()
+    }
+
+    fn tool_location<'b>(&self, pointer: &'b str) -> std::borrow::Cow<'b, str> {
+        if let Some((position, rest)) = pointer
+            .strip_prefix("/choices/")
+            .and_then(|path| path.split_once('/'))
+            && let Some(index) = self.choice_index(position)
+        {
+            return format!("/choices/index:{index}/{rest}").into();
+        }
+        pointer.into()
+    }
+}
+
+fn parse_stream_parts(source: &str) -> Result<StreamParts<'_>, GatewayError> {
+    let mut parts = StreamParts::default();
     for raw in sse_frames(source) {
-        let event_index = blocks.len();
         let payload = sse_lines(raw)
             .filter_map(|(line, _)| sse_data(line))
             .collect::<Vec<_>>()
@@ -342,71 +649,110 @@ async fn guard_sse_payload(
         let value = if payload.trim().is_empty() || payload == "[DONE]" {
             None
         } else {
-            let value = match parse_guarded_sse_json(&payload) {
-                Ok(value) => value,
-                Err(_)
-                    if release_uninspected_stream(
-                        state,
-                        context,
-                        UninspectedContent::Unparseable,
-                        &[source.as_bytes()],
-                    ) =>
-                {
-                    return Ok(source.as_bytes().to_vec());
-                }
-                Err(error) => return Err(error),
-            };
-            let mut pointers = Vec::new();
-            collect_string_pointers(&value, "", MODEL_RESPONSE_TEXT_FIELDS, &mut pointers);
-            if let Some(error) = value.get("error") {
-                collect_all_string_pointers(error, "/error", &mut pointers);
-            }
-            let event_type = value.get("type").and_then(Value::as_str);
-            let snapshot = event_type.is_some_and(|kind| {
-                kind == "response.completed"
-                    || kind == "response.done"
-                    || kind == "response.output_text.done"
-            });
-            if !snapshot
-                && event_type.is_some_and(|kind| {
-                    kind.ends_with("output_text.delta") || kind.ends_with("reasoning_text.delta")
-                })
-                && value.get("delta").is_some_and(Value::is_string)
-            {
-                pointers.push("/delta".to_string());
-            }
-            for pointer in pointers {
-                let group = stream_text_group(&value, &pointer);
-                if let Some(owner) = stream_replay_text_owner(&value, &pointer, event_index) {
-                    replay_locations_by_group
-                        .entry((group, owner))
-                        .or_default()
-                        .push((event_index, pointer));
-                } else if snapshot {
-                    snapshot_text_locations.push((group, event_index, pointer));
-                } else {
-                    text_locations.push((group, event_index, pointer));
-                }
-            }
-            collect_stream_tool_fragments(&value, "", event_index, &mut tool_fragments);
-            Some(value)
+            Some(parse_guarded_sse_json(&payload)?)
         };
-        blocks.push(StreamBlock {
+        parts.blocks.push(StreamBlock {
             raw,
             value,
             transformed: false,
         });
     }
+    let mut items = ResponseItems::default();
+    for value in parts.blocks.iter().filter_map(|block| block.value.as_ref()) {
+        items.observe(value);
+    }
+    for (event_index, block) in parts.blocks.iter().enumerate() {
+        let Some(value) = &block.value else { continue };
+        let frame = StreamFrame::new(block.raw, value, &items);
+        let mut pointers = Vec::new();
+        collect_string_pointers(value, "", MODEL_RESPONSE_TEXT_FIELDS, &mut pointers);
+        if let Some(error) = value.get("error") {
+            collect_all_string_pointers(error, "/error", &mut pointers);
+        }
+        if frame.kind.is_some_and(|kind| {
+            kind.ends_with("output_text.delta")
+                || kind.ends_with("reasoning_text.delta")
+                || matches!(
+                    kind,
+                    "response.refusal.delta" | "response.reasoning_summary_text.delta"
+                )
+        }) && value.get("delta").is_some_and(Value::is_string)
+        {
+            pointers.push("/delta".to_string());
+        }
+        let snapshot = frame.kind.is_some_and(|kind| {
+            kind.starts_with("response.")
+                && (kind.ends_with(".done")
+                    || matches!(
+                        kind,
+                        "response.completed" | "response.incomplete" | "response.failed"
+                    ))
+        });
+        for pointer in pointers {
+            let group = stream_text_group(&frame, &pointer);
+            let copy = stream_replay_text_owner(value, &pointer, event_index)
+                .or_else(|| snapshot.then(|| format!("snapshot:{event_index}")));
+            let locations = if let Some(owner) = copy {
+                parts.copies.entry((group, owner)).or_default()
+            } else {
+                parts.text.entry(group).or_default()
+            };
+            locations.push((event_index, pointer));
+        }
+        collect_stream_tool_fragments(&frame, value, "", event_index, &mut parts.tools);
+    }
+    Ok(parts)
+}
 
-    let owners = call_id_owners(&tool_fragments);
+async fn inspect_sse_payload<'a>(
+    inspection: &mut StreamInspection<'_>,
+    payload: &'a [u8],
+) -> Result<Option<Vec<StreamBlock<'a>>>, GatewayError> {
+    let parsed = std::str::from_utf8(payload)
+        .map_err(|error| GatewayError::Internal(format!("provider stream was not UTF-8: {error}")))
+        .and_then(parse_stream_parts);
+    let mut parts = match parsed {
+        Ok(parts) => parts,
+        Err(error) => {
+            return if inspection.uninspected(
+                UninspectedContent::Unparseable,
+                uninspected_content_hash(&[payload]),
+            ) {
+                Ok(None)
+            } else {
+                Err(error)
+            };
+        }
+    };
+    inspect_stream_tools(inspection, &mut parts.blocks, &parts.tools).await?;
+    inspect_stream_text(inspection, &mut parts.blocks, parts.text, parts.copies).await?;
+    let mut blocks = parts.blocks;
+    // A later complete snapshot can contain data transformed in an earlier delta.
+    // Guarding buffers the whole stream, so invalidate replay state across every frame.
+    if blocks.iter().any(|block| block.transformed) {
+        for block in &mut blocks {
+            if let Some(value) = &mut block.value {
+                block.transformed |= invalidate_native_replay(value);
+            }
+        }
+    }
+
+    Ok(Some(blocks))
+}
+
+async fn inspect_stream_tools(
+    inspection: &mut StreamInspection<'_>,
+    blocks: &mut [StreamBlock<'_>],
+    tool_fragments: &BTreeMap<String, ToolCallFragments>,
+) -> Result<(), GatewayError> {
+    let owners = call_id_owners(tool_fragments);
     let mut evaluated_by_call = BTreeMap::<&str, EvaluatedToolArguments>::new();
-    for (key, fragments) in &tool_fragments {
+    for (key, fragments) in tool_fragments {
         let call = owners.get(key.as_str()).copied().unwrap_or(key);
         let evaluated = evaluated_by_call.entry(call).or_default();
         if !fragments.name.is_empty() && !fragments.arguments.is_empty() {
             let replacement = guard_stream_tool_arguments(
-                state,
-                context,
+                inspection,
                 evaluated,
                 &fragments.name,
                 fragments.shell_command_locations,
@@ -415,7 +761,7 @@ async fn guard_sse_payload(
             .await?;
             if let Some(replacement) = &replacement {
                 replace_stream_arguments(
-                    &mut blocks,
+                    blocks,
                     &fragments.argument_locations,
                     replacement,
                     fragments.shell_command_locations,
@@ -429,8 +775,7 @@ async fn guard_sse_payload(
                 continue;
             }
             let replacement = guard_stream_tool_arguments(
-                state,
-                context,
+                inspection,
                 evaluated,
                 name,
                 terminal.shell_command,
@@ -439,7 +784,7 @@ async fn guard_sse_payload(
             .await?;
             if let Some(replacement) = replacement {
                 replace_stream_arguments(
-                    &mut blocks,
+                    blocks,
                     std::slice::from_ref(&terminal.location),
                     &replacement,
                     terminal.shell_command,
@@ -449,80 +794,41 @@ async fn guard_sse_payload(
         }
     }
 
-    let mut text_locations_by_group = BTreeMap::<String, Vec<(usize, String)>>::new();
-    for (group, event_index, pointer) in text_locations {
-        text_locations_by_group
-            .entry(group)
-            .or_default()
-            .push((event_index, pointer));
-    }
-    let mut snapshot_locations_by_group = BTreeMap::<String, Vec<(usize, String)>>::new();
-    for (group, event_index, pointer) in snapshot_text_locations {
-        snapshot_locations_by_group
-            .entry(group)
-            .or_default()
-            .push((event_index, pointer));
-    }
-    let mut inspected_text_by_group = BTreeMap::<String, Vec<String>>::new();
-    for (group, locations) in text_locations_by_group {
-        let combined_text = stream_text_at_locations(&blocks, &locations);
-        if combined_text.is_empty() {
+    Ok(())
+}
+
+async fn inspect_stream_text(
+    inspection: &mut StreamInspection<'_>,
+    blocks: &mut [StreamBlock<'_>],
+    text: StreamLocations,
+    copies: BTreeMap<(String, String), Vec<(usize, String)>>,
+) -> Result<(), GatewayError> {
+    // Each snapshot is a complete copy, not another delta. Apply the same
+    // decision to identical copies, but inspect differing snapshots separately.
+    let mut checked = BTreeMap::<_, Option<String>>::new();
+    let streams = text.into_iter().chain(
+        copies
+            .into_iter()
+            .map(|((group, _), locations)| (group, locations)),
+    );
+    for (group, locations) in streams {
+        let combined = stream_text_at_locations(blocks, &locations);
+        if combined.is_empty() {
             continue;
         }
-        let replacement = guard_stream_text(state, context, &combined_text).await?;
-        if let Some(transformed) = &replacement {
-            replace_stream_text(&mut blocks, &locations, transformed, true);
-        }
-        if let Some(snapshot_locations) = snapshot_locations_by_group.remove(&group) {
-            let snapshot_text = stream_text_at_locations(&blocks, &snapshot_locations);
-            if snapshot_text == combined_text {
-                if let Some(transformed) = &replacement {
-                    replace_stream_text(&mut blocks, &snapshot_locations, transformed, true);
-                }
-            } else if let Some(transformed) =
-                guard_stream_text(state, context, &snapshot_text).await?
-            {
-                replace_stream_text(&mut blocks, &snapshot_locations, &transformed, true);
+        let entry = checked.entry((group, combined));
+        let replacement = match entry {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => {
+                let replacement = guard_stream_text(inspection, &entry.key().1).await?;
+                entry.insert(replacement)
             }
-        }
-        inspected_text_by_group.insert(group, vec![combined_text]);
-    }
-    for locations in snapshot_locations_by_group.values() {
-        let snapshot_text = stream_text_at_locations(&blocks, locations);
-        if let Some(transformed) = guard_stream_text(state, context, &snapshot_text).await? {
-            replace_stream_text(&mut blocks, locations, &transformed, true);
+        };
+        if let Some(replacement) = replacement {
+            replace_stream_text(blocks, &locations, replacement, true);
         }
     }
-    for ((group, _), locations) in replay_locations_by_group {
-        let replay_text = stream_text_at_locations(&blocks, &locations);
-        // Public deltas own the visible answer. Replay events and complete snapshots
-        // are copies, not incremental output; inspect differing or unprojected text
-        // independently rather than silently trusting the metadata.
-        let inspected = inspected_text_by_group.entry(group).or_default();
-        if inspected.contains(&replay_text) {
-            continue;
-        }
-        if let Some(transformed) = guard_stream_text(state, context, &replay_text).await? {
-            replace_stream_text(&mut blocks, &locations, &transformed, true);
-        }
-        inspected.push(replay_text);
-    }
-
-    // A later complete snapshot can contain data transformed in an earlier delta.
-    // Guarding buffers the whole stream, so invalidate replay state across every frame.
-    if blocks.iter().any(|block| block.transformed) {
-        for block in &mut blocks {
-            if let Some(value) = &mut block.value {
-                block.transformed |= invalidate_native_replay(value);
-            }
-        }
-    }
-
-    let mut rendered = Vec::with_capacity(payload.len());
-    for block in blocks {
-        block.write_to(&mut rendered);
-    }
-    Ok(rendered)
+    Ok(())
 }
 
 /// Replacements already decided for one tool call, keyed by tool name, shell-command shape,
@@ -532,8 +838,7 @@ async fn guard_sse_payload(
 type EvaluatedToolArguments = BTreeMap<(String, bool, [u8; 32]), Option<String>>;
 
 async fn guard_stream_tool_arguments(
-    state: &AppState,
-    context: &InferenceGuardContext,
+    inspection: &mut StreamInspection<'_>,
     evaluated: &mut EvaluatedToolArguments,
     name: &str,
     shell_command_locations: bool,
@@ -550,15 +855,14 @@ async fn guard_stream_tool_arguments(
     }
     let arguments = parsed.unwrap_or_else(|_| Value::String(argument_text.to_string()));
     let replacement =
-        evaluate_stream_tool_arguments(state, context, name, shell_command_locations, arguments)
+        evaluate_stream_tool_arguments(inspection, name, shell_command_locations, arguments)
             .await?;
     evaluated.insert(key, replacement.clone());
     Ok(replacement)
 }
 
 async fn evaluate_stream_tool_arguments(
-    state: &AppState,
-    context: &InferenceGuardContext,
+    inspection: &mut StreamInspection<'_>,
     name: &str,
     shell_command_locations: bool,
     arguments: Value,
@@ -569,17 +873,9 @@ async fn evaluate_stream_tool_arguments(
             name: name.to_string(),
             arguments: arguments.clone(),
         });
-    let mut input = EvaluationInput::new(GuardPhase::GeneratedToolCall, payload);
-    if let Some(prompt) = &context.associated_prompt {
-        input = input.with_associated_prompt(prompt);
-    }
-    let evaluation = evaluate(state, &context.route_key, Some(&context.request_id), input).await;
-    ensure_allowed(&evaluation)?;
-    if !evaluation
-        .decisions
-        .iter()
-        .any(|decision| decision.transformed)
-    {
+    let input = EvaluationInput::new(GuardPhase::GeneratedToolCall, payload);
+    let evaluation = inspection.evaluate(input).await?;
+    if !evaluation.transformed {
         return Ok(None);
     }
     let Some(arguments) = transformed_tool_arguments(&evaluation.output, &arguments) else {
@@ -610,24 +906,19 @@ fn stream_text_at_locations(blocks: &[StreamBlock<'_>], locations: &[(usize, Str
 }
 
 async fn guard_stream_text(
-    state: &AppState,
-    context: &InferenceGuardContext,
+    inspection: &mut StreamInspection<'_>,
     text: &str,
 ) -> Result<Option<String>, GatewayError> {
     if text.is_empty() {
         return Ok(None);
     }
-    let mut input = EvaluationInput::new(
+    let input = EvaluationInput::new(
         GuardPhase::ModelResponse,
         EvaluationPayload::Text {
             text: text.to_string(),
         },
     );
-    if let Some(prompt) = &context.associated_prompt {
-        input = input.with_associated_prompt(prompt);
-    }
-    let evaluation = evaluate(state, &context.route_key, Some(&context.request_id), input).await;
-    ensure_allowed(&evaluation)?;
+    let evaluation = inspection.evaluate(input).await?;
     Ok(evaluation
         .output
         .text_content()
@@ -675,18 +966,22 @@ fn stream_replay_text_owner(value: &Value, pointer: &str, event_index: usize) ->
     }
 }
 
-fn stream_text_group(value: &Value, pointer: &str) -> String {
+fn stream_text_group(frame: &StreamFrame<'_>, pointer: &str) -> String {
+    let value = frame.value;
     let segments = pointer
         .split('/')
         .filter(|segment| !segment.is_empty())
         .collect::<Vec<_>>();
-    let kind = stream_text_kind(value, &segments);
+    let kind = stream_text_kind(frame.kind.unwrap_or_default(), &segments);
     if segments.first() == Some(&"choices")
         && let Some(choice) = segments.get(1)
     {
-        return format!("choice:{choice}:{kind}");
+        if let Some(index) = frame.choice_index(choice) {
+            return format!("choice:index:{index}:{kind}");
+        }
+        return format!("choice:position:{choice}:{kind}");
     }
-    if let Some(output_index) = value.get("output_index").and_then(Value::as_u64) {
+    if let Some(output_index) = frame.output_index {
         return format!("output:{output_index}:{kind}");
     }
     if let Some(position) = segments.iter().position(|segment| *segment == "output")
@@ -694,12 +989,12 @@ fn stream_text_group(value: &Value, pointer: &str) -> String {
     {
         return format!("output:{output_index}:{kind}");
     }
-    if let Some(item_id) = value.get("item_id").and_then(Value::as_str) {
+    if let Some(item_id) = frame.item_id {
         return format!("item:{item_id}:{kind}");
     }
     // Native text blocks form one visible answer; keep their original locations
     // so a transformed answer can replace the first fragment and clear the rest.
-    let native_text = match (value.get("type").and_then(Value::as_str), pointer) {
+    let native_text = match (frame.kind, pointer) {
         (Some("content_block_start"), "/content_block/text") => {
             value.pointer("/content_block/type").and_then(Value::as_str) == Some("text")
         }
@@ -717,12 +1012,8 @@ fn stream_text_group(value: &Value, pointer: &str) -> String {
     format!("default:{kind}")
 }
 
-fn stream_text_kind(value: &Value, segments: &[&str]) -> &'static str {
+fn stream_text_kind(event_type: &str, segments: &[&str]) -> &'static str {
     let field = segments.last().copied().unwrap_or_default();
-    let event_type = value
-        .get("type")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
     if matches!(
         field,
         "thinking" | "reasoning" | "reasoning_content" | "reasoning_text"
@@ -732,7 +1023,7 @@ fn stream_text_kind(value: &Value, segments: &[&str]) -> &'static str {
         || event_type.contains("reasoning")
     {
         "reasoning"
-    } else if field == "refusal" {
+    } else if field == "refusal" || event_type.starts_with("response.refusal.") {
         "refusal"
     } else {
         "content"
@@ -910,6 +1201,7 @@ struct TerminalArguments {
 }
 
 fn collect_stream_tool_fragments(
+    frame: &StreamFrame<'_>,
     value: &Value,
     pointer: &str,
     event_index: usize,
@@ -917,8 +1209,13 @@ fn collect_stream_tool_fragments(
 ) {
     match value {
         Value::Object(object) => {
+            let event_type = if pointer.is_empty() {
+                frame.kind
+            } else {
+                object.get("type").and_then(Value::as_str)
+            };
             let response_item_event = matches!(
-                object.get("type").and_then(Value::as_str),
+                event_type,
                 Some("response.output_item.added" | "response.output_item.done")
             );
             if response_item_event
@@ -927,10 +1224,11 @@ fn collect_stream_tool_fragments(
             {
                 let key = item
                     .get("id")
-                    .or_else(|| item.get("call_id"))
                     .map(identity_key)
+                    .or_else(|| frame.item_id.map(str::to_owned))
+                    .or_else(|| frame.output_index.map(|index| format!("output:{index}")))
+                    .or_else(|| item.get("call_id").map(identity_key))
                     .unwrap_or_else(|| "default".to_string());
-                let event_type = object.get("type").and_then(Value::as_str);
                 let fragments = output.entry(key).or_default();
                 if fragments.name.is_empty() {
                     fragments.name.clone_from(&name);
@@ -1025,13 +1323,14 @@ fn collect_stream_tool_fragments(
                 "function_call"
             };
             if let Some(function) = object.get(function_field).and_then(Value::as_object) {
+                let location = frame.tool_location(pointer);
                 let key = object
                     .get("index")
                     .or_else(|| object.get("id"))
                     .map(identity_key)
                     .map_or_else(
-                        || format!("{pointer}:default"),
-                        |identity| format!("{}:{identity}", tool_call_container(pointer)),
+                        || format!("{location}:default"),
+                        |identity| format!("{}:{identity}", tool_call_container(&location)),
                     );
                 let fragments = output.entry(key).or_default();
                 if let Some(name) = function.get("name").and_then(Value::as_str) {
@@ -1045,12 +1344,22 @@ fn collect_stream_tool_fragments(
                 }
             }
 
-            let event_type = object.get("type").and_then(Value::as_str);
-            if event_type.is_some_and(|kind| kind.ends_with("function_call_arguments.delta")) {
-                let key = object
+            let argument_key = || {
+                if pointer.is_empty() {
+                    if let Some(id) = frame.item_id {
+                        return id.to_string();
+                    }
+                    if let Some(index) = frame.output_index {
+                        return format!("output:{index}");
+                    }
+                }
+                object
                     .get("item_id")
                     .map(identity_key)
-                    .unwrap_or_else(|| "default".to_string());
+                    .unwrap_or_else(|| "default".to_string())
+            };
+            if event_type.is_some_and(|kind| kind.ends_with("function_call_arguments.delta")) {
+                let key = argument_key();
                 if let Some(delta) = object.get("delta").and_then(Value::as_str) {
                     let fragments = output.entry(key).or_default();
                     fragments.arguments.push_str(delta);
@@ -1060,10 +1369,7 @@ fn collect_stream_tool_fragments(
                 }
             } else if event_type.is_some_and(|kind| kind.ends_with("function_call_arguments.done"))
             {
-                let key = object
-                    .get("item_id")
-                    .map(identity_key)
-                    .unwrap_or_else(|| "default".to_string());
+                let key = argument_key();
                 if let Some(arguments) = object.get("arguments").and_then(Value::as_str) {
                     let fragments = output.entry(key).or_default();
                     fragments.terminal_arguments.push(TerminalArguments {
@@ -1117,6 +1423,7 @@ fn collect_stream_tool_fragments(
                     continue;
                 }
                 collect_stream_tool_fragments(
+                    frame,
                     child,
                     &format!("{pointer}/{}", escape_pointer(key)),
                     event_index,
@@ -1127,6 +1434,7 @@ fn collect_stream_tool_fragments(
         Value::Array(array) => {
             for (index, child) in array.iter().enumerate() {
                 collect_stream_tool_fragments(
+                    frame,
                     child,
                     &format!("{pointer}/{index}"),
                     event_index,
@@ -1602,6 +1910,10 @@ fn escape_pointer(value: &str) -> String {
 mod regression_tests;
 
 #[cfg(test)]
+#[path = "inference_guardrails_stream_tests.rs"]
+mod stream_tests;
+
+#[cfg(test)]
 mod tests {
     use std::sync::Arc;
 
@@ -1692,17 +2004,23 @@ mod tests {
 
     #[test]
     fn groups_stream_text_by_independent_output_and_kind() {
+        let stream_text_group = |value: &Value, pointer: &str| {
+            super::stream_text_group(
+                &StreamFrame::new("", value, &ResponseItems::default()),
+                pointer,
+            )
+        };
         assert_eq!(
             stream_text_group(&json!({}), "/choices/0/delta/content"),
-            "choice:0:content"
+            "choice:position:0:content"
         );
         assert_eq!(
             stream_text_group(&json!({}), "/choices/0/delta/reasoning_content"),
-            "choice:0:reasoning"
+            "choice:position:0:reasoning"
         );
         assert_eq!(
             stream_text_group(&json!({}), "/choices/0/delta/refusal"),
-            "choice:0:refusal"
+            "choice:position:0:refusal"
         );
         assert_eq!(
             stream_text_group(&json!({"item_id": "item-a", "output_index": 1}), "/delta"),
@@ -1848,7 +2166,8 @@ mod tests {
         .iter()
         .enumerate()
         {
-            collect_stream_tool_fragments(event, "", event_index, &mut fragments);
+            let frame = StreamFrame::new("", event, &ResponseItems::default());
+            collect_stream_tool_fragments(&frame, event, "", event_index, &mut fragments);
         }
 
         assert_eq!(fragments.len(), 2);
@@ -1878,7 +2197,8 @@ mod tests {
         .iter()
         .enumerate()
         {
-            collect_stream_tool_fragments(event, "", event_index, &mut fragments);
+            let frame = StreamFrame::new("", event, &ResponseItems::default());
+            collect_stream_tool_fragments(&frame, event, "", event_index, &mut fragments);
         }
 
         assert_eq!(fragments.len(), 2);
@@ -1899,7 +2219,13 @@ mod tests {
             {"function": {"name": "bash", "arguments": "{}"}},
             {"function": {"name": "safe", "arguments": "{}"}}
         ]}}]});
-        collect_stream_tool_fragments(&event, "", 0, &mut fragments);
+        collect_stream_tool_fragments(
+            &StreamFrame::new("", &event, &ResponseItems::default()),
+            &event,
+            "",
+            0,
+            &mut fragments,
+        );
 
         assert_eq!(fragments.len(), 2);
         assert_eq!(
@@ -1958,7 +2284,8 @@ mod tests {
         .iter()
         .enumerate()
         {
-            collect_stream_tool_fragments(event, "", event_index, &mut fragments);
+            let frame = StreamFrame::new("", event, &ResponseItems::default());
+            collect_stream_tool_fragments(&frame, event, "", event_index, &mut fragments);
         }
 
         assert_eq!(
@@ -2002,7 +2329,8 @@ mod tests {
         .iter()
         .enumerate()
         {
-            collect_stream_tool_fragments(event, "", event_index, &mut fragments);
+            let frame = StreamFrame::new("", event, &ResponseItems::default());
+            collect_stream_tool_fragments(&frame, event, "", event_index, &mut fragments);
         }
 
         assert_eq!(
@@ -2088,7 +2416,13 @@ mod tests {
         for (event_index, block) in stream.split("\n\n").enumerate() {
             let data = block.split_once("data: ").expect("data line").1;
             let event = serde_json::from_str(data).expect("event JSON");
-            collect_stream_tool_fragments(&event, "", event_index, &mut fragments);
+            collect_stream_tool_fragments(
+                &StreamFrame::new("", &event, &ResponseItems::default()),
+                &event,
+                "",
+                event_index,
+                &mut fragments,
+            );
         }
 
         let call = &fragments["fc_1"];
@@ -2165,34 +2499,27 @@ mod tests {
     }
 
     async fn recorded_stream_decisions(state: &AppState) -> Vec<(String, String)> {
-        // Stream failure decisions are written in the background, so wait for the write.
-        for _ in 0..100 {
-            let items = state
-                .store
-                .list_guardrail_decisions(&GuardrailDecisionQuery {
-                    page: 1,
-                    page_size: 10,
-                    request_id: Some("request-1".into()),
-                    evaluator: Some("stream_buffer".into()),
-                    ..Default::default()
-                })
-                .await
-                .expect("decisions")
-                .items;
-            if !items.is_empty() {
-                return items
-                    .iter()
-                    .map(|item| {
-                        (
-                            format!("{}:{}", item.action, item.reason_code),
-                            item.content_hash.clone(),
-                        )
-                    })
-                    .collect();
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-        Vec::new()
+        assert!(state.shutdown.finish_tasks().await);
+        state
+            .store
+            .list_guardrail_decisions(&GuardrailDecisionQuery {
+                page: 1,
+                page_size: 10,
+                request_id: Some("request-1".into()),
+                evaluator: Some("stream_buffer".into()),
+                ..Default::default()
+            })
+            .await
+            .expect("decisions")
+            .items
+            .into_iter()
+            .map(|item| {
+                (
+                    format!("{}:{}", item.action, item.reason_code),
+                    item.content_hash,
+                )
+            })
+            .collect()
     }
 
     async fn stream_decision_actions(state: &AppState) -> Vec<String> {
@@ -2259,10 +2586,7 @@ mod tests {
             panic!("deny mode rejects an oversized stream");
         };
 
-        assert!(matches!(
-            failure.error,
-            GatewayError::PayloadTooLarge { .. }
-        ));
+        assert!(matches!(failure, GatewayError::PayloadTooLarge { .. }));
         assert_eq!(
             stream_decision_actions(&state).await,
             ["deny:stream.buffer_exceeded"],
@@ -2337,6 +2661,7 @@ mod tests {
         super::guard_sse_payload(&state, &stream_guard_context(1 << 20), stream.as_bytes())
             .await
             .expect("allowed");
+        assert!(state.shutdown.finish_tasks().await);
         state
             .store
             .list_guardrail_decisions(&GuardrailDecisionQuery {

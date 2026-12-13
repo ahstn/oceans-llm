@@ -568,10 +568,67 @@ async fn malformed_generation_emits_later_usage_then_error_without_success() {
 }
 
 #[tokio::test]
+async fn failed_generation_confirms_trailing_metadata_usage_only_after_a_real_stop() {
+    let metadata = converse_event(
+        "metadata",
+        json!({"usage":{"inputTokens":8,"outputTokens":3}}),
+    );
+    let stop = |reason: &str| converse_event("messageStop", json!({"stopReason":reason}));
+    let invalid_tool = vec![
+        converse_event(
+            "contentBlockStart",
+            json!({"contentBlockIndex":3,"start":{"toolUse":{"toolUseId":"a","name":"lookup"}}}),
+        ),
+        converse_event(
+            "contentBlockDelta",
+            json!({"contentBlockIndex":3,"delta":{"toolUse":{"input":"{}"}}}),
+        ),
+        converse_event(
+            "contentBlockDelta",
+            json!({"contentBlockIndex":3,"delta":{"toolUse":7}}),
+        ),
+    ];
+    // A replay failure still ends with the provider's stop and final count.
+    let mut replay_failure = invalid_tool.clone();
+    replay_failure.extend([stop("end_turn"), metadata.clone()]);
+    for frames in [
+        vec![stop("malformed_tool_use"), metadata.clone()],
+        vec![stop("malformed_model_output"), metadata.clone()],
+        replay_failure,
+    ] {
+        let chunks = metered_bedrock_stream(frames).await;
+        let confirmed_at = chunks
+            .iter()
+            .position(|(_, confirmed)| *confirmed)
+            .expect("confirmed usage");
+        let events = stream_events(&chunks[confirmed_at].0);
+        assert_eq!(events.len(), 1, "{chunks:?}");
+        assert_eq!(events[0]["usage"]["total_tokens"], 11, "{chunks:?}");
+        let (last, _) = chunks.last().expect("failure chunk");
+        assert!(stream_events(last)[0]["error"].is_object(), "{chunks:?}");
+    }
+
+    // Without a stop before it, the count is not the generation's trailer.
+    let mut unstopped = invalid_tool;
+    unstopped.push(metadata.clone());
+    for frames in [unstopped, vec![metadata, stop("malformed_tool_use")]] {
+        let chunks = metered_bedrock_stream(frames).await;
+        assert!(
+            chunks
+                .iter()
+                .any(|(chunk, _)| chunk.contains(r#""total_tokens":11"#)),
+            "{chunks:?}"
+        );
+        assert!(chunks.iter().all(|(_, confirmed)| !confirmed), "{chunks:?}");
+    }
+}
+
+#[tokio::test]
 async fn converse_stream_classifies_body_timeout() {
     let error = crate::http::tests::timed_out_body_error().await;
     let upstream = futures_util::stream::once(async move { Err(error) });
-    let chunks = normalize_bedrock_converse_stream(upstream, context("test"))
+    let usage = StreamUsageSignal::default();
+    let chunks = normalize_bedrock_converse_stream(upstream, context("test"), usage)
         .collect::<Vec<_>>()
         .await;
     let output = chunks

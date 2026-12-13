@@ -42,7 +42,11 @@ function matcher(globs) {
 }
 
 export function planFor(paths, routing) {
-  const skips = routing.skip.map((rule) => ({ ...rule, test: matcher(rule.paths) }))
+  const skips = routing.skip.map((rule) => ({
+    ...rule,
+    test: matcher(rule.paths),
+    except: matcher(rule.except ?? []),
+  }))
   const features = routing.features.map((feature) => ({ ...feature, test: matcher(feature.paths) }))
   const shared = routing.shared.map((rule) => ({ ...rule, test: matcher(rule.paths) }))
   const selected = new Map()
@@ -55,7 +59,7 @@ export function planFor(paths, routing) {
   }
 
   for (const path of [...new Set(paths)].sort()) {
-    const skip = skips.find((rule) => rule.test(path))
+    const skip = skips.find((rule) => rule.test(path) && !rule.except(path))
     if (skip) {
       skipped.push({ path, reason: skip.reason })
       continue

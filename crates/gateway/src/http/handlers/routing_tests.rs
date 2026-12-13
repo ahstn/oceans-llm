@@ -556,6 +556,9 @@ async fn responses_stream_without_a_terminal_event_does_not_record_an_origin() {
     .await;
     let first = harness.calls.lock().unwrap()[0].clone();
     assert!(String::from_utf8_lossy(&body).contains(&first.response_id));
+    let metrics = harness.state.metrics.test_snapshot();
+    assert_eq!(metrics.request_outcomes.get("upstream_error"), Some(&1));
+    assert_eq!(metrics.request_outcomes.get("success"), None);
 
     let error = harness
         .responses(false, Some(&first.response_id))

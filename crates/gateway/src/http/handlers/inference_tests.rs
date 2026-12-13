@@ -150,6 +150,7 @@ struct RecordingProvider {
     chat_protocols: Mutex<Vec<gateway_core::ChatRequestProtocol>>,
     native_messages: bool,
     truncate_native_stream: bool,
+    chat_stream: Mutex<Option<ProviderStream>>,
 }
 
 #[async_trait]
@@ -263,6 +264,9 @@ impl ProviderClient for RecordingProvider {
         context: &ProviderRequestContext,
     ) -> Result<ProviderStream, ProviderError> {
         self.calls.lock().unwrap().push((Endpoint::Chat, true));
+        if let Some(stream) = self.chat_stream.lock().unwrap().take() {
+            return Ok(stream);
+        }
         self.chat_protocols
             .lock()
             .unwrap()
@@ -700,89 +704,161 @@ async fn cutoff_preserves_non_stream_usage_and_logging_at_persistence_checkpoint
 
 #[tokio::test]
 async fn cutoff_accounts_for_usage_buffered_by_stream_guardrails() {
-    use futures_util::{StreamExt, stream};
+    interrupted_before_release(true).await;
+}
 
-    let (_directory, state, _) = setup().await;
-    let auth = state
-        .service
-        .authenticate(Some("Bearer gwk_streamtest.cancel-secret"))
-        .await
-        .unwrap();
-    let resolved = state.service.resolve_request(&auth, "fast").await.unwrap();
-    let route = resolved.routes[0].clone();
-    let request: gateway_core::ChatCompletionsRequest = serde_json::from_value(json!({
-        "model": "fast", "messages": [{"role": "user", "content": "hello"}],
-    }))
-    .unwrap();
-    let icon_metadata = super::request_log_icon_metadata(
-        &route,
-        resolved.provider_connections.get(&route.provider_key),
-        "fast",
-        "fast",
-    );
-    let context = state.service.begin_chat_request_log(
-        "inference-test",
-        "fast",
-        "fast",
-        &request,
-        &Default::default(),
-        Default::default(),
-    );
+#[tokio::test]
+async fn disconnect_before_guard_release_keeps_the_confirmed_provider_bill() {
+    interrupted_before_release(false).await;
+}
+
+async fn interrupted_before_release(cutoff: bool) {
+    use futures_util::{StreamExt, stream};
+    let (_directory, mut state, provider) = setup().await;
+    let policy = &mut Arc::make_mut(&mut state.guardrail_config).default;
+    policy.enabled = true;
+    policy.mode = gateway_guardrails::PolicyMode::Deny;
     let (buffered_tx, buffered_rx) = tokio::sync::oneshot::channel();
-    let upstream: ProviderStream = Box::pin(stream::iter([Ok(axum::body::Bytes::from_static(
-        b"data: {\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3}}\n\n",
+    *provider.chat_stream.lock().unwrap() = Some(Box::pin(stream::iter([Ok(axum::body::Bytes::from_static(
+        b"data: {\"choices\":[{\"delta\":{\"content\":\"private\"}}],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3,\"cost\":0.001}}\n\n",
     ))]).chain(stream::once(async move {
         buffered_tx.send(()).unwrap();
         std::future::pending().await
-    })));
-    let guard = super::InferenceGuardContext {
-        route_key: "fast/vertex".to_string(),
-        request_id: "inference-test".to_string(),
-        associated_prompt: None,
-        enabled: true,
-        stream_buffer_bytes: 1024 * 1024,
-    };
-    let work = state.shutdown.tasks().spawn({
-        let state = state.clone();
-        async move {
-            super::enforce_guarded_stream_after_provider(
-                &state,
-                &auth,
-                Default::default(),
-                &resolved,
-                &context,
-                &route,
-                icon_metadata,
-                std::time::Instant::now(),
-                time::OffsetDateTime::now_utc(),
-                &guard,
-                upstream,
-            )
-            .await
-        }
-    });
-    buffered_rx
-        .await
-        .expect("guardrail collector has observed usage");
-    state.shutdown.cut_off();
-    assert!(state.shutdown.finish_tasks().await);
-    let error = work
+    }))));
+    let work = tokio::spawn(Endpoint::Chat.call(state.clone(), true));
+    tokio::time::timeout(std::time::Duration::from_secs(5), buffered_rx)
         .await
         .unwrap()
-        .err()
-        .expect("buffering stops at cutoff");
-    assert_eq!(error.0.error_code(), "server_shutdown");
+        .unwrap();
+    if cutoff {
+        state.shutdown.cut_off();
+        let error = work.await.unwrap().unwrap_err();
+        assert_eq!(error.0.error_code(), "server_shutdown");
+    } else {
+        work.abort();
+        assert!(matches!(work.await, Err(error) if error.is_cancelled()));
+    }
+    assert!(state.shutdown.finish_tasks().await);
     let detail = request_detail(&state).await;
-    assert_eq!(detail.log.status_code, Some(503));
-    assert_eq!(detail.log.error_code.as_deref(), Some("server_shutdown"));
+    assert_eq!(detail.log.status_code, Some(if cutoff { 503 } else { 499 }));
+    assert_eq!(
+        detail.log.error_code.as_deref(),
+        Some(if cutoff {
+            "server_shutdown"
+        } else {
+            "client_cancelled"
+        })
+    );
+    assert_eq!(detail.attempts.len(), 1);
+    assert_eq!(detail.log.total_tokens, Some(3));
     let scope = format!("service_account:{}", detail.log.service_account_id.unwrap());
     let usage = state
         .store
         .get_usage_ledger_by_request_and_scope("inference-test", &scope)
         .await
         .unwrap()
-        .expect("buffered usage was charged");
+        .expect("confirmed cost survives interruption");
     assert_eq!(usage.total_tokens, Some(3));
+    assert_eq!(
+        usage.computed_cost_usd,
+        gateway_core::Money9::from_nanos(1_000_000)
+    );
+    assert_eq!(usage.pricing_source.as_deref(), Some("provider_reported"));
+}
+
+#[tokio::test]
+async fn malformed_complete_stream_records_unparseable_audit_not_disconnect() {
+    use gateway_core::{GuardrailDecisionQuery, GuardrailDecisionRepository};
+    let (_directory, mut state, provider) = setup().await;
+    let policy = &mut Arc::make_mut(&mut state.guardrail_config).default;
+    policy.enabled = true;
+    policy.mode = gateway_guardrails::PolicyMode::Audit;
+    *provider.chat_stream.lock().unwrap() = Some(Box::pin(futures_util::stream::iter([Ok(
+        axum::body::Bytes::from_static(b"data: not-json\n\ndata: [DONE]\n\n"),
+    )])));
+    let response = Endpoint::Chat
+        .call(state.clone(), true)
+        .await
+        .unwrap_or_else(|error| panic!("{}", error.0));
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    assert!(body.starts_with(b"data: not-json"));
+    assert!(state.shutdown.finish_tasks().await);
+    assert_eq!(
+        request_detail(&state).await.log.error_code.as_deref(),
+        Some("stream_parse_error")
+    );
+    let decisions = state
+        .store
+        .list_guardrail_decisions(&GuardrailDecisionQuery {
+            request_id: Some("inference-test".into()),
+            page: 1,
+            page_size: 10,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert!(
+        decisions
+            .items
+            .iter()
+            .any(|row| row.reason_code == "stream.unparseable")
+    );
+    assert!(
+        !decisions
+            .items
+            .iter()
+            .any(|row| row.reason_code == "stream.incomplete")
+    );
+}
+
+#[tokio::test]
+async fn translated_message_placeholders_are_not_provider_usage() {
+    use crate::http::test_support::{seed_test_models, test_model};
+    for endpoint in [Endpoint::Chat, Endpoint::Messages] {
+        let (_directory, mut state) = app_state().await;
+        let mut model = test_model("fast", "vertex", "fast-upstream");
+        model.routes[0].pricing_override = Some(gateway_core::RoutePricingOverride {
+            input_cost_per_million_tokens: Money4::from_scaled(10_000),
+            output_cost_per_million_tokens: Money4::from_scaled(20_000),
+            cache_read_cost_per_million_tokens: None,
+            cache_write_cost_per_million_tokens: None,
+            cache_write_1h_cost_per_million_tokens: None,
+            image_output_cost_per_million_tokens: None,
+            service_tiers: Vec::new(),
+        });
+        seed_test_models(&state.store, &["vertex"], vec![model]).await;
+        let provider = Arc::new(RecordingProvider::default());
+        state.providers.register(provider.clone());
+        *provider.chat_stream.lock().unwrap() = Some(Box::pin(futures_util::stream::iter([Ok(
+            axum::body::Bytes::from_static(b"data: {\"choices\":[{\"delta\":{\"content\":\"eight123\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"),
+        )])));
+        let response = endpoint
+            .call(state.clone(), true)
+            .await
+            .unwrap_or_else(|error| panic!("{}", error.0));
+        let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert!(String::from_utf8_lossy(&bytes).contains("eight123"));
+        let detail = request_detail(&state).await;
+        assert_eq!(detail.log.status_code, Some(200));
+        assert_eq!(detail.log.prompt_tokens, None);
+        let scope = format!("service_account:{}", detail.log.service_account_id.unwrap());
+        let usage = state
+            .store
+            .get_usage_ledger_by_request_and_scope("inference-test", &scope)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(usage.provider_usage, json!({}));
+        assert_eq!(usage.completion_tokens, Some(2));
+        assert_eq!(
+            usage.pricing_status,
+            gateway_core::UsagePricingStatus::LegacyEstimated
+        );
+        assert_eq!(
+            usage.unpriced_reason.as_deref(),
+            Some("estimated_usage_missing")
+        );
+    }
 }
 
 #[tokio::test]

@@ -238,7 +238,9 @@ These transforms apply to Chat Completions requests unless a field says otherwis
 - `omit` removes an empty `tools` array. It also removes neutral `tool_choice` values (`auto`, `none` or `null`) and `parallel_tool_calls`. A `required` or named `tool_choice` is rejected locally.
 - `preserve_with_tool_history` removes an empty array unless the request has function-tool history. This suits LiteLLM and Anthropic proxies. A kept array keeps its `tool_choice`.
 
-When the gateway adds `include_usage` and the caller didn't ask for it, the client gets no extra usage-only chunk. The gateway moves `usage` onto the final choice chunk, so the stream still ends with that chunk and `[DONE]`.
+**Client change:** Check that `choices` is not empty before reading `choices[0]`. Read usage from its own chunk instead of relying on the last choice.
+
+Chat Completions streams always forward provider usage-only chunks, even when the caller omits `stream_options.include_usage` or sets it to `false`. Usage stays in the order the provider sent it, separate from the final choice chunk. With live streaming, neither chunk waits for `[DONE]`; configured [guardrail buffering](/operations/gateway-guardrails/#model-streams) still applies. Oceans does not invent usage chunks when the provider sends none. Clients must accept usage chunks with an empty `choices` array.
 
 ## Anthropic Messages on OpenAI-compatible routes
 

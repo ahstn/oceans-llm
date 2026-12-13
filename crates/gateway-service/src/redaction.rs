@@ -5,8 +5,10 @@ use serde_json::{Map, Value, json};
 use agent_session_analysis::identity::{REDACTED_VALUE, SESSION_ANALYSIS_DIAGNOSTIC_HEADERS};
 
 mod large_fields;
+mod stream;
 
 pub use large_fields::{truncate_large_payload_fields, truncate_large_payload_fields_with_count};
+pub(crate) use stream::redact_stream_events;
 
 const SENSITIVE_HEADERS: &[&str] = &[
     "authorization",
@@ -290,6 +292,10 @@ impl RequestLogPayloadPolicy {
     pub fn with_secret_redactor(mut self, redactor: PayloadSecretRedactor) -> Self {
         self.secret_redactor = Some(redactor);
         self
+    }
+
+    pub(crate) fn has_secret_redactor(&self) -> bool {
+        self.secret_redactor.is_some()
     }
 
     #[must_use]

@@ -1,7 +1,7 @@
 use async_stream::stream;
 use bytes::Bytes;
 use futures_util::StreamExt;
-use gateway_core::{ProviderStream, ServiceTier, SseEventParser};
+use gateway_core::{ProviderStream, ServiceTier, SseEventParser, StreamUsageSignal};
 use serde_json::{Map, Value, json};
 
 use super::{
@@ -42,6 +42,33 @@ pub(super) struct GoogleStreamState {
     native_finish_reason: Option<String>,
     prompt_block_reason: Option<String>,
     terminal_error: Option<VertexAdapterError>,
+    usage_finality: UsageFinality,
+}
+
+/// Whether `latest_usage` is Gemini's final count. Usage is cumulative and complete on the
+/// frame that ends the candidate, so earlier frames carry only a running count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UsageFinality {
+    Running,
+    /// The candidate ended, but no output count arrived in or after that frame.
+    Ended,
+    /// An output count arrived in or after the frame that ended the candidate.
+    Final,
+    /// An in-band error envelope aborted the stream, so no count is final.
+    Aborted,
+}
+
+impl UsageFinality {
+    fn observe(self, aborted: bool, ends_candidate: bool, has_output_count: bool) -> Self {
+        match self {
+            Self::Aborted => self,
+            _ if aborted => Self::Aborted,
+            Self::Running if !ends_candidate => self,
+            Self::Running | Self::Ended if has_output_count => Self::Final,
+            Self::Running => Self::Ended,
+            Self::Ended | Self::Final => self,
+        }
+    }
 }
 
 impl GoogleStreamState {
@@ -61,30 +88,46 @@ impl GoogleStreamState {
             native_finish_reason: None,
             prompt_block_reason: None,
             terminal_error: None,
+            usage_finality: UsageFinality::Running,
         }
     }
 
     /// Converts one streamed `GenerateContentResponse` into zero or more chunks.
     pub(super) fn on_response(&mut self, object: &Value) -> Vec<Value> {
-        if let Some(usage) = map_google_usage(object) {
-            merge_openai_stream_usage(&mut self.latest_usage, &usage);
+        let usage = map_google_usage(object);
+        if let Some(usage) = &usage {
+            merge_openai_stream_usage(&mut self.latest_usage, usage);
         }
         self.served_tier = google_served_tier(object).or(self.served_tier);
+        let error = inline_error(object);
+        let candidate = object
+            .get("candidates")
+            .and_then(Value::as_array)
+            .and_then(|candidates| candidates.first());
+        self.usage_finality = self.usage_finality.observe(
+            error.is_some(),
+            candidate.is_some_and(|candidate| {
+                candidate
+                    .get("finishReason")
+                    .and_then(Value::as_str)
+                    .is_some()
+            }),
+            // Vertex also sends `usageMetadata` with only `trafficType`.
+            usage
+                .as_ref()
+                .is_some_and(|usage| usage.get("completion_tokens").is_some()),
+        );
         // A failed generation can be followed by a usage-only frame. Keep consuming accounting
         // information, but never emit subsequent content or reinterpret the failure as success.
         if self.terminal_error.is_some() {
             return Vec::new();
         }
-        if let Some(error) = inline_error(object) {
+        if let Some(error) = error {
             self.terminal_error = Some(error);
             return Vec::new();
         }
 
-        let Some(candidate) = object
-            .get("candidates")
-            .and_then(Value::as_array)
-            .and_then(|candidates| candidates.first())
-        else {
+        let Some(candidate) = candidate else {
             if let Some(reason) = prompt_block_reason(object) {
                 self.finish_reason = Some("content_filter");
                 self.prompt_block_reason = Some(reason.to_string());
@@ -177,6 +220,12 @@ impl GoogleStreamState {
         Ok(finish)
     }
 
+    /// Whether the usage a failure frame carries is Gemini's final count. Only meaningful once
+    /// the upstream body has closed cleanly, since a cut body can still owe a later count.
+    fn has_final_usage(&self) -> bool {
+        self.usage_finality == UsageFinality::Final
+    }
+
     fn replay_metadata(&self) -> Value {
         let mut metadata = native_parts_metadata(
             self.native_parts.clone(),
@@ -242,11 +291,14 @@ impl GoogleStreamState {
     }
 }
 
+/// Confirms `usage` when a failed generation ends with Gemini's final count, which no
+/// successful finish marks as final.
 pub(super) fn normalize_google_stream<S>(
     upstream: S,
     stream_id: String,
     created: i64,
     model: String,
+    usage: StreamUsageSignal,
 ) -> ProviderStream
 where
     S: futures_util::stream::Stream<Item = Result<Bytes, reqwest::Error>> + Send + 'static,
@@ -300,7 +352,12 @@ where
                 } else {
                     "google_stream_error"
                 };
-                yield Ok(state.error_chunk(code, &error.to_string()));
+                let chunk = state.error_chunk(code, &error.to_string());
+                // The body closed cleanly after Gemini counted the ended candidate.
+                if state.has_final_usage() {
+                    usage.confirm();
+                }
+                yield Ok(chunk);
                 return;
             }
         }

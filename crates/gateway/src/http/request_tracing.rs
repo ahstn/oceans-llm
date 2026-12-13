@@ -41,6 +41,9 @@ pub(super) fn make_http_request_span<B>(request: &Request<B>) -> Span {
         gateway.request.body.declared_bytes = tracing::field::Empty,
         gateway.request.body.received_bytes = tracing::field::Empty,
         gateway.request.body.limit_bytes = tracing::field::Empty,
+        gateway.stream.time_to_first_yield_ms = tracing::field::Empty,
+        gateway.stream.time_to_first_public_text_ms = tracing::field::Empty,
+        gateway.stream.release = tracing::field::Empty,
         http.route = tracing::field::Empty,
         requested_model = tracing::field::Empty,
         resolved_model = tracing::field::Empty,
@@ -203,9 +206,13 @@ impl StreamTrace {
         }
     }
 
-    /// A handle to the stream span, or a disabled span once the stream has finished.
-    pub fn span(&self) -> Span {
-        self.span.clone().unwrap_or_else(Span::none)
+    pub fn delivery(&self, request_span: Span) -> StreamDelivery {
+        StreamDelivery {
+            span: request_span,
+            started_at: self.started_at,
+            yielded: false,
+            text: false,
+        }
     }
 
     /// Runs `f` inside the stream span, so spans it creates become the stream's children.
@@ -245,9 +252,7 @@ impl StreamTrace {
                 tracing::info!("provider stream received usage");
             });
         }
-        if observation.has_terminal_event {
-            self.terminal_event_seen = true;
-        }
+        self.terminal_event_seen = observation.has_terminal_event;
     }
 
     pub fn finish(&mut self, termination_reason: &'static str, error_type: Option<&'static str>) {
@@ -276,6 +281,34 @@ impl StreamTrace {
         span.in_scope(|| {
             tracing::info!(termination_reason, "provider stream terminated");
         });
+    }
+}
+
+/// The body hands bytes to hyper here. Socket delivery is a client measurement.
+/// Keep this handle through the terminal persistence barrier for one-chunk bodies.
+pub(super) struct StreamDelivery {
+    span: Span,
+    started_at: std::time::Instant,
+    yielded: bool,
+    text: bool,
+}
+
+impl StreamDelivery {
+    pub fn record_yield(&mut self, has_text: bool) {
+        if self.yielded && (!has_text || self.text) {
+            return;
+        }
+        let elapsed = self.started_at.elapsed().as_secs_f64() * 1_000.0;
+        if !self.yielded {
+            self.span
+                .record("gateway.stream.time_to_first_yield_ms", elapsed);
+            self.yielded = true;
+        }
+        if has_text && !self.text {
+            self.span
+                .record("gateway.stream.time_to_first_public_text_ms", elapsed);
+            self.text = true;
+        }
     }
 }
 

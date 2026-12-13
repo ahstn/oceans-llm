@@ -13,7 +13,7 @@ use futures_util::StreamExt;
 use futures_util::stream;
 use gateway_core::{
     CoreChatMessage, CoreChatRequest, CoreEmbeddingsRequest, ProviderClient, ProviderError,
-    ProviderRequestContext,
+    ProviderRequestContext, StreamUsageSignal,
 };
 use serde_json::{Map, Value, json};
 use tokio::{net::TcpListener, sync::Mutex};

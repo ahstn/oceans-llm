@@ -19,6 +19,10 @@
         "crates/gateway-store/src/agent_analysis_tests/**",
         "crates/gateway-store/src/budget_reconciliation_tests.rs",
         "**/test_*.py"
+      ],
+      "except": [
+        "tests/harness-integration/**",
+        ".agents/skills/verify-oceans-admin/scripts/{drive-harness-integration,plan-verification,proof,proof-cli,control-oceans-admin}.test.mjs"
       ]
     },
     {
@@ -29,6 +33,11 @@
         "crates/**/*.md",
         ".github/**/*.md",
         ".agents/skills/verify-oceans-admin/**/*.md"
+      ],
+      "except": [
+        "tests/harness-integration/**",
+        ".agents/skills/verify-oceans-admin/SKILL.md",
+        ".agents/skills/verify-oceans-admin/features/{README,harness-integration}.md"
       ]
     },
     {
@@ -52,13 +61,6 @@
         "skills-lock.json",
         "rust-analyzer.toml",
         "crates/admin-ui/web/Dockerfile"
-      ]
-    },
-    {
-      "reason": "verification planner and proof tooling; covered by their offline tests",
-      "paths": [
-        ".agents/skills/verify-oceans-admin/features/routing.json",
-        ".agents/skills/verify-oceans-admin/scripts/{plan-verification,proof,proof-cli}.mjs"
       ]
     },
     {
@@ -184,6 +186,7 @@
         "crates/gateway-service/src/usage/**",
         "crates/gateway/src/http/handlers.rs",
         "crates/gateway/src/http/handlers/inference.rs",
+        "crates/gateway/src/http/handlers/stream_lifecycle.rs",
         "crates/gateway/src/http/handlers/messages.rs",
         "crates/gateway/src/http/handlers/decisions.rs",
         "crates/gateway/src/http/handlers/embeddings.rs",
@@ -436,7 +439,7 @@
         "crates/gateway/src/http/{mod,handlers,anthropic_stream,request_body}.rs",
         "crates/gateway/src/http/inference_guardrails.rs",
         "crates/gateway/src/http/request_body/**",
-        "crates/gateway/src/http/handlers/{auth,inference,messages,count_tokens,native_messages}.rs",
+        "crates/gateway/src/http/handlers/{auth,inference,messages,count_tokens,native_messages,stream_lifecycle}.rs",
         "crates/gateway-core/src/protocol/{anthropic,translate}.rs",
         "crates/gateway-core/src/{claude_models,domain,error,lib,provider,reasoning_policy,route_capabilities,streaming,traits}.rs",
         "crates/gateway-client-config/src/thinking.rs",
@@ -468,6 +471,7 @@
         "crates/gateway/src/http/guardrail_events.rs",
         "crates/gateway/src/http/guardrails.rs",
         "crates/gateway/src/http/handlers/inference.rs",
+        "crates/gateway/src/http/handlers/stream_lifecycle.rs",
         "crates/gateway/src/http/traffic.rs",
         "crates/gateway/src/shutdown.rs",
         "crates/gateway/src/rollout_guard.rs",
@@ -510,15 +514,35 @@
         "packages/opencode-oceans/**",
         "crates/gateway/src/http/handlers.rs",
         "crates/gateway/src/http/handlers/{auth,inference,messages,native_messages,routing,service_tier,count_tokens}.rs",
-        "crates/gateway/src/http/{models,anthropic_stream,request_body,inference_guardrails}.rs",
+        "crates/gateway/src/http/{mod,models,anthropic_stream,request_body,inference_guardrails,request_tracing}.rs",
+        "crates/gateway/src/http/inference_guardrails/**",
         "crates/gateway/src/http/request_body/**",
+        "crates/gateway/src/http/*stream*.rs",
+        "crates/gateway/src/http/*stream*/**",
+        "crates/gateway/src/http/handlers/*stream*.rs",
         "crates/gateway-core/src/protocol/**",
-        "crates/gateway-core/src/streaming.rs",
+        "crates/gateway-core/src/{domain,provider,streaming}.rs",
+        "crates/gateway-guardrails/src/**",
+        "crates/gateway-providers/src/**/*stream*.rs",
+        "crates/gateway-providers/src/openai_compat.rs",
+        "crates/gateway-providers/src/openai_compat/**",
+        "crates/gateway-service/src/redaction.rs",
+        "crates/gateway-service/src/redaction/**",
+        "crates/gateway-service/src/{service,usage,request_logging}.rs",
+        "crates/gateway-service/src/service/**",
+        "crates/gateway-service/src/usage/**",
+        "crates/gateway-service/src/request_logging/**",
         "crates/gateway-service/src/model_metadata.rs",
         "crates/gateway-service/src/model_metadata/**",
         "crates/gateway-service/src/{capability_hints,effective_route_metadata}.rs",
         "crates/gateway-client-config/**",
-        ".agents/skills/verify-oceans-admin/scripts/drive-harness-integration.mjs"
+        "tests/harness-integration/**",
+        ".agents/skills/verify-oceans-admin/scripts/{drive-harness-integration,harness-integration-proof,plan-verification,proof,proof-cli}.mjs",
+        ".agents/skills/verify-oceans-admin/scripts/{drive-harness-integration,plan-verification,proof,proof-cli,control-oceans-admin}.test.mjs",
+        ".agents/skills/verify-oceans-admin/scripts/control-oceans-admin",
+        ".agents/skills/verify-oceans-admin/features/routing.json",
+        ".agents/skills/verify-oceans-admin/features/{README,harness-integration}.md",
+        ".agents/skills/verify-oceans-admin/SKILL.md"
       ]
     },
     {
@@ -635,7 +659,7 @@
         "crates/gateway/src/http/guardrail_events.rs",
         "crates/gateway-store/src/libsql_store/guardrail_decisions.rs",
         "crates/gateway-store/src/any_store_guardrail_decisions.rs",
-        "crates/admin-ui/web/src/components/guardrails/decision-toolbar.tsx",
+        "crates/gateway-guardrails/src/policy.rs",
         "crates/admin-ui/web/src/components/shared/{inner-panel,search-field}.{ts,tsx}"
       ]
     },
@@ -732,7 +756,7 @@
         "crates/gateway-service/src/usage/**",
         "crates/gateway/src/http/mcp_gateway/rate_limits.rs",
         "crates/gateway/src/http/handlers.rs",
-        "crates/gateway/src/http/handlers/{inference,messages,embeddings,decisions,count_tokens}.rs",
+        "crates/gateway/src/http/handlers/{inference,messages,embeddings,decisions,count_tokens,stream_lifecycle}.rs",
         "crates/gateway/src/http/mcp_gateway.rs",
         "crates/gateway/src/http/mcp_gateway/aggregate.rs",
         "crates/gateway/src/http/mcp_gateway/aggregate/execution.rs",

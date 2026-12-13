@@ -15,6 +15,7 @@ import type { GuardrailPoliciesView } from '@/types/api'
 import { AreaDialog } from './area-dialog'
 import { YamlPreview } from './editors'
 import { AREAS, useGuardrailDrafts, type AreaId } from './model'
+import { StreamReleaseTable } from './stream-release'
 
 /**
  * One card per area, each opening its own focused dialog. Nothing is saved: edits only redraft
@@ -56,6 +57,7 @@ export function GuardrailSettings({ policies }: { policies: GuardrailPoliciesVie
           </Frame>
         ))}
       </div>
+      <StreamReleaseTable scopes={drafts.scopes} />
       <YamlPreview yaml={drafts.yaml} maxLines={18} />
       <AreaDialog
         area={open}

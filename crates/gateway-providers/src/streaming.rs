@@ -41,21 +41,9 @@ pub(crate) fn render_sse_event_chunk(event: Option<&str>, data: &str) -> Bytes {
     Bytes::from(rendered)
 }
 
+/// Normalize Chat Completions events without delaying final choices or usage trailers.
+/// Provider usage is forwarded even when the caller did not request `include_usage`.
 pub(crate) fn normalize_openai_compat_stream<S>(upstream: S) -> ProviderStream
-where
-    S: futures_util::stream::Stream<Item = Result<Bytes, reqwest::Error>> + Send + 'static,
-{
-    normalize_openai_compat_chat_stream(upstream, true)
-}
-
-/// With `forward_usage_chunk` false, the usage-only chunk (`choices: []` plus `usage`) is folded
-/// into the final choice chunk. The gateway requested usage for its own ledger, so a client that
-/// did not ask for `include_usage` gets no extra chunk, while the downstream usage collector
-/// still reads the counts.
-pub(crate) fn normalize_openai_compat_chat_stream<S>(
-    upstream: S,
-    forward_usage_chunk: bool,
-) -> ProviderStream
 where
     S: futures_util::stream::Stream<Item = Result<Bytes, reqwest::Error>> + Send + 'static,
 {
@@ -67,19 +55,12 @@ where
         let mut stream_failed = false;
         let mut seen_choices = HashSet::new();
         let mut finished_choices = HashSet::new();
-        // The final choice chunk, held back while a usage-only chunk may still fold into it.
-        let mut held: Option<HeldChatChunk> = None;
-        // A usage-only chunk that came before the final choice chunk it folds into.
-        let mut early_usage: Option<HeldChatChunk> = None;
         futures_util::pin_mut!(upstream);
 
         'upstream: while let Some(chunk) = upstream.next().await {
             let chunk = match chunk {
                 Ok(chunk) => chunk,
                 Err(error) => {
-                    for pending in take_pending_chat_chunks(&mut held, &mut early_usage) {
-                        yield Ok(pending);
-                    }
                     yield Ok(openai_sse_error_chunk(
                         "upstream_openai_compat_stream_error",
                         &crate::http::stream_read_error_message(&error),
@@ -92,9 +73,6 @@ where
             let events = match parser.push_bytes(&chunk) {
                 Ok(events) => events,
                 Err(error) => {
-                    for pending in take_pending_chat_chunks(&mut held, &mut early_usage) {
-                        yield Ok(pending);
-                    }
                     yield Ok(openai_sse_error_chunk(
                         "openai_compat_sse_parse_error",
                         &error.to_string(),
@@ -118,9 +96,6 @@ where
                 let value = match serde_json::from_str::<Value>(data) {
                     Ok(value) if value.is_object() => value,
                     Ok(_) => {
-                        for pending in take_pending_chat_chunks(&mut held, &mut early_usage) {
-                            yield Ok(pending);
-                        }
                         yield Ok(openai_sse_error_chunk(
                             "openai_compat_payload_parse_error",
                             "Chat Completions SSE payload must be a JSON object",
@@ -129,9 +104,6 @@ where
                         break 'upstream;
                     }
                     Err(error) => {
-                        for pending in take_pending_chat_chunks(&mut held, &mut early_usage) {
-                            yield Ok(pending);
-                        }
                         yield Ok(openai_sse_error_chunk(
                             "openai_compat_payload_parse_error",
                             &format!("invalid Chat Completions SSE JSON payload: {error}"),
@@ -143,9 +115,6 @@ where
                 let semantics = match chat_sse_semantics(&value) {
                     Ok(semantics) => semantics,
                     Err(error) => {
-                        for pending in take_pending_chat_chunks(&mut held, &mut early_usage) {
-                            yield Ok(pending);
-                        }
                         yield Ok(openai_sse_error_chunk(
                             "openai_compat_protocol_error",
                             &error,
@@ -164,38 +133,6 @@ where
                 }
                 saw_terminal_event =
                     !seen_choices.is_empty() && seen_choices.is_subset(&finished_choices);
-                if !forward_usage_chunk {
-                    if !semantics.is_error && is_usage_only_chunk(&value) {
-                        match held.as_mut() {
-                            Some((_, final_chunk)) => {
-                                fold_usage_chunk(final_chunk, value);
-                                continue;
-                            }
-                            None if !saw_terminal_event => {
-                                early_usage = Some((event.event, value));
-                                continue;
-                            }
-                            None => {}
-                        }
-                    } else {
-                        // Usage held for a final chunk must precede an error, which ends the stream.
-                        if semantics.is_error {
-                            for pending in take_pending_chat_chunks(&mut held, &mut early_usage) {
-                                yield Ok(pending);
-                            }
-                        } else if let Some(final_chunk) = render_held_chat_chunk(&mut held) {
-                            yield Ok(final_chunk);
-                        }
-                        if saw_terminal_event && !semantics.is_error {
-                            let mut final_chunk = value;
-                            if let Some((_, usage_chunk)) = early_usage.take() {
-                                fill_from_early_usage_chunk(&mut final_chunk, usage_chunk);
-                            }
-                            held = Some((event.event, final_chunk));
-                            continue;
-                        }
-                    }
-                }
                 let normalized_data = normalize_openai_compat_chat_sse_data(value);
                 yield Ok(render_sse_event_chunk(event.event.as_deref(), &normalized_data));
 
@@ -204,11 +141,6 @@ where
                     break 'upstream;
                 }
             }
-        }
-
-        // Usage the stream never got to fold still reaches the ledger.
-        for pending in take_pending_chat_chunks(&mut held, &mut early_usage) {
-            yield Ok(pending);
         }
 
         if !stream_failed && let Err(error) = parser.finish() {
@@ -268,69 +200,6 @@ struct ChatSseSemantics {
 fn normalize_openai_compat_chat_sse_data(mut value: Value) -> String {
     normalize_openai_compat_chunk_value(&mut value);
     value.to_string()
-}
-
-/// A Chat Completions chunk and its SSE event name.
-type HeldChatChunk = (Option<String>, Value);
-
-fn render_held_chat_chunk(held: &mut Option<HeldChatChunk>) -> Option<Bytes> {
-    held.take().map(|(event, value)| {
-        render_sse_event_chunk(
-            event.as_deref(),
-            &normalize_openai_compat_chat_sse_data(value),
-        )
-    })
-}
-
-/// The held final chunk, then a usage-only chunk that never found a final chunk to fold
-/// into, for a stream about to end.
-fn take_pending_chat_chunks(
-    held: &mut Option<HeldChatChunk>,
-    early_usage: &mut Option<HeldChatChunk>,
-) -> Vec<Bytes> {
-    render_held_chat_chunk(held)
-        .into_iter()
-        .chain(render_held_chat_chunk(early_usage))
-        .collect()
-}
-
-/// The chunk `stream_options.include_usage` adds after the last choice chunk.
-fn is_usage_only_chunk(value: &Value) -> bool {
-    value.get("usage").is_some_and(Value::is_object)
-        && value
-            .get("choices")
-            .is_none_or(|choices| choices.as_array().is_some_and(Vec::is_empty))
-}
-
-/// Moves `usage` onto the final choice chunk; other top-level fields such as `service_tier`
-/// fill gaps without overriding what the final chunk already reports.
-fn fold_usage_chunk(final_chunk: &mut Value, usage_chunk: Value) {
-    let (Some(target), Value::Object(source)) = (final_chunk.as_object_mut(), usage_chunk) else {
-        return;
-    };
-    for (key, value) in source {
-        if key == "usage" {
-            target.insert(key, value);
-        } else if key != "choices" {
-            target.entry(key).or_insert(value);
-        }
-    }
-}
-
-/// Folds a usage-only chunk that came before the final choice chunk. The final chunk is
-/// later, so a `usage` object or other field it already reports wins. A `usage: null`
-/// placeholder is not a report.
-fn fill_from_early_usage_chunk(final_chunk: &mut Value, usage_chunk: Value) {
-    let (Some(target), Value::Object(source)) = (final_chunk.as_object_mut(), usage_chunk) else {
-        return;
-    };
-    for (key, value) in source {
-        if key == "usage" && target.get("usage").is_some_and(Value::is_null) {
-            target.insert(key, value);
-        } else if key != "choices" {
-            target.entry(key).or_insert(value);
-        }
-    }
 }
 
 pub(crate) fn normalize_openai_compat_responses_stream<S>(upstream: S) -> ProviderStream
@@ -692,7 +561,7 @@ fn normalize_openai_compat_delta_reasoning(delta: &mut Map<String, Value>) {
 
 #[cfg(test)]
 mod tests {
-    use futures_util::stream;
+    use futures_util::{FutureExt, stream};
 
     use super::*;
 
@@ -717,8 +586,12 @@ mod tests {
         )))
         .await;
 
-        assert!(rendered.contains("\"content\":\"hi\""));
-        assert!(rendered.ends_with("data: [DONE]\n\n"));
+        let events = rendered_events(&rendered);
+        assert_eq!(events.len(), 2, "{rendered}");
+        let final_chunk: Value = serde_json::from_str(events[0]).expect("final chunk");
+        assert_eq!(final_chunk["choices"][0]["delta"]["content"], "hi");
+        assert!(final_chunk.get("usage").is_none(), "{final_chunk}");
+        assert_eq!(events[1], "[DONE]");
     }
 
     #[tokio::test]
@@ -769,17 +642,23 @@ mod tests {
     #[tokio::test]
     async fn chat_requires_every_seen_choice_to_finish_before_eof() {
         let incomplete = render(normalize_openai_compat_stream(upstream(
-            "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"},{\"index\":1,\"delta\":{\"content\":\"partial\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"},{\"index\":1,\"delta\":{\"content\":\"partial\"},\"finish_reason\":null}]}\n\n\
+             data: {\"choices\":[],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3}}\n\n",
         )))
         .await;
         assert!(incomplete.contains("\"code\":\"openai_compat_premature_eof\""));
         assert!(!incomplete.contains("data: [DONE]"));
+        assert_eq!(incomplete.matches("\"usage\"").count(), 1);
 
         let complete = render(normalize_openai_compat_stream(upstream(
-            "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"},{\"index\":1,\"delta\":{\"content\":\"partial\"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":1,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+            "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"},{\"index\":1,\"delta\":{\"content\":\"partial\"},\"finish_reason\":null}]}\n\n\
+             data: {\"choices\":[],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3}}\n\n\
+             data: {\"choices\":[{\"index\":1,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
         )))
         .await;
         assert!(complete.ends_with("data: [DONE]\n\n"));
+        assert_eq!(complete.matches("\"usage\"").count(), 1);
+        assert_eq!(rendered_events(&complete).len(), 4, "{complete}");
     }
 
     #[tokio::test]
@@ -793,11 +672,6 @@ mod tests {
         assert!(rendered.ends_with("data: [DONE]\n\n"));
     }
 
-    const GATEWAY_REQUESTED_USAGE_TRANSCRIPT: &str = "data: {\"id\":\"c\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hi\"},\"finish_reason\":null}]}\n\n\
-         data: {\"id\":\"c\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n\
-         data: {\"id\":\"c\",\"choices\":[],\"service_tier\":\"default\",\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3}}\n\n\
-         data: [DONE]\n\n";
-
     fn rendered_events(rendered: &str) -> Vec<&str> {
         rendered
             .split("\n\n")
@@ -807,112 +681,158 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn chat_folds_usage_chunk_into_final_chunk_when_client_did_not_ask() {
-        let rendered = render(normalize_openai_compat_chat_stream(
-            upstream(GATEWAY_REQUESTED_USAGE_TRANSCRIPT),
-            false,
-        ))
-        .await;
+    async fn chat_delivers_late_usage_before_done_or_cancellation() {
+        const FINISH: &str =
+            "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n";
+        const USAGE: &str = "event: usage\ndata: {\"choices\":[],\"service_tier\":\"default\",\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3}}\n\n";
 
+        for cancel in [false, true] {
+            let (sender, receiver) = tokio::sync::mpsc::unbounded_channel::<Bytes>();
+            let upstream = stream::unfold(receiver, |mut receiver| async move {
+                receiver
+                    .recv()
+                    .await
+                    .map(|chunk| (Ok::<_, reqwest::Error>(chunk), receiver))
+            });
+            let mut normalized = normalize_openai_compat_stream(upstream);
+
+            sender
+                .send(Bytes::from_static(FINISH.as_bytes()))
+                .expect("send finish");
+            let finish = normalized
+                .next()
+                .now_or_never()
+                .expect("final choice must not wait for usage")
+                .expect("final choice")
+                .expect("valid chunk");
+            let events = SseEventParser::default()
+                .push_bytes(&finish)
+                .expect("finish SSE");
+            assert_eq!(events.len(), 1);
+            let value: Value = serde_json::from_str(&events[0].data).expect("finish payload");
+            assert_eq!(
+                value,
+                json!({
+                    "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]
+                })
+            );
+            assert!(
+                normalized.next().now_or_never().is_none(),
+                "upstream is pending"
+            );
+
+            sender
+                .send(Bytes::from_static(USAGE.as_bytes()))
+                .expect("send usage");
+            let usage = normalized
+                .next()
+                .now_or_never()
+                .expect("usage must not wait for DONE or EOF")
+                .expect("usage trailer")
+                .expect("valid chunk");
+            let events = SseEventParser::default()
+                .push_bytes(&usage)
+                .expect("usage SSE");
+            assert_eq!(events.len(), 1);
+            assert_eq!(events[0].event.as_deref(), Some("usage"));
+            let value: Value = serde_json::from_str(&events[0].data).expect("usage payload");
+            assert_eq!(
+                value,
+                json!({
+                    "choices": [],
+                    "service_tier": "default",
+                    "usage": {"prompt_tokens": 2, "completion_tokens": 1, "total_tokens": 3}
+                })
+            );
+            assert!(
+                normalized.next().now_or_never().is_none(),
+                "no invented extra chunk"
+            );
+
+            if cancel {
+                // Usage has reached the consumer before this pending stream is cancelled.
+                drop(normalized);
+                assert!(sender.send(done_sse_chunk()).is_err());
+            } else {
+                sender.send(done_sse_chunk()).expect("send DONE");
+                assert_eq!(
+                    normalized.next().await.expect("DONE").expect("valid chunk"),
+                    done_sse_chunk()
+                );
+                assert!(
+                    normalized.next().await.is_none(),
+                    "no duplicate usage or DONE"
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn chat_preserves_cumulative_usage_snapshots_in_provider_order() {
+        let rendered = render(normalize_openai_compat_stream(upstream(
+            "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":0,\"total_tokens\":2}}\n\n\
+             data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":5,\"total_tokens\":7}}\n\n\
+             data: {\"choices\":[],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":6,\"total_tokens\":8}}\n\n\
+             data: [DONE]\n\n",
+        )))
+        .await;
+        let events = rendered_events(&rendered);
+        assert_eq!(events.len(), 4, "{rendered}");
+        for (event, expected_total) in events[..3].iter().zip([2, 7, 8]) {
+            let value: Value = serde_json::from_str(event).expect("usage snapshot");
+            assert_eq!(value["usage"]["total_tokens"], expected_total);
+        }
+        assert_eq!(events[3], "[DONE]");
+    }
+
+    #[tokio::test]
+    async fn chat_keeps_usage_before_finish_separate_from_null_placeholder() {
+        let rendered = render(normalize_openai_compat_stream(upstream(
+            "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3}}\n\n\
+             data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":null}\n\n\
+             data: [DONE]\n\n",
+        )))
+        .await;
         let events = rendered_events(&rendered);
         assert_eq!(events.len(), 3, "{rendered}");
-        assert!(!rendered.contains("\"choices\":[]"), "{rendered}");
+        let usage_chunk: Value = serde_json::from_str(events[0]).expect("usage chunk");
+        assert_eq!(usage_chunk["choices"], json!([]));
+        assert_eq!(usage_chunk["usage"]["total_tokens"], 3);
         let final_chunk: Value = serde_json::from_str(events[1]).expect("final chunk");
         assert_eq!(final_chunk["choices"][0]["finish_reason"], "stop");
-        assert_eq!(final_chunk["usage"]["total_tokens"], 3);
-        assert_eq!(final_chunk["service_tier"], "default");
+        assert_eq!(final_chunk.get("usage"), Some(&Value::Null));
         assert_eq!(events[2], "[DONE]");
     }
 
     #[tokio::test]
-    async fn chat_forwards_usage_chunk_when_client_asked() {
-        let rendered = render(normalize_openai_compat_chat_stream(
-            upstream(GATEWAY_REQUESTED_USAGE_TRANSCRIPT),
-            true,
-        ))
-        .await;
-
-        let events = rendered_events(&rendered);
-        assert_eq!(events.len(), 4, "{rendered}");
-        let final_chunk: Value = serde_json::from_str(events[1]).expect("final chunk");
-        assert!(final_chunk.get("usage").is_none(), "{final_chunk}");
-        let usage_chunk: Value = serde_json::from_str(events[2]).expect("usage chunk");
-        assert_eq!(usage_chunk["choices"], json!([]));
-        assert_eq!(usage_chunk["usage"]["total_tokens"], 3);
-    }
-
-    #[tokio::test]
-    async fn chat_flushes_held_final_chunk_before_a_later_error() {
-        let rendered = render(normalize_openai_compat_chat_stream(
-            upstream(
-                "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: not-json\n\n",
-            ),
-            false,
-        ))
-        .await;
-
-        let finish = rendered
-            .find("\"finish_reason\":\"stop\"")
-            .expect("final chunk");
-        let error = rendered
-            .find("openai_compat_payload_parse_error")
-            .expect("error chunk");
-        assert!(finish < error, "{rendered}");
-    }
-
-    #[tokio::test]
-    async fn chat_final_chunk_usage_wins_over_an_early_usage_chunk() {
-        let rendered = render(normalize_openai_compat_chat_stream(
-            upstream(
-                "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":0,\"total_tokens\":2}}\n\n\
-                 data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":5,\"total_tokens\":7}}\n\n\
-                 data: [DONE]\n\n",
-            ),
-            false,
-        ))
-        .await;
-
-        let events = rendered_events(&rendered);
-        assert_eq!(events.len(), 2, "{rendered}");
-        let final_chunk: Value = serde_json::from_str(events[0]).expect("final chunk");
-        assert_eq!(final_chunk["usage"]["total_tokens"], 7, "{rendered}");
-
-        // `usage: null` is a placeholder, not a report, so the early usage still lands.
-        let rendered = render(normalize_openai_compat_chat_stream(
-            upstream(
-                "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3}}\n\n\
-                 data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":null}\n\n\
-                 data: [DONE]\n\n",
-            ),
-            false,
-        ))
-        .await;
-        let final_chunk: Value =
-            serde_json::from_str(rendered_events(&rendered)[0]).expect("final chunk");
-        assert_eq!(final_chunk["usage"]["total_tokens"], 3, "{rendered}");
-    }
-
-    #[tokio::test]
-    async fn chat_flushes_early_usage_before_an_error() {
-        for transcript in [
-            concat!(
-                "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3}}\n\n",
-                "data: not-json\n\n"
-            ),
-            concat!(
-                "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3}}\n\n",
-                "data: {\"error\":{\"message\":\"boom\"}}\n\n"
-            ),
+    async fn chat_preserves_finish_and_usage_before_a_later_error() {
+        for error in [
+            "data: not-json\n\n",
+            "data: {\"choices\":false}\n\n",
+            "data: {\"error\":{\"message\":\"boom\"}}\n\n",
         ] {
-            let rendered = render(normalize_openai_compat_chat_stream(
-                upstream(transcript),
-                false,
-            ))
+            let transcript = format!(
+                "data: {{\"choices\":[{{\"delta\":{{}},\"finish_reason\":\"stop\"}}]}}\n\n\
+                 data: {{\"choices\":[],\"usage\":{{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3}}}}\n\n{error}"
+            );
+            let rendered = render(normalize_openai_compat_stream(stream::iter([Ok::<
+                Bytes,
+                reqwest::Error,
+            >(
+                Bytes::from(transcript),
+            )])))
             .await;
 
-            let usage = rendered.find("\"usage\"").expect("usage chunk");
-            let error = rendered.find("\"error\"").expect("error chunk");
-            assert!(usage < error, "{rendered}");
+            let events = rendered_events(&rendered);
+            assert_eq!(events.len(), 3, "{rendered}");
+            let finish: Value = serde_json::from_str(events[0]).expect("final chunk");
+            assert_eq!(finish["choices"][0]["finish_reason"], "stop");
+            assert!(finish.get("usage").is_none());
+            let usage: Value = serde_json::from_str(events[1]).expect("usage chunk");
+            assert_eq!(usage["usage"]["total_tokens"], 3);
+            let error: Value = serde_json::from_str(events[2]).expect("error chunk");
+            assert!(error.get("error").is_some(), "{rendered}");
+            assert!(!rendered.contains("[DONE]"), "{rendered}");
         }
     }
 

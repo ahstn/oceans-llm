@@ -33,6 +33,7 @@ pub use policy::{
     BedrockManagedAuthConfig, BedrockManagedConfig, EffectivePolicy, GuardrailConfig,
     GuardrailConfigError, ManagedCheckConfig, ManagedCheckKind, ModelArmorAuthConfig,
     ModelArmorManagedConfig, PolicyConfig, PolicyOverride, PolicyResolver, PolicyTarget,
+    StreamRelease,
 };
 pub use redaction::{
     RedactedField, SecretRedactionConfig, SecretRedactionOverride, SecretTier, redact_json_secrets,

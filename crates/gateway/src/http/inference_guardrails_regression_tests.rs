@@ -305,6 +305,147 @@ async fn chat_replay_unprojected_native_tools_remain_subject_to_denial() {
 }
 
 #[tokio::test]
+async fn indexed_chat_output_follows_the_choice_not_its_frame_position() {
+    let (_dir, state, inputs) = phrase_response_state(transform("masked")).await;
+    let source = chat_replay_stream(&[
+        json!({"choices":[{"index":0,"delta":{"content":"safe "}},{"index":1,"delta":{"content":"private "}}]}),
+        json!({"choices":[{"index":0,"delta":{"content":"reply"}},{"delta":{"content":"unindexed"}}]}),
+        json!({"choices":[{"index":1,"delta":{"content":"answer"}}]}),
+    ]);
+    let guarded = guard_sse_payload(&state, &stream_guard_context(1 << 20), source.as_bytes())
+        .await
+        .unwrap();
+    let expected = chat_replay_stream(&[
+        json!({"choices":[{"index":0,"delta":{"content":"safe "}},{"index":1,"delta":{"content":"masked"}}]}),
+        json!({"choices":[{"index":0,"delta":{"content":"reply"}},{"delta":{"content":"unindexed"}}]}),
+        json!({"choices":[{"index":1,"delta":{"content":""}}]}),
+    ]);
+    assert_eq!(String::from_utf8(guarded).unwrap(), expected);
+    let mut actual = inputs.lock().unwrap().clone();
+    actual.sort();
+    assert_eq!(actual, ["private answer", "safe reply", "unindexed"]);
+}
+
+#[tokio::test]
+async fn named_responses_text_links_item_ids_to_late_output_indices() {
+    let (_dir, state, inputs) = phrase_response_state(deny()).await;
+    let source = concat!(
+        "event: response.output_text.delta\r\ndata: {\"item_id\":\"a\",\"delta\":\"private \"}\r\n\r\n",
+        "event: response.output_text.delta\ndata: {\"output_index\":1,\"delta\":\"other\"}\n\n",
+        "event: response.output_text.delta\ndata: {\"output_index\":0,\"delta\":\"answer\"}\n\n",
+        "event: response.completed\ndata: {\"response\":{\"output\":[{\"id\":\"a\"},{\"id\":\"b\"}]}}\n\n",
+    );
+    let error = guard_sse_payload(&state, &stream_guard_context(1 << 20), source.as_bytes())
+        .await
+        .unwrap_err();
+    assert_denied(error);
+    assert!(
+        inputs
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|text| text == "private answer")
+    );
+}
+
+#[tokio::test]
+async fn rewritten_refusal_replaces_each_copy_without_rewriting_the_event_shape() {
+    let (_dir, state, inputs) = recorded_response_state([transform("masked")]).await;
+    let source = concat!(
+        "event: response.output_item.added\ndata: {\"output_index\":0,\"item\":{\"id\":\"a\",\"type\":\"message\"}}\n\n",
+        "id: 5\nevent: response.refusal.delta\ndata: {\"item_id\":\"a\",\"delta\":\"private \"}\n\n",
+        "data: {\"type\":\"response.refusal.delta\",\"output_index\":0,\"delta\":\"answer\"}\n\n",
+        "event: response.refusal.done\ndata: {\"output_index\":0,\"refusal\":\"private answer\"}\n\n",
+        "event: response.output_item.done\ndata: {\"item\":{\"id\":\"a\",\"content\":[{\"refusal\":\"private answer\"}]}}\n\n",
+        "event: response.completed\ndata: {\"response\":{\"output\":[{\"id\":\"a\",\"content\":[{\"refusal\":\"private answer\"}]}]}}\n\n",
+    );
+    let guarded = guard_sse_payload(&state, &stream_guard_context(1 << 20), source.as_bytes())
+        .await
+        .unwrap();
+    let wire = String::from_utf8(guarded).unwrap();
+    assert_eq!(*inputs.lock().unwrap(), ["private answer"]);
+    assert!(!wire.contains("private") && !wire.contains("answer"));
+    assert_eq!(wire.matches("masked").count(), 4);
+    assert!(wire.contains("id: 5\nevent: response.refusal.delta\n"));
+    assert_eq!(
+        wire.matches("\"type\":\"response.refusal.delta\"").count(),
+        1
+    );
+    assert!(wire.contains("\"delta\":\"\""));
+}
+
+#[tokio::test]
+async fn named_tool_argument_events_and_reordered_chat_tools_are_checked() {
+    let (_dir, state) = filesystem_deny_state().await;
+    let command = json!({"command":"rm -rf /tmp/work"}).to_string();
+    let named = format!(
+        "event: response.output_item.added\ndata: {}\n\nevent: response.function_call_arguments.delta\ndata: {}\n\n",
+        json!({"output_index":0,"item":{"id":"a","type":"function_call","name":"bash","arguments":""}}),
+        json!({"type":null,"output_index":0,"delta":command})
+    );
+    let chat = chat_replay_stream(&[
+        json!({"choices":[{"index":0,"delta":{}},{"index":1,"delta":{"tool_calls":[{"index":0,"function":{"name":"bash","arguments":""}}]}}]}),
+        json!({"choices":[{"index":1,"delta":{"tool_calls":[{"index":0,"function":{"arguments":command}}]}}]}),
+    ]);
+    for source in [named, chat] {
+        let error = guard_sse_payload(&state, &stream_guard_context(1 << 20), source.as_bytes())
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(error, GatewayError::GuardrailDenied { reason_code, .. } if reason_code == "filesystem.recursive_force_remove")
+        );
+    }
+    assert!(state.shutdown.finish_tasks().await);
+}
+
+#[tokio::test]
+async fn cancelled_buffered_check_persists_only_already_completed_decisions() {
+    struct PauseSecond(tokio::sync::Notify);
+    #[async_trait::async_trait]
+    impl ManagedEvaluator for PauseSecond {
+        fn id(&self) -> &str {
+            "regression"
+        }
+        fn service(&self) -> ManagedService {
+            ManagedService::GoogleModelArmor
+        }
+        async fn evaluate(
+            &self,
+            input: &EvaluationInput,
+        ) -> Result<ManagedOutcome, gateway_guardrails::EvaluationError> {
+            if input.payload.text_content() == Some("pending") {
+                self.0.notify_one();
+                std::future::pending().await
+            } else {
+                Ok(transform("masked"))
+            }
+        }
+    }
+    let (_dir, mut state) = managed_state(GuardPhase::ModelResponse, []).await;
+    let gate = Arc::new(PauseSecond(tokio::sync::Notify::new()));
+    state.guardrail_engine = Arc::new(GuardrailEngine::new(
+        Vec::new(),
+        BTreeMap::from([(
+            "regression".into(),
+            gate.clone() as Arc<dyn ManagedEvaluator>,
+        )]),
+    ));
+    let source = chat_replay_stream(&[json!({"choices":[
+        {"index":0,"delta":{"content":"checked"}}, {"index":1,"delta":{"content":"pending"}}
+    ]})]);
+    let context = stream_guard_context(1 << 20);
+    tokio::select! {
+        result = guard_sse_payload(&state, &context, source.as_bytes()) => panic!("released before second check: {result:?}"),
+        () = gate.0.notified() => {}
+    }
+    assert!(state.shutdown.finish_tasks().await);
+    let records = super::stream_tests::decisions(&state, &context.request_id).await;
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].reason_code, "regression.masked");
+    assert!(records[0].transformed);
+}
+
+#[tokio::test]
 async fn chat_replay_fix_preserves_independent_responses_snapshot_inspection() {
     let (_directory, state, inputs) = recorded_response_state([
         ManagedOutcome::Allow {
@@ -697,7 +838,7 @@ async fn native_cross_block_text_denies_phrase_before_releasing_fragmented_strea
             panic!("a denied phrase across native text blocks reached the consumer");
         };
 
-        assert_denied(failure.error);
+        assert_denied(failure);
     }
 }
 
@@ -810,11 +951,8 @@ async fn native_boundary_denies_complete_tool_start_input_without_json_deltas() 
     let Err(failure) = guard_stream(&state, &stream_guard_context(1 << 20), upstream).await else {
         panic!("complete native tool input bypassed generated-tool-call guardrails");
     };
-    let GatewayError::GuardrailDenied { reason_code, .. } = failure.error else {
-        panic!(
-            "expected destructive command denial, got {:?}",
-            failure.error
-        );
+    let GatewayError::GuardrailDenied { reason_code, .. } = failure else {
+        panic!("expected destructive command denial, got {:?}", failure);
     };
     assert_eq!(reason_code, "filesystem.recursive_force_remove");
 }
@@ -839,7 +977,7 @@ async fn native_boundary_transforms_complete_tool_start_input_as_object_preservi
 
     let mut guarded = guard_stream(&state, &stream_guard_context(1 << 20), upstream)
         .await
-        .unwrap_or_else(|failure| panic!("tool transformation failed: {:?}", failure.error));
+        .unwrap_or_else(|failure| panic!("tool transformation failed: {:?}", failure));
     let mut rendered = Vec::new();
     while let Some(chunk) = guarded.next().await {
         rendered.extend_from_slice(&chunk.expect("guarded stream chunk"));
@@ -1091,7 +1229,7 @@ async fn fragmented_native_streams_still_enforce_both_guardrail_phases() {
             else {
                 panic!("fragmented {phase:?} stream bypassed guardrails");
             };
-            assert_denied(failure.error);
+            assert_denied(failure);
         }
     }
 }
@@ -1253,10 +1391,10 @@ async fn denies_a_streamed_tool_call_with_an_array_command_beside_another_comman
         else {
             panic!("streamed tool call {arguments} bypassed generated-tool-call guardrails");
         };
-        let GatewayError::GuardrailDenied { reason_code, .. } = failure.error else {
+        let GatewayError::GuardrailDenied { reason_code, .. } = failure else {
             panic!(
                 "expected destructive command denial for {arguments}, got {:?}",
-                failure.error
+                failure
             );
         };
         assert_eq!(reason_code, "filesystem.recursive_force_remove");

@@ -10,6 +10,7 @@ const RequestLogSchema = z.object({
   provider_key: z.string(),
   request_log_id: z.string(),
   status_code: z.number().nullable(),
+  error_code: z.string().nullable(),
   prompt_tokens: z.number().nullable(),
   completion_tokens: z.number().nullable(),
   cost_usd_10000: z.number().nullable(),

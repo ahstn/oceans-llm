@@ -203,6 +203,98 @@ data: {"type":"error","error":{"code":"upstream_failed"}}
 }
 
 #[test]
+fn interim_usage_is_not_an_invoice_until_all_chat_choices_finish() {
+    let mut collector = StreamResponseCollector::metering();
+    collector.observe_chunk(b"data: {\"choices\":[{\"index\":0,\"finish_reason\":\"stop\"},{\"index\":1,\"delta\":{\"content\":\"A\"}}]}\n\n");
+    let trailer =
+        b"data: {\"choices\":[],\"usage\":{\"prompt_tokens\":30,\"completion_tokens\":3}}\n\n";
+    collector.observe_chunk(trailer);
+    assert!(!collector.has_final_usage());
+    collector.observe_chunk(b"data: {\"choices\":[{\"index\":1,\"finish_reason\":\"stop\"}]}\n\n");
+    assert!(!collector.has_final_usage());
+    collector.observe_chunk(trailer);
+    assert!(collector.has_final_usage());
+}
+
+#[test]
+fn indexed_and_positional_choices_must_each_finish_before_final_usage() {
+    let mut collector = StreamResponseCollector::metering();
+    collector.observe_chunk(b"data: {\"choices\":[{\"index\":1,\"delta\":{\"content\":\"A\"}},{\"delta\":{\"content\":\"B\"}}]}\n\n");
+    collector.observe_chunk(b"data: {\"choices\":[{\"index\":1,\"finish_reason\":\"stop\"}]}\n\n");
+    let trailer =
+        b"data: {\"choices\":[],\"usage\":{\"prompt_tokens\":30,\"completion_tokens\":3}}\n\n";
+    collector.observe_chunk(trailer);
+    assert!(!collector.has_final_usage());
+    assert!(!collector.saw_terminal_event());
+    collector.observe_chunk(b"data: {\"choices\":[{\"index\":1,\"finish_reason\":\"stop\"},{\"finish_reason\":\"stop\"}]}\n\n");
+    collector.observe_chunk(trailer);
+    assert!(collector.has_final_usage());
+    assert!(collector.saw_terminal_event());
+}
+
+#[test]
+fn length_limited_messages_keep_text_without_a_scanner_even_after_projection() {
+    for projected in [false, true] {
+        let mut collector = StreamResponseCollector::default();
+        collector.observe_chunk(b"data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"text\":\"partial-key\"}}\n\n");
+        if projected {
+            let mut provider = StreamResponseCollector::metering();
+            provider.observe_chunk(b"data: {\"choices\":[{\"finish_reason\":\"length\"}]}\n\n");
+            collector.use_provider_facts(provider);
+        } else {
+            collector.observe_chunk(b"data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}\n\n");
+        }
+        collector.observe_chunk(b"data: {\"type\":\"message_stop\"}\n\n");
+        collector.finish();
+        assert_eq!(
+            collector.analysis_payload().unwrap()["events"][0]["delta"]["text"],
+            "partial-key"
+        );
+        let (stored, truncated) = collector.into_payload(None);
+        assert!(!truncated);
+        assert_eq!(stored["events"][0]["delta"]["text"], "partial-key");
+    }
+}
+
+#[test]
+fn summary_codes_do_not_copy_provider_credentials_or_messages() {
+    for code in [
+        format!("gwk_{}.{}", "a".repeat(32), "b".repeat(64)),
+        format!("oat_{}", "a".repeat(43)),
+        format!("ort_{}", "b".repeat(43)),
+        "private text".into(),
+        "x".repeat(65),
+    ] {
+        let mut collector = StreamResponseCollector::metering();
+        collector
+            .observe_chunk(format!("event: error\ndata: {}\n\n", json!({"code":code})).as_bytes());
+        assert_eq!(collector.failure().unwrap().error_code, "stream_error");
+    }
+}
+
+#[test]
+fn synthesized_event_names_count_towards_capture_but_not_metering() {
+    let mut collector = StreamResponseCollector::with_payload_policy(RequestLogPayloadPolicy::new(
+        RequestLogPayloadCaptureMode::RedactedPayloads,
+        1024,
+        128,
+        20,
+        Vec::new(),
+    ));
+    collector.observe_chunk(
+        format!(
+            "event: {}\ndata: {{\"usage\":{{\"completion_tokens\":7}}}}\n\ndata: [DONE]\n\n",
+            "z".repeat(256)
+        )
+        .as_bytes(),
+    );
+    collector.finish();
+    assert_eq!(collector.usage().unwrap()["completion_tokens"], 7);
+    assert!(collector.analysis_payload().is_none());
+    assert!(collector.into_payload(None).1);
+}
+
+#[test]
 fn collector_reads_nested_responses_failure() {
     let mut collector = StreamResponseCollector::default();
 
@@ -311,6 +403,15 @@ fn collector_recognizes_root_response_id_from_sse_event_name() {
 }
 
 #[test]
+fn named_terminal_with_non_string_type_still_finishes_and_reports_usage() {
+    let mut collector = StreamResponseCollector::default();
+    let observed = collector.observe_chunk(b"event: response.completed\ndata: {\"type\":null,\"response\":{\"id\":\"resp_named\",\"usage\":{\"output_tokens\":3}}}\n\n");
+    assert!(observed.ends_stream);
+    assert_eq!(collector.response_id(), Some("resp_named"));
+    assert_eq!(collector.usage().unwrap()["output_tokens"], 3);
+}
+
+#[test]
 fn collector_retains_id_from_terminal_only_incomplete_response() {
     let mut collector = StreamResponseCollector::default();
     let terminal = collector.observe_chunk(
@@ -407,7 +508,7 @@ fn collector_reassembles_split_utf8_and_error_frames() {
 fn collector_accepts_data_prefix_without_space() {
     let mut collector = StreamResponseCollector::default();
 
-    collector.observe_chunk(b"data:{\"value\":1}\n\n");
+    collector.observe_chunk(b"data:{\"value\":1}\n\ndata: [DONE]\n\n");
     collector.finish();
 
     let (payload, truncated) = collector.into_payload(None);
@@ -446,6 +547,33 @@ fn collector_reports_first_output_usage_and_terminal_events() {
     let done = collector.observe_chunk(b"data: [DONE]\n\n");
     assert!(done.has_terminal_event);
     assert!(done.ends_stream);
+}
+
+#[test]
+fn bedrock_reasoning_is_semantic_output_but_not_public_text() {
+    let mut collector = StreamResponseCollector::default();
+    let frame = |blocks| {
+        let value = json!({"choices":[{"delta":{"provider_metadata":{"aws_bedrock":{
+            "reasoning":{"source":"bedrock_converse_stream","blocks":blocks}
+        }}}}]});
+        format!("data: {value}\n\n")
+    };
+    let metadata = frame(json!([
+        {"type":"reasoning_signature","signature":"signature"},
+        {"type":"reasoning_text","text":""}
+    ]));
+    let observation = collector.observe_chunk(metadata.as_bytes());
+    assert!(!observation.has_output);
+    assert!(!observation.has_text);
+
+    let reasoning = frame(json!([{"type":"reasoning_text","text":"thought"}]));
+    let observation = collector.observe_chunk(reasoning.as_bytes());
+    assert!(observation.has_output);
+    assert!(!observation.has_text);
+
+    let text =
+        collector.observe_chunk(b"data: {\"choices\":[{\"delta\":{\"content\":\"answer\"}}]}\n\n");
+    assert!(text.has_text);
 }
 
 #[test]

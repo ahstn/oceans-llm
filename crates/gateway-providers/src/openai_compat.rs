@@ -16,9 +16,7 @@ use serde_json::{Map, Value, json};
 use crate::http::{
     TracedResponse, execute_json_request, execute_request, join_base_url, map_reqwest_error,
 };
-use crate::streaming::{
-    normalize_openai_compat_chat_stream, normalize_openai_compat_responses_stream,
-};
+use crate::streaming::{normalize_openai_compat_responses_stream, normalize_openai_compat_stream};
 use crate::token::{AdcIdTokenSource, CachedAccessTokenSource, ServiceAccountIdTokenSource};
 
 mod anthropic_messages;
@@ -651,16 +649,6 @@ fn requests_stream_usage(context: &ProviderRequestContext) -> bool {
         .is_none_or(|profile| profile.supports_stream_usage)
 }
 
-/// Whether the caller asked for the usage-only chunk itself, rather than the gateway.
-fn client_requested_stream_usage(request: &CoreChatRequest) -> bool {
-    request
-        .extra
-        .get("stream_options")
-        .and_then(|options| options.get("include_usage"))
-        .and_then(Value::as_bool)
-        == Some(true)
-}
-
 pub(crate) fn apply_openai_compat_empty_tools_profile(
     body: &mut Value,
     context: &ProviderRequestContext,
@@ -932,7 +920,6 @@ impl ProviderClient for OpenAiCompatProvider {
         request: &CoreChatRequest,
         context: &ProviderRequestContext,
     ) -> Result<ProviderStream, ProviderError> {
-        let forward_usage_chunk = client_requested_stream_usage(request);
         let request = self
             .build_authenticated_chat_stream_request(request, context)
             .await?;
@@ -948,10 +935,7 @@ impl ProviderClient for OpenAiCompatProvider {
                 "openrouter",
             ))
         } else {
-            Ok(normalize_openai_compat_chat_stream(
-                response.bytes_stream(),
-                forward_usage_chunk,
-            ))
+            Ok(normalize_openai_compat_stream(response.bytes_stream()))
         }
     }
 
@@ -1491,7 +1475,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn chat_stream_hides_gateway_requested_usage_chunk_from_client() {
+    async fn chat_stream_forwards_usage_regardless_of_client_include_usage() {
         const FINISH: &str = "data: {\"id\":\"chatcmpl-1\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hi\"},\"finish_reason\":\"stop\"}]}\n\n";
         const USAGE: &str = "data: {\"id\":\"chatcmpl-1\",\"choices\":[],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3}}\n\n";
         const DONE: &str = "data: [DONE]\n\n";
@@ -1501,10 +1485,10 @@ mod tests {
 
         for sse in [usage_last, usage_first] {
             let provider = provider_with_base_url(usage_chunk_server(sse).await);
-            for (extra, forwards_usage_chunk) in [
-                (json!({}), false),
-                (json!({"stream_options": {"include_usage": false}}), false),
-                (json!({"stream_options": {"include_usage": true}}), true),
+            for extra in [
+                json!({}),
+                json!({"stream_options": {"include_usage": false}}),
+                json!({"stream_options": {"include_usage": true}}),
             ] {
                 let mut request = chat_request_with(extra.clone());
                 request.stream = true;
@@ -1514,15 +1498,23 @@ mod tests {
                     .expect("stream");
                 let rendered = render_provider_stream(stream).await;
 
-                assert!(
-                    rendered.contains("\"total_tokens\":3"),
-                    "{extra}: {rendered}"
-                );
-                assert_eq!(
-                    rendered.contains("\"choices\":[]"),
-                    forwards_usage_chunk,
-                    "{extra}: {rendered}"
-                );
+                let events: Vec<_> = rendered
+                    .split("\n\n")
+                    .filter_map(|event| event.strip_prefix("data: "))
+                    .collect();
+                let expected: Vec<_> = sse
+                    .split("\n\n")
+                    .filter_map(|event| event.strip_prefix("data: "))
+                    .collect();
+                assert_eq!(events.len(), expected.len(), "{extra}: {rendered}");
+                assert_eq!(events[2], "[DONE]");
+                for (actual, expected) in events[..2].iter().zip(&expected[..2]) {
+                    assert_eq!(
+                        serde_json::from_str::<Value>(actual).expect("forwarded event"),
+                        serde_json::from_str::<Value>(expected).expect("provider event"),
+                        "{extra}: {rendered}"
+                    );
+                }
             }
         }
     }

@@ -63,3 +63,17 @@ On 2026-10-15, audit mode became strictly non-blocking. Rejecting an operation i
 Guarded streams are still buffered at the HTTP boundary before any bytes are released. The change covers streams that cannot be inspected: a provider stream or direct MCP result that exceeds `stream_buffer_bytes`, an MCP result still open after `stream_buffer_timeout_ms`, or content that is not parseable. `deny` mode rejects these as before. `audit` mode releases them unchanged, including bytes already buffered, and records one `stream_buffer` audit decision with `failure_disposition: fail_open`. A result body that fails mid-read is an upstream failure in both modes, not an uninspectable result.
 
 Audit mode is the rollout step before `deny`. It exists to show what `deny` would stop, so letting it block on an inspection failure made audit rollouts unsafe without adding evidence. The [gateway guardrails operations guide](https://oceans-llm.com/operations/gateway-guardrails/) holds the current status codes and reason codes.
+
+## Supersession note: live observational model streams (2026-12-13)
+
+This supersedes the requirement above to buffer every guarded model stream. Disabled policies stream live. An enabled `audit` policy also streams live when it has no active managed check in `model_response` or `generated_tool_call`. Built-in packs, prompt redaction and prompt-only managed checks do not require holding output. Prompt checks still run as configured before the provider call. `deny` and managed output or tool checks remain buffered, since managed checks can transform output even in audit mode. The effective route policy selects the behaviour; no new streaming setting is added.
+
+Live audit checks observe a bounded copy at finalisation and cannot change or retract released bytes. Overflow records one failure and drops the copy without stopping delivery. Cancellation, shutdown or stream failure leaves an incomplete audit. Buffered audit retains its fail-open behaviour on inspection failure, so it cannot guarantee masking in that case. Direct MCP behaviour and redaction opt-in defaults are unchanged.
+
+A pre-release deny releases no rejected prefix. Rejected output is excluded from request-log transcripts and session analysis, while provider usage remains available for accounting. See [Gateway guardrails](https://oceans-llm.com/operations/gateway-guardrails/#model-streams) for the current contract. The earlier decisions remain above as history.
+
+### Capacity and completion
+
+Live inspection runs in a task that shutdown waits for. It releases its slot before saving decisions. Slow decision writes must not hold a live stream's last frame or crowd out other inspections. The gateway still waits for accounting, routing and request logs at completion.
+
+Separate pools limit live audit copies and pre-release buffers to 32 each per process. This bounds concurrent captures, not total memory. A full audit pool records an incomplete inspection and keeps streaming. A full pre-release pool returns 503 before provider dispatch. This trades peak concurrency for a fixed limit without bypassing an output check.

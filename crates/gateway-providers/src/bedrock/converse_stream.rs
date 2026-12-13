@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use async_stream::stream;
 use bytes::Bytes;
 use futures_util::StreamExt;
-use gateway_core::{ProviderError, ProviderRequestContext, ProviderStream};
+use gateway_core::{ProviderError, ProviderRequestContext, ProviderStream, StreamUsageSignal};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -18,7 +18,12 @@ use crate::streaming::{done_sse_chunk, openai_sse_error_chunk, render_sse_event_
 #[derive(Debug)]
 pub(super) enum BedrockStreamAction {
     Chunk(Value),
-    Error { code: String, message: String },
+    /// A failed generation's final usage, which no successful finish marks as final.
+    ConfirmedUsage(Value),
+    Error {
+        code: String,
+        message: String,
+    },
 }
 
 #[derive(Debug)]
@@ -256,7 +261,13 @@ impl BedrockConverseStreamNormalizer {
                 if let Some(usage) = map_usage(&payload) {
                     let mut chunk = self.usage_chunk(usage);
                     report_served_tier(&mut chunk, converse_served_tier(&payload));
-                    actions.push(BedrockStreamAction::Chunk(chunk));
+                    // `metadata` follows `messageStop` and is ConverseStream's only usage report,
+                    // so it is final although a failed generation sends no `finish_reason`.
+                    actions.push(if self.saw_terminal && self.generation_failure.is_some() {
+                        BedrockStreamAction::ConfirmedUsage(chunk)
+                    } else {
+                        BedrockStreamAction::Chunk(chunk)
+                    });
                 }
             }
             other => {
@@ -320,6 +331,7 @@ pub(super) fn bedrock_event_payload_message(payload: &[u8]) -> Option<String> {
 pub(super) fn normalize_bedrock_converse_stream<S>(
     upstream: S,
     context: ProviderRequestContext,
+    usage: StreamUsageSignal,
 ) -> ProviderStream
 where
     S: futures_util::stream::Stream<Item = Result<Bytes, reqwest::Error>> + Send + 'static,
@@ -371,6 +383,10 @@ where
                 for action in actions {
                     match action {
                         BedrockStreamAction::Chunk(value) => {
+                            yield Ok(render_sse_event_chunk(None, &value.to_string()));
+                        }
+                        BedrockStreamAction::ConfirmedUsage(value) => {
+                            usage.confirm();
                             yield Ok(render_sse_event_chunk(None, &value.to_string()));
                         }
                         BedrockStreamAction::Error { code, message } => {

@@ -115,7 +115,9 @@ Prove the inference endpoints and the OpenCode plugin in real clients:
 .agents/skills/verify-oceans-admin/scripts/control-oceans-admin drive harness-integration
 ```
 
-The plan selects this proof for changes to the chat, Responses and Messages handlers, model discovery, generated client configs, and `packages/opencode-oceans`. The driver needs a run ID and `OPENROUTER_API_KEY`, but no launched stack: `tests/harness-integration` builds the gateway from this checkout and starts a temporary one. It runs the harness x model matrix (OpenCode plugin, Pi, Oh-My-Pi and Claude Code with GPT-6 Luna, Claude Haiku 5.5 and Gemini 4 Hydrogen), the per-harness MCP checks, and the packed-plugin suite, and records one check per test. Use [features/harness-integration.md](./features/harness-integration.md) for the exact contract.
+The plan selects this proof for changes to inference handlers, streaming and lifecycle code, guardrails, usage and request capture, model discovery, generated client configs, `packages/opencode-oceans`, and the harness suite or its proof tooling. These files also enter the evidence source hash. Other applicable proofs remain required. The driver needs a run ID and `OPENROUTER_API_KEY`, but no launched stack: `tests/harness-integration` builds the gateway from this checkout and starts a temporary one. Leave `GATEWAY_BASE_URL` unset. It runs the harness x model matrix (OpenCode plugin, Pi, Oh-My-Pi and Claude Code with GPT-6 Luna, Claude Haiku 5.5 and Gemini 4 Hydrogen), per-harness MCP checks, the packed-plugin suite, and mandatory `src/streaming.test.ts` checks. Missing or skipped streaming tests fail the proof. Use [features/harness-integration.md](./features/harness-integration.md) for the exact contract.
+
+To exclude optional Vertex and Bedrock cells, including auto-resolved credentials, use `OCEANS_VERIFY_OPENROUTER_ONLY=1 control-oceans-admin drive harness-integration`. This keeps every other test and proof gate; it does not bypass paid-call approval or other features selected by the plan.
 
 Prove the MCP registry, Tool Sets workbench, grants, and live tool routing:
 
@@ -241,7 +243,7 @@ The Service Tiers proof produces:
 The Harness Integration proof produces:
 
 - `harness-integration-results.json`, the vitest JSON report.
-- `harness-integration-proof.json` with one check per test and `plugin-live-usage`; `details` holds each live plugin request with its request-log ID, requested and served tier, tokens, and OpenCode and Oceans cost. A skipped test is an optional `blocked` check.
+- `harness-integration-proof.json` with one check per test plus `managed-streaming`, `harness-suite-exit` and `plugin-live-usage`; `details` holds provider scope and each live plugin request with its request-log ID, requested and served tier, tokens, and OpenCode and Oceans cost. Skipped streaming tests fail; other skips remain optional `blocked` checks. Evidence validation rereads the streaming results rather than trusting only the summary.
 - `harness-integration.log` beside the evidence directory, with the suite and temporary gateway output. It holds no gateway key or provider credential.
 
 The MCP proof produces:

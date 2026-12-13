@@ -32,7 +32,7 @@ async fn recorded_usage_event(route: &ModelRoute, provider_usage: Value) -> Usag
             "req_image_usage",
             Some(provider_usage),
             gateway_core::ServiceTierOutcome::default(),
-            UsageEstimateInput::default(),
+            super::UsageEvidence::Final(UsageEstimateInput::default()),
             OffsetDateTime::now_utc(),
         )
         .await

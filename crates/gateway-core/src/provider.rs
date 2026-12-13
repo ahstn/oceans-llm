@@ -276,6 +276,23 @@ pub trait ProviderUserTokenResolver: Send + Sync {
 
 pub type ProviderStream = Pin<Box<dyn Stream<Item = Result<Bytes, ProviderError>> + Send>>;
 
+/// Per-request evidence from adapters whose terminal counts do not have a
+/// successful Chat finish. Never derived from a caller or an SSE extension.
+#[derive(Clone, Default)]
+pub struct StreamUsageSignal(Arc<std::sync::atomic::AtomicBool>);
+
+impl StreamUsageSignal {
+    /// Set immediately before yielding the frame with the provider's final counts.
+    pub fn confirm(&self) {
+        self.0.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    #[must_use]
+    pub fn is_confirmed(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
 pub struct NativeMessagesResponse<T> {
     pub body: T,
     pub headers: std::collections::BTreeMap<String, String>,
@@ -374,6 +391,17 @@ pub trait ProviderClient: Send + Sync {
         request: &ChatRequest,
         context: &ProviderRequestContext,
     ) -> Result<ProviderStream, ProviderError>;
+
+    /// Most providers express finality on the wire. Only adapters with additional
+    /// provider evidence need to override this entry point.
+    async fn metered_chat_stream(
+        &self,
+        request: &ChatRequest,
+        context: &ProviderRequestContext,
+        _usage: StreamUsageSignal,
+    ) -> Result<ProviderStream, ProviderError> {
+        self.chat_completions_stream(request, context).await
+    }
 
     async fn embeddings(
         &self,

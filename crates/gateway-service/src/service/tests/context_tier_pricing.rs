@@ -55,7 +55,7 @@ async fn recorded_catalog_usage(
             "req_context_tier",
             Some(provider_usage),
             gateway_core::ServiceTierOutcome::default(),
-            UsageEstimateInput::default(),
+            super::UsageEvidence::Final(UsageEstimateInput::default()),
             OffsetDateTime::now_utc(),
         )
         .await

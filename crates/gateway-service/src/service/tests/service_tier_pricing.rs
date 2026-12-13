@@ -70,6 +70,17 @@ async fn recorded_usage(
     service_tiers: ServiceTierOutcome,
     provider_usage: Value,
 ) -> UsageLedgerRecord {
+    let evidence = super::UsageEvidence::Final(UsageEstimateInput::default());
+    recorded_usage_with_evidence(route, pricing, service_tiers, provider_usage, evidence).await
+}
+
+async fn recorded_usage_with_evidence(
+    route: &ModelRoute,
+    pricing: ModelPricingRecord,
+    service_tiers: ServiceTierOutcome,
+    provider_usage: Value,
+    evidence: super::UsageEvidence,
+) -> UsageLedgerRecord {
     let repo = Arc::new(UsageAccountingRepo {
         provider: Some(openai_provider(&route.provider_key)),
         pricing: Some(pricing),
@@ -84,7 +95,7 @@ async fn recorded_usage(
             "req_service_tier",
             Some(provider_usage),
             service_tiers,
-            UsageEstimateInput::default(),
+            evidence,
             OffsetDateTime::now_utc(),
         )
         .await
@@ -151,6 +162,22 @@ async fn a_tier_the_catalog_has_no_schedule_for_is_estimated_at_the_default_rate
 }
 
 #[tokio::test]
+async fn confirmed_usage_refuses_the_default_rates_for_a_tier_without_a_schedule() {
+    let event = recorded_usage_with_evidence(
+        &route(),
+        catalog_pricing(Vec::new()),
+        PRIORITY,
+        usage(1_000),
+        super::UsageEvidence::Confirmed,
+    )
+    .await;
+
+    assert_unpriced(&event, "service_tier:priority");
+    assert_eq!(event.input_cost_per_million_tokens, None);
+    assert_eq!(event.output_cost_per_million_tokens, None);
+}
+
+#[tokio::test]
 async fn a_tier_stays_unpriced_when_the_default_rates_cannot_price_it_either() {
     let mut pricing = catalog_pricing(Vec::new());
     pricing.output_cost_per_million_tokens = None;
@@ -204,6 +231,29 @@ async fn a_cache_bucket_without_a_tier_rate_is_estimated_from_the_tier_input_rat
         4_000_000,
     );
     assert_eq!(event.cache_read_cost_per_million_tokens, money(20_000));
+}
+
+#[tokio::test]
+async fn confirmed_usage_refuses_a_cache_rate_estimated_from_the_tier_input_rate() {
+    let mut pricing = catalog_pricing(vec![priority_schedule()]);
+    pricing.cache_read_cost_per_million_tokens = money(1_000);
+    let event = recorded_usage_with_evidence(
+        &route(),
+        pricing,
+        PRIORITY,
+        json!({
+            "prompt_tokens": 1_000,
+            "completion_tokens": 500,
+            "prompt_tokens_details": {"cached_tokens": 400}
+        }),
+        super::UsageEvidence::Confirmed,
+    )
+    .await;
+
+    // The priority schedule has no cache read rate, so its own rates cannot price the reads.
+    assert_unpriced(&event, "service_tier:priority");
+    assert_eq!(event.input_cost_per_million_tokens, money(20_000));
+    assert_eq!(event.cache_read_cost_per_million_tokens, None);
 }
 
 #[tokio::test]

@@ -174,3 +174,9 @@ Tradeoffs:
 ## Attribution
 
 This ADR was prepared through collaborative human + AI implementation/design work.
+
+## Supersession note: confirmed spend on cancellation (2026-12-13)
+
+Accounting is not limited to successfully delivered responses. A cancelled stream can have an explicit valid provider cost or completed provider usage. Oceans records that evidence once under the authenticated owner's request identity, even if the caller disconnects before output is released. Completed usage must be priced without estimates; partial reported counts alone apply only to token rate limits.
+
+Cancellation does not trigger estimated charges or an external provider lookup. Unknown spend remains distinct from confirmed zero. Provider evidence is collected independently of public translation and request-log capture, so a missing transcript, a denied output body or a log-write failure does not erase a confirmed charge. See [Pricing catalog and accounting](https://oceans-llm.com/spend/pricing-and-accounting/#cancelled-streams).

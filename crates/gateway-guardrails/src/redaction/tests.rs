@@ -26,6 +26,10 @@ fn anthropic_key() -> String {
     format!("sk-ant-api03-{}AA", random(ALNUM, 93, 1))
 }
 
+fn oceans_key() -> String {
+    format!("gwk_{}.{}", random(HEX, 32, 80), random(HEX, 64, 81))
+}
+
 fn config(tiers: &[SecretTier]) -> SecretRedactionConfig {
     SecretRedactionConfig {
         enabled: true,
@@ -50,6 +54,12 @@ fn redact(text: &str, config: &SecretRedactionConfig) -> String {
 #[test]
 fn redacts_provider_tokens_with_rule_placeholders() {
     let cases = [
+        ("oceans-api-key", oceans_key()),
+        (
+            "oceans-oauth-token",
+            format!("oat_-_{}A", random(ALNUM, 40, 82)),
+        ),
+        ("oceans-oauth-token", format!("ort_{}", "A".repeat(43))),
         ("anthropic-api-key", anthropic_key()),
         (
             "openai-api-key",
@@ -120,6 +130,75 @@ fn redacts_provider_tokens_with_rule_placeholders() {
             format!("use `[REDACTED:{rule_id}]` for the call"),
             "{rule_id} was not redacted"
         );
+    }
+}
+
+#[test]
+fn redacts_low_entropy_oceans_key_shapes() {
+    // Even UUID v4 values with repeated random bits are possible generated keys.
+    let uuid = format!("{}40008{}", "0".repeat(12), "0".repeat(15));
+    for (public_id, secret) in [
+        (uuid.clone(), uuid.repeat(2)),
+        ("0".repeat(32), "0".repeat(64)),
+        ("a".repeat(32), "a".repeat(64)),
+    ] {
+        let key = format!("gwk_{public_id}.{secret}");
+        assert_eq!(
+            redact(&key, &config(&[SecretTier::ProviderTokens])),
+            "[REDACTED:oceans-api-key]"
+        );
+    }
+}
+
+#[test]
+fn oceans_keys_preserve_delimiters_and_json_escapes() {
+    let key = oceans_key();
+    for (prefix, suffix) in [
+        ("", ""),
+        ("(", ")"),
+        ("use ", "."),
+        ("\"", "\""),
+        (r"\n", r"\t"),
+        (r"\u000a", r"\u000a"),
+    ] {
+        let text = format!("{prefix}{key}{suffix}");
+        assert_eq!(
+            redact(&text, &default_config()),
+            format!("{prefix}[REDACTED:oceans-api-key]{suffix}")
+        );
+    }
+
+    let text = format!("{key},{key}");
+    assert_eq!(
+        redact(&text, &default_config()),
+        "[REDACTED:oceans-api-key],[REDACTED:oceans-api-key]"
+    );
+}
+
+#[test]
+fn oceans_rule_ignores_public_prefixes_and_malformed_shapes() {
+    let public_id = random(HEX, 32, 80);
+    let secret = random(HEX, 64, 81);
+    let key = format!("gwk_{public_id}.{secret}");
+    for text in [
+        format!("gwk_{public_id}"),
+        format!("gwk_{public_id}."),
+        format!("gwk_{}.{secret}", &public_id[..31]),
+        format!("gwk_{public_id}0.{secret}"),
+        format!("gwk_{public_id}.{}", &secret[..63]),
+        format!("{key}0"),
+        format!("{key}g"),
+        format!("{key}_suffix"),
+        format!("prefix_{key}"),
+        format!("x{key}"),
+        format!("gwk_{}g.{secret}", &public_id[..31]),
+        format!("gwk_{public_id}.{}g", &secret[..63]),
+        format!("gwk_{public_id}:{secret}"),
+        format!("GWK_{public_id}.{secret}"),
+        "gwk_<public_id>.<secret>".into(),
+        "gwk_localdev.replace-me".into(),
+    ] {
+        assert_eq!(redact(&text, &default_config()), text);
     }
 }
 
@@ -300,6 +379,7 @@ fn leaves_placeholders_and_ordinary_text_alone() {
         "postgres://app:${DB_PASSWORD}@db/app",
         "The quick brown fox jumps over the lazy dog.",
         "sk-ant-api03-short",
+        "oat_public_example ort_example",
     ] {
         assert_eq!(redact(text, &default_config()), text);
     }
@@ -307,12 +387,21 @@ fn leaves_placeholders_and_ordinary_text_alone() {
 
 #[test]
 fn tiers_and_disabled_rules_select_rules() {
-    let key = anthropic_key();
-    assert_eq!(redact(&key, &config(&[SecretTier::Credentials])), key);
+    for (rule_id, key) in [
+        ("anthropic-api-key", anthropic_key()),
+        ("oceans-api-key", oceans_key()),
+        (
+            "oceans-oauth-token",
+            format!("oat_-_{}A", random(ALNUM, 40, 82)),
+        ),
+        ("oceans-oauth-token", format!("ort_{}", "A".repeat(43))),
+    ] {
+        assert_eq!(redact(&key, &config(&[SecretTier::Credentials])), key);
 
-    let mut disabled = default_config();
-    disabled.disabled_rules.insert("anthropic-api-key".into());
-    assert_eq!(redact(&key, &disabled), key);
+        let mut disabled = default_config();
+        disabled.disabled_rules.insert(rule_id.into());
+        assert_eq!(redact(&key, &disabled), key);
+    }
 
     let generic = format!("client_key = \"{}\"", random(ALNUM, 32, 17));
     assert_eq!(redact(&generic, &default_config()), generic);
@@ -800,6 +889,39 @@ fn prompt_redaction_records_one_transformed_decision_per_rule() {
         assert_eq!(decision.phase, GuardPhase::Prompt);
     }
     assert!(!request.to_string().contains(&key));
+}
+
+#[test]
+fn redacts_bare_oceans_keys_in_prompts_and_tool_arguments() {
+    let key = oceans_key();
+    let mut request = json!({
+        "messages": [
+            {"role": "user", "content": format!("Use {key}.")},
+            {"role": "assistant", "tool_calls": [{"function": {
+                "name": "deploy",
+                "arguments": json!({"content": format!("line\n{key}")}).to_string(),
+            }}]},
+        ],
+    });
+
+    let decisions = redact_prompt_secrets(&policy(true, default_config()), &mut request);
+
+    assert_eq!(
+        request["messages"][0]["content"],
+        "Use [REDACTED:oceans-api-key]."
+    );
+    let arguments: Value = serde_json::from_str(
+        request["messages"][1]["tool_calls"][0]["function"]["arguments"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(arguments["content"], "line\n[REDACTED:oceans-api-key]");
+    assert_eq!(decisions.len(), 1);
+    assert_eq!(
+        decisions[0].matched_rule.as_ref().unwrap().rule_id,
+        "oceans-api-key"
+    );
 }
 
 #[test]

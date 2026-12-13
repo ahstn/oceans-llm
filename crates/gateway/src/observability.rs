@@ -38,6 +38,7 @@ pub struct GatewayMetrics {
     mcp_tool_invocations: Counter<u64>,
     mcp_tool_invocation_duration: Histogram<f64>,
     guardrail_decisions: Counter<u64>,
+    stream_audits: Counter<u64>,
     guardrail_decision_duration: Histogram<f64>,
     mcp_discovery_refreshes: Counter<u64>,
     mcp_discovery_refresh_duration: Histogram<f64>,
@@ -235,6 +236,10 @@ impl GatewayMetrics {
                 .f64_histogram("gateway.mcp.tool_invocation.duration")
                 .with_unit("s")
                 .with_description("MCP tool invocation duration in seconds")
+                .build(),
+            stream_audits: meter
+                .u64_counter("gateway.guardrails.stream_audits")
+                .with_description("Live stream audits by capture and inspection outcome")
                 .build(),
             guardrail_decisions: meter
                 .u64_counter("gateway.guardrails.decisions")
@@ -447,6 +452,11 @@ impl GatewayMetrics {
     pub fn record_password_login(&self, outcome: &str) {
         self.password_login_attempts
             .add(1, &[KeyValue::new("outcome", outcome.to_string())]);
+    }
+
+    pub fn record_stream_audit(&self, outcome: &'static str) {
+        self.stream_audits
+            .add(1, &[KeyValue::new("outcome", outcome)]);
     }
 
     pub fn record_guardrail_decision(

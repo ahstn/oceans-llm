@@ -3,7 +3,8 @@
 //! request needs, the base schedule prices it instead: the catalog's default tier, or the
 //! route override's own rates. A cache bucket without a rate bills at a multiple of the
 //! input rate. Both are estimates: the request counts toward spend as `legacy_estimated`,
-//! with an `estimated_*` reason, instead of costing nothing.
+//! with an `estimated_*` reason, instead of costing nothing. Usage priced exactly only
+//! refuses every estimate and stays unpriced, naming the rate it lacks.
 
 use gateway_core::{
     ContextPricingTier, GatewayError, Money4, ResolvedModelPricing, RoutePricingOverride,
@@ -12,6 +13,14 @@ use gateway_core::{
 
 use super::{cache_write_buckets, output_token_buckets, select_context_tier, token_cost};
 use crate::usage::CacheUsageNormalization;
+
+/// Whether pricing may stand estimated rates in for the ones the billed schedule lacks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum RateEstimates {
+    Allowed,
+    /// Only the billed schedule's own rates price the request.
+    Refused,
+}
 
 /// Which schedule a request bills at, which names the reason for a missing rate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,8 +57,14 @@ struct BilledRates {
 
 impl BilledRates {
     /// The token bucket the request used that these rates cannot price. A cache bucket
-    /// without a rate is priced from the input rate when there is one.
-    fn unpriced_bucket(&self, record: &UsageLedgerRecord) -> Option<&'static str> {
+    /// without a rate is priced from the input rate when there is one: a read or
+    /// 5-minute write only when `estimates` allows it, a 1-hour write always, since its
+    /// fallback is Anthropic's own rate.
+    fn unpriced_bucket(
+        &self,
+        record: &UsageLedgerRecord,
+        estimates: RateEstimates,
+    ) -> Option<&'static str> {
         let input_tokens = record
             .uncached_input_tokens
             .unwrap_or_else(|| record.prompt_tokens.unwrap_or_default());
@@ -60,18 +75,24 @@ impl BilledRates {
         if text_output_tokens.unwrap_or_default() > 0 && self.output.is_none() {
             return Some("output");
         }
-        if self.input.is_some() {
-            return None;
-        }
+        let has_input = self.input.is_some();
+        let estimated_from_input = has_input && estimates == RateEstimates::Allowed;
         let reads = record.cache_read_tokens.unwrap_or_default();
         let (writes_5m, writes_1h) = cache_write_buckets(record);
         [
-            ("cache_read", reads, self.cache_read),
-            ("cache_write", writes_5m, self.cache_write),
-            ("cache_write_1h", writes_1h, self.cache_write_1h),
+            ("cache_read", reads, self.cache_read, estimated_from_input),
+            (
+                "cache_write",
+                writes_5m,
+                self.cache_write,
+                estimated_from_input,
+            ),
+            ("cache_write_1h", writes_1h, self.cache_write_1h, has_input),
         ]
         .into_iter()
-        .find_map(|(bucket, tokens, rate)| (tokens > 0 && rate.is_none()).then_some(bucket))
+        .find_map(|(bucket, tokens, rate, from_input)| {
+            (tokens > 0 && rate.is_none() && !from_input).then_some(bucket)
+        })
     }
 
     /// These rates times `numerator / denominator`.
@@ -118,11 +139,12 @@ pub(super) fn apply_exact_pricing(
     record: &mut UsageLedgerRecord,
     pricing: &ResolvedModelPricing,
     cache_usage: &CacheUsageNormalization,
+    estimates: RateEstimates,
 ) -> Result<(), GatewayError> {
     record_catalog_provenance(record, pricing);
     let tier = billed_service_tier(record.requested_service_tier, record.served_service_tier);
-    let choice = choose_catalog_rates(pricing, tier, record);
-    apply_rate_choice(record, tier, choice, cache_usage, 1, 1)
+    let choice = choose_catalog_rates(pricing, tier, record, estimates);
+    apply_rate_choice(record, tier, choice, cache_usage, estimates, 1, 1)
 }
 
 /// Route override pricing for one request. The override's rates price `route_tier`, the
@@ -132,6 +154,7 @@ pub(super) fn apply_configured_pricing(
     pricing: &RoutePricingOverride,
     route_tier: ServiceTier,
     cache_usage: &CacheUsageNormalization,
+    estimates: RateEstimates,
 ) -> Result<(), GatewayError> {
     record.pricing_source = Some("configured_override".to_string());
 
@@ -140,8 +163,8 @@ pub(super) fn apply_configured_pricing(
         .then(|| override_rates(pricing, route_tier, route_tier, record))
         .flatten();
     let rates = override_rates(pricing, route_tier, tier, record);
-    let choice = choose_rates(record, rates, fallback);
-    apply_rate_choice(record, tier, choice, cache_usage, 1, 1)
+    let choice = choose_rates(record, rates, fallback, estimates);
+    apply_rate_choice(record, tier, choice, cache_usage, estimates, 1, 1)
 }
 
 /// Prices a request on a Vertex Anthropic route in a location the catalog does not price
@@ -155,12 +178,13 @@ pub(super) fn apply_regional_vertex_estimate(
     cache_usage: &CacheUsageNormalization,
 ) -> Result<bool, GatewayError> {
     let tier = billed_service_tier(record.requested_service_tier, record.served_service_tier);
-    let choice = choose_catalog_rates(global, tier, record);
+    let estimates = RateEstimates::Allowed;
+    let choice = choose_catalog_rates(global, tier, record, estimates);
     if matches!(&choice, RateChoice::Unpriced(_)) {
         return Ok(false);
     }
     record_catalog_provenance(record, global);
-    apply_rate_choice(record, tier, choice, cache_usage, 11, 10)?;
+    apply_rate_choice(record, tier, choice, cache_usage, estimates, 11, 10)?;
     mark_estimated(
         record,
         &format!("estimated_regional_vertex_rate:{location}"),
@@ -194,33 +218,43 @@ fn record_catalog_provenance(record: &mut UsageLedgerRecord, pricing: &ResolvedM
 }
 
 /// The catalog rates `tier` bills at, the default tier's standing in when they cannot
-/// price the request.
+/// price the request and `estimates` allows it.
 fn choose_catalog_rates(
     pricing: &ResolvedModelPricing,
     tier: ServiceTier,
     record: &UsageLedgerRecord,
+    estimates: RateEstimates,
 ) -> RateChoice {
     let fallback = (tier != ServiceTier::Default)
         .then(|| catalog_rates(pricing, ServiceTier::Default, record))
         .flatten();
-    choose_rates(record, catalog_rates(pricing, tier, record), fallback)
+    choose_rates(
+        record,
+        catalog_rates(pricing, tier, record),
+        fallback,
+        estimates,
+    )
 }
 
 /// The billed tier's `rates` when they price the request, else the base schedule's
-/// `fallback` when those do.
+/// `fallback` when `estimates` allows it and those do.
 fn choose_rates(
     record: &UsageLedgerRecord,
     rates: Option<BilledRates>,
     fallback: Option<BilledRates>,
+    estimates: RateEstimates,
 ) -> RateChoice {
     let gap = match rates {
-        Some(rates) => match rates.unpriced_bucket(record) {
+        Some(rates) => match rates.unpriced_bucket(record, estimates) {
             None => return RateChoice::Billed(rates),
             Some(bucket) => Some((rates, bucket)),
         },
         None => None,
     };
-    match fallback.filter(|fallback| fallback.unpriced_bucket(record).is_none()) {
+    let fallback = fallback
+        .filter(|_| estimates == RateEstimates::Allowed)
+        .filter(|fallback| fallback.unpriced_bucket(record, estimates).is_none());
+    match fallback {
         Some(fallback) => RateChoice::TierEstimate(fallback),
         None => RateChoice::Unpriced(gap),
     }
@@ -231,10 +265,20 @@ fn apply_rate_choice(
     tier: ServiceTier,
     choice: RateChoice,
     cache_usage: &CacheUsageNormalization,
+    estimates: RateEstimates,
     rate_numerator: i64,
     rate_denominator: i64,
 ) -> Result<(), GatewayError> {
     match choice {
+        // Inconsistent cache counters only estimate the prompt's cost; their diagnostic
+        // stays the reason.
+        RateChoice::Billed(rates)
+            if estimates == RateEstimates::Refused
+                && matches!(cache_usage, CacheUsageNormalization::Invalid(_)) =>
+        {
+            rates.record_on(record);
+            record.pricing_status = UsagePricingStatus::Unpriced;
+        }
         RateChoice::Billed(rates) => {
             price_at(record, rates, cache_usage, rate_numerator, rate_denominator)?
         }
