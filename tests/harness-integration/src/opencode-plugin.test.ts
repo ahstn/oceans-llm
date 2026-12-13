@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { OpenCode, type OpenCodeClient } from "@opencode/client";
-import { afterAll, beforeAll, expect, inject, test } from "vitest";
+import { afterAll, beforeAll, expect, inject, test, vi } from "vitest";
 import { z } from "zod";
 
 import { createIsolatedPaths } from "./adapters/isolation.js";
@@ -53,8 +53,15 @@ test("packed Oceans plugin discovers authorized models, native protocols, limits
     discovery("/model_group/info", RichSchema),
   ]);
   await withPluginHost(runtime.pluginModels.openai, randomUUID(), async (client, workspace) => {
-    const models = (await client.model.list({ location: { directory: workspace } })).data.filter(
-      (model) => model.providerID === "oceans",
+    // OpenCode can accept requests before the packed plugin finishes discovery.
+    const models = await vi.waitFor(
+      async () => {
+        const { data } = await client.model.list({ location: { directory: workspace } });
+        const discovered = data.filter((model) => model.providerID === "oceans");
+        expect(discovered.length).toBeGreaterThan(0);
+        return discovered;
+      },
+      { timeout: 15_000, interval: 200 },
     );
     expect(models.map((model) => model.id)).toContain(runtime.pluginModels.openai);
     expect(models.map((model) => model.id)).toContain(runtime.pluginModels.anthropic);

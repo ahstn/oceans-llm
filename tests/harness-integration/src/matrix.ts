@@ -70,7 +70,7 @@ const BEDROCK_NO_GEMINI = notApplicable("Bedrock offers Google Gemma 3 only, no 
 const VERTEX = { openai: VERTEX_NO_OPENAI, anthropic: VERTEX_CLAUDE_QUOTA, google: run("chat_completions") };
 
 const PI_NO_TIER = notApplicable(
-  "Pi has no service-tier setting: the generated models.json has no tier field, and Pi 0.87.1 has no tier flag or environment variable (dist/cli/args.js). Its Anthropic Messages provider also ignores the model samplingParams (dist/bundle/chunks/anthropic-messages-*.js).",
+  "Pi has no service-tier setting: the generated models.json has no tier field, and Pi 1.9.0 has no tier flag or environment variable (dist/cli/args.js). Its Anthropic Messages provider also ignores the model samplingParams (dist/bundle/chunks/anthropic-messages-*.js).",
 );
 const PI_TESTS = {
   openai: { fast: PI_NO_TIER },
