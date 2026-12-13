@@ -13,7 +13,7 @@ import {
   withFields,
   type PolicyDraft,
 } from '../config-yaml'
-import { policyScopes, type PolicyScope } from '../decision-meta'
+import { policyScopes, type GuardrailPolicy, type PolicyScope } from '../decision-meta'
 
 export type AreaId = 'destructive' | 'redaction' | 'integrations'
 
@@ -173,6 +173,36 @@ export type GuardrailDrafts = ReturnType<typeof useGuardrailDrafts>
 export function scopeLabel(scope: PolicyScope) {
   if (scope.kind === 'global') return 'Global default'
   return scope.name
+}
+
+type StreamRelease = NonNullable<GuardrailPolicy['stream_release']>
+
+const STREAM_RELEASES: Record<
+  StreamRelease,
+  { label: string; variant: 'success' | 'warning' | 'outline'; description: string }
+> = {
+  live: {
+    label: 'Live, unchecked',
+    variant: 'outline',
+    description: 'Guardrails are off, so output streams as it arrives and nothing inspects it.',
+  },
+  live_audited: {
+    label: 'Live, audited after',
+    variant: 'success',
+    description:
+      'Output streams as it arrives. Checks read a copy afterwards and can record matches, but cannot stop or change what was sent.',
+  },
+  buffered: {
+    label: 'Held until checked',
+    variant: 'warning',
+    description:
+      'Output waits until checks finish, because deny mode or a managed output check can block or rewrite it.',
+  },
+}
+
+/** Display text for a scope's stream release; the gateway decides the value from its policy. */
+export function streamRelease(release: StreamRelease) {
+  return STREAM_RELEASES[release]
 }
 
 export function scopeKindLabel(scope: PolicyScope) {

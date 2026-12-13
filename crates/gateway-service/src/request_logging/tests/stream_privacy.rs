@@ -1,3 +1,6 @@
+use std::{collections::BTreeMap, sync::Arc};
+
+use gateway_core::RequestTags;
 use serde_json::{Value, json};
 
 use crate::redaction::{
@@ -5,7 +8,12 @@ use crate::redaction::{
     redact_stream_events,
 };
 
-use super::super::{StreamFailureSummary, StreamResponseCollector};
+use super::super::{
+    RequestLogging, StreamFailureSummary, StreamLogResultInput, StreamResponseCollector,
+};
+use super::{
+    InMemoryRepo, policy, sample_icon_metadata, sample_request, sample_service_account_auth,
+};
 
 const SECRET: &str = "fixture-secret-value";
 
@@ -37,6 +45,24 @@ fn capture(events: Vec<Value>) -> Value {
     collector.observe_chunk(b"data: [DONE]\n\n");
     collector.finish();
     collector.into_payload(None).0
+}
+
+/// The analysis and stored views of a capture that must be complete.
+fn views(mut collector: StreamResponseCollector, events: Vec<Value>, done: bool) -> [Value; 2] {
+    for event in events {
+        observe(&mut collector, event);
+    }
+    if done {
+        collector.observe_chunk(b"data: [DONE]\n\n");
+    }
+    collector.finish();
+    let analysis = collector
+        .analysis_payload()
+        .expect("a complete capture is analyzed");
+    let (stored, truncated) = collector.into_payload(None);
+    assert!(!truncated, "{stored}");
+    assert_eq!(stored["incomplete"], false, "{stored}");
+    [analysis, stored]
 }
 
 #[test]
@@ -258,34 +284,253 @@ fn token_bytes_and_opaque_duplicates_are_absent_from_storage_and_analysis() {
 }
 
 #[test]
-fn unscannable_duplicates_are_omitted_without_a_scanner_on_incomplete_streams() {
-    let mut events = vec![json!({
-        "choices":[{
-            "delta":{"content":"fixture-secret-"},
-            "logprobs":{"content":[{"bytes":SECRET.as_bytes()}]}
-        }],
-        "metadata":{"unknown_copy":SECRET.as_bytes()},
-        "provider_metadata":{"vendor":{"encoded":"Zml4dHVyZS1zZWNyZXQtdmFsdWU="}},
-        "bytes":SECRET.as_bytes(),
-        "tokens":[102,105],
-        "top_logprobs":[{"bytes":SECRET.as_bytes()}]
-    })];
+fn incomplete_streams_without_a_scanner_keep_text_reasoning_and_opaque_fields() {
+    let original = vec![
+        json!({
+            "choices":[{
+                "index":0,
+                "delta":{
+                    "content":"fixture-secret-",
+                    "reasoning_content":"thinking",
+                    "tool_calls":[{"index":0,"function":{"name":"read","arguments":"{\"q\":\"safe\"}"}}],
+                    "audio":{"data":"Zml4dHVyZQ==","transcript":"spoken"},
+                    "provider_metadata":{"vendor":{"native_event":{"text":"fixture-secret-"},"thought_signature":"opaque"}}
+                },
+                "logprobs":{"content":[{"bytes":SECRET.as_bytes()}]},
+                "finish_reason":"length"
+            }],
+            "metadata":{"trace":"kept"},
+            "tokens":[102,105]
+        }),
+        json!({"type":"content_block_start","index":1,"content_block":{"type":"redacted_thinking","data":"opaque"}}),
+        json!({"type":"response.output_text.delta","output_index":2,"delta":"partial","logprobs":[{"bytes":[112]}]}),
+    ];
+    let mut events = original.clone();
     assert!(redact_stream_events(
         &mut events,
         &RequestLogPayloadPolicy::default(),
         false,
     ));
-    assert_eq!(events[0]["choices"][0]["delta"]["content"], "[REDACTED]");
-    assert!(events[0]["choices"][0].get("logprobs").is_none());
-    for field in [
-        "metadata",
-        "provider_metadata",
-        "bytes",
-        "tokens",
-        "top_logprobs",
+    assert_eq!(events, original);
+}
+
+#[test]
+fn masked_tool_arguments_without_a_scanner_also_drop_replay_and_token_copies() {
+    for (arguments, complete) in [
+        ("{\"path\":\"/tmp/", false),
+        ("{\"password\":\"private-value\"}", true),
     ] {
-        assert!(events[0].get(field).is_none());
+        let split = arguments.len() / 2;
+        let event = |part: &str| {
+            json!({
+                "choices":[{
+                    "index":0,
+                    "delta":{
+                        "content":"kept",
+                        "tool_calls":[{"index":0,"function":{"arguments":part}}],
+                        "provider_metadata":{"vendor":{"native_event":{"partial_json":part},"trace":"kept"}}
+                    },
+                    "logprobs":{"content":[{"bytes":part.as_bytes()}]}
+                }],
+                "token_ids":[1,2]
+            })
+        };
+        let mut events = vec![event(&arguments[..split]), event(&arguments[split..])];
+        assert!(redact_stream_events(
+            &mut events,
+            &RequestLogPayloadPolicy::default(),
+            complete,
+        ));
+        for event in &events {
+            let choice = &event["choices"][0];
+            assert_eq!(
+                choice["delta"]["tool_calls"][0]["function"]["arguments"],
+                "[REDACTED]"
+            );
+            assert_eq!(choice["delta"]["content"], "kept");
+            assert_eq!(
+                choice["delta"]["provider_metadata"],
+                json!({"vendor":{"trace":"kept"}})
+            );
+            assert!(choice.get("logprobs").is_none());
+            assert!(event.get("token_ids").is_none());
+        }
     }
+}
+
+#[test]
+fn length_limits_without_a_scanner_keep_text_for_storage_and_analysis() {
+    let partial = "{\"path\":\"/tmp/";
+    let cases = [
+        (
+            vec![
+                json!({"choices":[{"index":0,"delta":{"content":"partial ","reasoning_content":"thinking","tool_calls":[{"index":0,"id":"call_1","function":{"name":"read","arguments":"{\"q\":\"safe\"}"}}]}}]}),
+                json!({"choices":[{"index":0,"delta":{"content":"answer","tool_calls":[{"index":1,"id":"call_2","function":{"name":"write","arguments":partial}}]},"finish_reason":"length"}]}),
+            ],
+            true,
+            vec![
+                ("/events/0/choices/0/delta/content", "partial "),
+                ("/events/0/choices/0/delta/reasoning_content", "thinking"),
+                (
+                    "/events/0/choices/0/delta/tool_calls/0/function/arguments",
+                    "{\"q\":\"safe\"}",
+                ),
+                ("/events/1/choices/0/delta/content", "answer"),
+            ],
+            vec!["/events/1/choices/0/delta/tool_calls/0/function/arguments"],
+        ),
+        (
+            vec![
+                json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"partial"}}),
+                json!({"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"write","input":{}}}),
+                json!({"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":partial}}),
+                json!({"type":"message_delta","delta":{"stop_reason":"max_tokens"},"usage":{"output_tokens":5}}),
+                json!({"type":"message_stop"}),
+            ],
+            false,
+            vec![("/events/0/delta/text", "partial")],
+            vec!["/events/2/delta/partial_json"],
+        ),
+        (
+            vec![
+                json!({"type":"response.output_text.delta","item_id":"msg_1","output_index":0,"content_index":0,"delta":"partial"}),
+                json!({"type":"response.function_call_arguments.delta","item_id":"fc_1","output_index":1,"delta":partial}),
+                json!({"type":"response.incomplete","response":{"id":"resp_1","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[
+                    {"id":"msg_1","type":"message","content":[{"type":"output_text","text":"partial"}]},
+                    {"id":"fc_1","type":"function_call","name":"write","arguments":partial}
+                ]}}),
+            ],
+            false,
+            vec![
+                ("/events/0/delta", "partial"),
+                ("/events/2/response/output/0/content/0/text", "partial"),
+            ],
+            vec!["/events/1/delta", "/events/2/response/output/1/arguments"],
+        ),
+    ];
+    for (events, done, kept, masked) in cases {
+        for payload in views(StreamResponseCollector::default(), events, done) {
+            for (pointer, text) in &kept {
+                assert_eq!(payload.pointer(pointer).unwrap(), text, "{payload}");
+            }
+            for pointer in &masked {
+                assert_eq!(payload.pointer(pointer).unwrap(), "[REDACTED]", "{payload}");
+            }
+        }
+    }
+}
+
+#[test]
+fn reasoning_aliases_copied_by_the_normalizer_share_an_owner() {
+    // The provider normalizer keeps each alias and copies it into `reasoning`.
+    let deltas = [
+        ("reasoning_text", "fixture-"),
+        ("reasoning_content", "secret-"),
+        ("reasoning_text", "value"),
+    ];
+    let events = deltas
+        .iter()
+        .map(|(alias, part)| json!({"choices":[{"delta":{*alias:part,"reasoning":part}}]}))
+        .chain([json!({"choices":[{"delta":{"content":"safe"},"finish_reason":"stop"}]})])
+        .collect();
+    for payload in views(collector(), events, true) {
+        for (position, (alias, _)) in deltas.iter().enumerate() {
+            let delta = &payload["events"][position]["choices"][0]["delta"];
+            assert_eq!(delta[*alias], "[REDACTED]", "{payload}");
+            assert_eq!(delta["reasoning"], "[REDACTED]", "{payload}");
+        }
+        assert_eq!(
+            payload["events"][3]["choices"][0]["delta"]["content"],
+            "safe"
+        );
+    }
+}
+
+#[test]
+fn reasoning_item_snapshots_share_an_owner_with_reasoning_deltas() {
+    let item = |text: &str| json!({"id":"rs_1","type":"reasoning","content":[{"type":"reasoning_text","text":text}]});
+    let message = json!({"type":"response.output_text.delta","output_index":1,"delta":"safe"});
+    // An opening snapshot holds a prefix that a delta completes.
+    let opening = vec![
+        json!({"type":"response.output_item.added","output_index":0,"item":item("fixture-secret-")}),
+        json!({"type":"response.reasoning_text.delta","item_id":"rs_1","output_index":0,"content_index":0,"delta":SECRET}),
+        message.clone(),
+    ];
+    for payload in views(collector(), opening, true) {
+        assert_eq!(
+            payload["events"][0]["item"]["content"][0]["text"], "[REDACTED]",
+            "{payload}"
+        );
+        assert_eq!(payload["events"][2]["delta"], "safe");
+    }
+    // Deltas hold a prefix that a closing snapshot completes.
+    for snapshot in [
+        json!({"type":"response.content_part.done","item_id":"rs_1","output_index":0,"content_index":0,"part":{"type":"reasoning_text","text":SECRET}}),
+        json!({"type":"response.output_item.done","output_index":0,"item":item(SECRET)}),
+        json!({"type":"response.completed","response":{"output":[
+            item(SECRET),
+            {"id":"msg_1","type":"message","content":[{"type":"output_text","text":"safe"}]}
+        ]}}),
+    ] {
+        let events = vec![
+            json!({"type":"response.reasoning_text.delta","item_id":"rs_1","output_index":0,"content_index":0,"delta":"fixture-secret-"}),
+            message.clone(),
+            snapshot,
+        ];
+        for payload in views(collector(), events, true) {
+            assert_eq!(payload["events"][0]["delta"], "[REDACTED]", "{payload}");
+            assert_eq!(payload["events"][1]["delta"], "safe", "{payload}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn final_size_omission_marks_the_stream_capture_incomplete() {
+    let event = r#"{"choices":[{"delta":{"content":"answer"},"finish_reason":"stop"}]}"#;
+    // The event fits the capture limit, but the stored envelope around it does not.
+    let repo = Arc::new(InMemoryRepo::default());
+    let logging = RequestLogging::new_with_payload_policy(
+        repo.clone(),
+        policy(
+            RequestLogPayloadCaptureMode::RedactedPayloads,
+            4096,
+            event.len() + 16,
+            16,
+        ),
+    );
+    let context = logging.begin_chat_request(
+        "req_1",
+        "fast",
+        "fast",
+        &sample_request(true),
+        &BTreeMap::new(),
+        RequestTags::default(),
+    );
+    let mut collector = logging.new_stream_response_collector();
+    collector.observe_chunk(format!("data: {event}\n\ndata: [DONE]\n\n").as_bytes());
+    let logged = logging
+        .log_stream_result(
+            &sample_service_account_auth(),
+            &context,
+            StreamLogResultInput {
+                provider_key: "openai-prod".to_string(),
+                icon_metadata: sample_icon_metadata(),
+                latency_ms: 120,
+                collector,
+                failure: None,
+                attempts: Vec::new(),
+            },
+        )
+        .await
+        .expect("stream log");
+    assert!(logged.analysis_response.is_none());
+    let logs = repo.logs.lock().expect("logs lock");
+    assert!(logs[0].response_payload_truncated);
+    assert_eq!(logs[0].metadata["stream_capture_incomplete"], true);
+    assert_eq!(
+        repo.payloads.lock().expect("payloads lock")[0].response_json,
+        json!({"stream":true,"incomplete":true,"truncated":true})
+    );
 }
 
 #[test]

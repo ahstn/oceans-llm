@@ -187,7 +187,7 @@ Redaction needs both `enabled: true` on the policy and `secret_redaction.enabled
 
 | Tier | Default | Detects |
 | --- | --- | --- |
-| `provider_tokens` | On | Tokens with a known prefix: Oceans-issued API keys, AI providers (OpenAI, Anthropic, Google, Groq, xAI, OpenRouter, Hugging Face, and others), GitHub, GitLab, AWS access key IDs, Slack, Stripe, package registries, JWTs, and PEM private keys. |
+| `provider_tokens` | On | Tokens with a known prefix: Oceans API keys and MCP OAuth access and refresh tokens, AI providers (OpenAI, Anthropic, Google, Groq, xAI, OpenRouter, Hugging Face, and others), GitHub, GitLab, AWS access key IDs, Slack, Stripe, package registries, JWTs, and PEM private keys. |
 | `credentials` | On | Values that need context: the password in a connection URI, `Authorization: Bearer` tokens, values assigned to names that contain `password`, `secret`, `token`, `api_key`, or `private_key` at a word boundary, and provider-specific assignments such as `AWS_SECRET_ACCESS_KEY=...`. |
 | `generic` | Off | The gitleaks `generic-api-key` rule: high-entropy values assigned to names such as `key`, `token`, or `secret`. Expect an increase in false positives. |
 
@@ -215,7 +215,9 @@ Free text in these fields, and any other `data` field, is still scanned.
 - A JSON field named like a credential, such as `{"password": "..."}`, is checked as an assignment even though the name and value are separate strings.
 - Each rule has its own Shannon-entropy threshold that a candidate must pass.
 
-Documentation placeholders are left alone: AWS example keys ending in `EXAMPLE` or `EXAMPLEKEY` (for AWS rules only), values that are wholly a `<NAME>`, `${NAME}`, `{{ name }}`, or `%NAME%` reference, phrases such as `your_api_key_here`, values made mostly of one repeated character, and existing `[REDACTED:...]` markers. A real password that only contains one of these markers, such as `Keep_your_data7Safe!`, is still redacted.
+Most rules skip documentation placeholders. These include AWS example keys ending in `EXAMPLE` or `EXAMPLEKEY` (AWS rules only), a whole `<NAME>`, `${NAME}`, `{{ name }}` or `%NAME%` reference, phrases such as `your_api_key_here`, values made mostly of one repeated character, and existing `[REDACTED:...]` markers. A password that only contains one of these markers, such as `Keep_your_data7Safe!`, is still redacted.
+
+The `oceans-api-key` and `oceans-oauth-token` rules mask complete Oceans credential shapes even when characters repeat. A public key prefix alone does not match.
 
 To stop a rule that gives false positives, list its ID under `disabled_rules`. The gateway won't start with an unknown rule ID.
 
@@ -369,7 +371,7 @@ Masked or sanitised text from a managed check goes to the next check, and then t
 
 ### Model streams
 
-The selected route's effective policy controls when Oceans releases output. You don't need a separate streaming switch.
+The selected route's effective policy controls when Oceans releases output. Open **Guardrail Settings → Streamed output** to see the deployed default and route overrides. Editing the YAML preview does not change this table. The policies API reports `stream_release` as `live`, `live_audited` or `buffered`. MCP servers have no model stream.
 
 | Effective policy | Release behaviour |
 | --- | --- |
@@ -381,6 +383,10 @@ These rules apply to Chat Completions, Responses, native Messages and Messages t
 
 On a live audit route, the caller can receive text or tool calls before the audit finishes. The gateway keeps a bounded copy for inspection at finalisation. If that copy exceeds `stream_buffer_bytes`, it records one overflow decision, drops the copy and keeps forwarding. Cancellation, shutdown or a broken stream leaves an incomplete audit, not a successful inspection. Audit cannot retract output or prevent a client from acting on a tool call it has received.
 
+Each gateway process has 32 slots for live audit copies. When all are busy, the next live stream still runs. The gateway keeps no copy and records `stream.incomplete` even if delivery succeeds and the stream fits the byte limit. The `gateway.guardrails.stream_audits` counter separates these cases by `outcome`: `unavailable` (no slot), `overflow`, `incomplete`, `unparseable`, `failed` or `inspected`. The counter describes inspection, not whether the store saved the decision.
+
+Buffered routes share a separate 32 slots per process. When all are busy, the gateway returns HTTP `503` (`stream_buffer_busy`) before it calls the provider. Retry later. At the default 4 MiB limit, each pool can hold up to 128 MiB of raw input. Allow more memory for parsed events, transformed output and request logs.
+
 On a buffered route, nothing is released before the final decision. A deny returns an error without a prefix of the rejected output. The rejected body is not kept as a caller transcript or passed to session analysis; provider usage is retained separately for accounting.
 
 The gateway can't inspect a stream in these cases. Each records a `stream_buffer` decision:
@@ -391,6 +397,8 @@ The gateway can't inspect a stream in these cases. Each records a `stream_buffer
 | The stream isn't valid UTF-8, or a `data:` line holds invalid JSON. | `stream.unparseable` | `500` |
 
 In `deny` mode the decision is a `fail_closed` deny. In `audit` mode it's a `fail_open` audit, and the stream continues unchanged, without any managed-check masks. On a buffered audit route, this also releases the held bytes. Audit mode therefore does not guarantee output masking when inspection fails; lowering the buffer limit is not a privacy control. Lines that don't start with `data:` aren't checked as JSON.
+
+Oceans sends `X-Accel-Buffering: no` on model event streams. Proxies can ignore it. Verify live delivery at the client.
 
 Once a live response has started, a later error cannot change its HTTP status. Check the recorded outcome and audit completeness, not just the initial `200`.
 

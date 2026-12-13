@@ -9,6 +9,7 @@ const base: GuardrailPolicy = {
   mode: 'audit',
   packs: ['core.shell'],
   managed_checks: [],
+  stream_release: 'live_audited',
   stream_buffer_bytes: 4_194_304,
   stream_buffer_timeout_ms: 1_000,
   secret_redaction: { enabled: true, tiers: ['credentials'], disabled_rules: [] },

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use gateway_core::{
     GuardrailDecisionEventRecord, GuardrailDecisionQuery, GuardrailDecisionRepository,
 };
-use gateway_guardrails::{ManagedCheckConfig, ManagedCheckKind, PolicyOverride};
+use gateway_guardrails::{ManagedCheckConfig, ManagedCheckKind, PolicyMode, PolicyOverride};
 use serde_json::json;
 
 use super::{
@@ -24,7 +24,7 @@ fn managed_check(phase: GuardPhase) -> ManagedCheckConfig {
 }
 
 fn audit_for(state: &AppState, context: &InferenceGuardContext) -> StreamAudit {
-    let StreamGuard::Audit(audit) = stream_guard(state, context) else {
+    let StreamGuard::Audit(audit) = stream_guard(state, context).unwrap() else {
         panic!("expected observational stream guard");
     };
     *audit
@@ -54,11 +54,17 @@ async fn disabled_policy_has_no_output_guard_even_with_managed_output_checks() {
         .managed_checks
         .insert("output".into(), managed_check(GuardPhase::ModelResponse));
     let mut context = stream_guard_context(1 << 20);
-    assert!(matches!(stream_guard(&state, &context), StreamGuard::Live));
+    assert!(matches!(
+        stream_guard(&state, &context).unwrap(),
+        StreamGuard::Live
+    ));
 
     Arc::make_mut(&mut state.guardrail_config).default.enabled = true;
     context.enabled = false;
-    assert!(matches!(stream_guard(&state, &context), StreamGuard::Live));
+    assert!(matches!(
+        stream_guard(&state, &context).unwrap(),
+        StreamGuard::Live
+    ));
 }
 
 #[tokio::test]
@@ -76,7 +82,7 @@ async fn audit_prompt_protection_and_inactive_output_checks_remain_live() {
         .managed_checks
         .insert("output".into(), managed_check(GuardPhase::ModelResponse));
     assert!(matches!(
-        stream_guard(&state, &context),
+        stream_guard(&state, &context).unwrap(),
         StreamGuard::Audit(_)
     ));
 }
@@ -93,8 +99,8 @@ async fn effective_output_checks_and_deny_mode_stay_buffered() {
             .insert("output".into(), managed_check(phase));
         config.model_routes.clear();
         assert!(matches!(
-            stream_guard(&state, &context),
-            StreamGuard::Buffered
+            stream_guard(&state, &context).unwrap(),
+            StreamGuard::Buffered(_)
         ));
 
         Arc::make_mut(&mut state.guardrail_config)
@@ -107,14 +113,14 @@ async fn effective_output_checks_and_deny_mode_stay_buffered() {
                 },
             );
         assert!(matches!(
-            stream_guard(&state, &context),
+            stream_guard(&state, &context).unwrap(),
             StreamGuard::Audit(_)
         ));
     }
     Arc::make_mut(&mut state.guardrail_config).default.mode = PolicyMode::Deny;
     assert!(matches!(
-        stream_guard(&state, &context),
-        StreamGuard::Buffered
+        stream_guard(&state, &context).unwrap(),
+        StreamGuard::Buffered(_)
     ));
     Arc::make_mut(&mut state.guardrail_config)
         .model_routes
@@ -125,7 +131,10 @@ async fn effective_output_checks_and_deny_mode_stay_buffered() {
                 ..Default::default()
             },
         );
-    assert!(matches!(stream_guard(&state, &context), StreamGuard::Live));
+    assert!(matches!(
+        stream_guard(&state, &context).unwrap(),
+        StreamGuard::Live
+    ));
 }
 
 #[tokio::test]
@@ -322,5 +331,47 @@ async fn malformed_completed_audit_is_persisted_before_finish_returns() {
         assert_eq!(rows[0].action, "audit");
         assert_eq!(rows[0].reason_code, "stream.unparseable");
         assert_eq!(rows[0].content_hash, uninspected_content_hash(&[payload]));
+    }
+}
+
+#[tokio::test]
+async fn busy_enforcement_capacity_rejects_before_release_and_never_bypasses_policy() {
+    static SLOTS: Semaphore = Semaphore::const_new(1);
+    let (_directory, mut state) = stream_state(PolicyMode::Deny).await;
+    let context = stream_guard_context(1 << 20);
+    let held = reserve_guard(&state, &context, &SLOTS).unwrap();
+    let Err(error) = reserve_guard(&state, &context, &SLOTS) else {
+        panic!("must not bypass output checks")
+    };
+    assert_eq!(error.http_status_code(), 503);
+    assert_eq!(error.error_code(), "stream_buffer_busy");
+    Arc::make_mut(&mut state.guardrail_config).default.mode = PolicyMode::Audit;
+    assert!(matches!(
+        reserve_guard(&state, &context, &SLOTS),
+        Ok(StreamGuard::Audit(_))
+    ));
+    drop(held);
+    Arc::make_mut(&mut state.guardrail_config).default.mode = PolicyMode::Deny;
+    assert!(matches!(
+        reserve_guard(&state, &context, &SLOTS),
+        Ok(StreamGuard::Buffered(_))
+    ));
+}
+
+#[tokio::test]
+async fn audit_slot_is_free_while_persistence_is_still_blocked() {
+    static SLOTS: Semaphore = Semaphore::const_new(1);
+    let (_dir, state) = stream_state(PolicyMode::Audit).await;
+    for complete in [false, true] {
+        let mut audit = StreamAudit::new(&state, &stream_guard_context(4096), &SLOTS);
+        audit.observe(b"data: bad-json\n\n");
+        let (entered, waiting) = tokio::sync::oneshot::channel();
+        let (resume, blocked) = tokio::sync::oneshot::channel();
+        audit.persistence_gate = Some((entered, blocked));
+        let task = tokio::spawn(audit.finish(complete));
+        waiting.await.unwrap();
+        assert!(SLOTS.try_acquire().is_ok());
+        resume.send(()).unwrap();
+        task.await.unwrap();
     }
 }

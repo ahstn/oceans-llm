@@ -217,7 +217,23 @@ fn interim_usage_is_not_an_invoice_until_all_chat_choices_finish() {
 }
 
 #[test]
-fn truncated_messages_mask_partial_output_even_after_projection() {
+fn indexed_and_positional_choices_must_each_finish_before_final_usage() {
+    let mut collector = StreamResponseCollector::metering();
+    collector.observe_chunk(b"data: {\"choices\":[{\"index\":1,\"delta\":{\"content\":\"A\"}},{\"delta\":{\"content\":\"B\"}}]}\n\n");
+    collector.observe_chunk(b"data: {\"choices\":[{\"index\":1,\"finish_reason\":\"stop\"}]}\n\n");
+    let trailer =
+        b"data: {\"choices\":[],\"usage\":{\"prompt_tokens\":30,\"completion_tokens\":3}}\n\n";
+    collector.observe_chunk(trailer);
+    assert!(!collector.has_final_usage());
+    assert!(!collector.saw_terminal_event());
+    collector.observe_chunk(b"data: {\"choices\":[{\"index\":1,\"finish_reason\":\"stop\"},{\"finish_reason\":\"stop\"}]}\n\n");
+    collector.observe_chunk(trailer);
+    assert!(collector.has_final_usage());
+    assert!(collector.saw_terminal_event());
+}
+
+#[test]
+fn length_limited_messages_keep_text_without_a_scanner_even_after_projection() {
     for projected in [false, true] {
         let mut collector = StreamResponseCollector::default();
         collector.observe_chunk(b"data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"text\":\"partial-key\"}}\n\n");
@@ -230,10 +246,13 @@ fn truncated_messages_mask_partial_output_even_after_projection() {
         }
         collector.observe_chunk(b"data: {\"type\":\"message_stop\"}\n\n");
         collector.finish();
-        assert!(collector.analysis_payload().is_none());
+        assert_eq!(
+            collector.analysis_payload().unwrap()["events"][0]["delta"]["text"],
+            "partial-key"
+        );
         let (stored, truncated) = collector.into_payload(None);
-        assert!(truncated);
-        assert!(!stored.to_string().contains("partial-key"));
+        assert!(!truncated);
+        assert_eq!(stored["events"][0]["delta"]["text"], "partial-key");
     }
 }
 
@@ -241,6 +260,8 @@ fn truncated_messages_mask_partial_output_even_after_projection() {
 fn summary_codes_do_not_copy_provider_credentials_or_messages() {
     for code in [
         format!("gwk_{}.{}", "a".repeat(32), "b".repeat(64)),
+        format!("oat_{}", "a".repeat(43)),
+        format!("ort_{}", "b".repeat(43)),
         "private text".into(),
         "x".repeat(65),
     ] {

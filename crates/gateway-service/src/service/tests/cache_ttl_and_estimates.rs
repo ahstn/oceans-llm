@@ -28,7 +28,7 @@ async fn recorded_usage(
     provider: ProviderConnection,
     pricing: Option<ModelPricingRecord>,
     provider_usage: Option<Value>,
-    usage_estimate: UsageEstimateInput,
+    evidence: super::UsageEvidence,
 ) -> UsageLedgerRecord {
     let repo = Arc::new(UsageAccountingRepo {
         provider: Some(provider),
@@ -44,7 +44,7 @@ async fn recorded_usage(
             "req_cache_ttl_and_estimates",
             provider_usage,
             gateway_core::ServiceTierOutcome::default(),
-            super::UsageEvidence::Final(usage_estimate),
+            evidence,
             OffsetDateTime::now_utc(),
         )
         .await
@@ -58,6 +58,15 @@ async fn recorded_catalog_usage(
     pricing: ModelPricingRecord,
     provider_usage: Value,
 ) -> UsageLedgerRecord {
+    let evidence = super::UsageEvidence::Final(UsageEstimateInput::default());
+    recorded_catalog_usage_with_evidence(pricing, provider_usage, evidence).await
+}
+
+async fn recorded_catalog_usage_with_evidence(
+    pricing: ModelPricingRecord,
+    provider_usage: Value,
+    evidence: super::UsageEvidence,
+) -> UsageLedgerRecord {
     let route = catalog_route();
     let provider = openai_provider(&route.provider_key);
     recorded_usage(
@@ -65,7 +74,7 @@ async fn recorded_catalog_usage(
         provider,
         Some(pricing),
         Some(provider_usage),
-        UsageEstimateInput::default(),
+        evidence,
     )
     .await
 }
@@ -77,7 +86,29 @@ async fn recorded_usage_without_counts(
 ) -> UsageLedgerRecord {
     let route = catalog_route();
     let provider = openai_provider(&route.provider_key);
-    recorded_usage(&route, provider, pricing, None, usage_estimate).await
+    let evidence = super::UsageEvidence::Final(usage_estimate);
+    recorded_usage(&route, provider, pricing, None, evidence).await
+}
+
+/// 1,000 input and 500 output tokens on a Vertex Anthropic route in `us-central1`, a
+/// location the catalog has no rates for.
+async fn recorded_regional_vertex_usage(evidence: super::UsageEvidence) -> UsageLedgerRecord {
+    let mut route = vertex_embedding_route(Uuid::new_v4());
+    route.upstream_model = "anthropic/claude-sonnet-4-6".to_string();
+    let provider = ProviderConnection {
+        provider_key: route.provider_key.clone(),
+        provider_type: "gcp_vertex".to_string(),
+        config: json!({"location": "us-central1"}),
+        secrets: None,
+    };
+    recorded_usage(
+        &route,
+        provider,
+        Some(pricing_record(None)),
+        Some(json!({"input_tokens": 1_000, "output_tokens": 500})),
+        evidence,
+    )
+    .await
 }
 
 /// 1,000 input tokens, 2,000 tokens written to the 1-hour cache and 100 output tokens.
@@ -106,6 +137,21 @@ async fn one_hour_cache_writes_without_a_rate_bill_at_twice_the_input_rate() {
     );
     // 1,000 input tokens at $3, 2,000 1-hour writes at $6 and 100 output tokens at $15
     // per million: $0.003 + $0.012 + $0.0015.
+    assert_eq!(event.computed_cost_usd, Money9::from_nanos(16_500_000));
+}
+
+#[tokio::test]
+async fn confirmed_one_hour_cache_writes_still_bill_at_twice_the_input_rate() {
+    let event = recorded_catalog_usage_with_evidence(
+        claude_pricing_record(),
+        one_hour_write_usage(),
+        super::UsageEvidence::Confirmed,
+    )
+    .await;
+
+    // Twice the input rate is Anthropic's own 1-hour write rate, not an estimate.
+    assert_eq!(event.pricing_status, UsagePricingStatus::Priced);
+    assert_eq!(event.unpriced_reason, None);
     assert_eq!(event.computed_cost_usd, Money9::from_nanos(16_500_000));
 }
 
@@ -216,10 +262,10 @@ async fn usage_with_only_a_total_is_estimated_from_the_sizes() {
         provider,
         Some(pricing_record(None)),
         Some(json!({"total_tokens": 1_500})),
-        UsageEstimateInput {
+        super::UsageEvidence::Final(UsageEstimateInput {
             request_body_bytes: Some(4_001),
             response_text_bytes: Some(2_001),
-        },
+        }),
     )
     .await;
 
@@ -251,22 +297,8 @@ async fn missing_usage_stays_unbilled_without_a_request_size_or_rates() {
 
 #[tokio::test]
 async fn regional_vertex_anthropic_usage_is_estimated_at_the_global_rates_plus_ten_percent() {
-    let mut route = vertex_embedding_route(Uuid::new_v4());
-    route.upstream_model = "anthropic/claude-sonnet-4-6".to_string();
-    let provider = ProviderConnection {
-        provider_key: route.provider_key.clone(),
-        provider_type: "gcp_vertex".to_string(),
-        config: json!({"location": "us-central1"}),
-        secrets: None,
-    };
-    let event = recorded_usage(
-        &route,
-        provider,
-        Some(pricing_record(None)),
-        Some(json!({"input_tokens": 1_000, "output_tokens": 500})),
-        UsageEstimateInput::default(),
-    )
-    .await;
+    let evidence = super::UsageEvidence::Final(UsageEstimateInput::default());
+    let event = recorded_regional_vertex_usage(evidence).await;
 
     assert_eq!(event.pricing_status, UsagePricingStatus::LegacyEstimated);
     assert_eq!(
@@ -283,4 +315,19 @@ async fn regional_vertex_anthropic_usage_is_estimated_at_the_global_rates_plus_t
     );
     // 1,000 input tokens at $1.10 and 500 output tokens at $2.20 per million.
     assert_eq!(event.computed_cost_usd, Money9::from_nanos(2_200_000));
+}
+
+#[tokio::test]
+async fn confirmed_regional_vertex_anthropic_usage_refuses_the_global_rates() {
+    let event = recorded_regional_vertex_usage(super::UsageEvidence::Confirmed).await;
+
+    assert_eq!(event.pricing_status, UsagePricingStatus::Unpriced);
+    assert_eq!(
+        event.unpriced_reason.as_deref(),
+        Some("unsupported_vertex_location:us-central1")
+    );
+    assert_eq!(event.pricing_row_id, None);
+    assert_eq!(event.input_cost_per_million_tokens, None);
+    assert_eq!(event.output_cost_per_million_tokens, None);
+    assert_eq!(event.computed_cost_usd, Money9::ZERO);
 }

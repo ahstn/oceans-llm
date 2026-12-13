@@ -122,7 +122,7 @@ pub(super) async fn v1_messages_inner(
 
     if core_request.stream {
         return stream_response(
-            &execution,
+            execution,
             &core_request,
             &context,
             requirements,
@@ -179,7 +179,7 @@ pub(super) async fn v1_messages_inner(
 }
 
 async fn stream_response(
-    execution: &InferenceExecution<'_>,
+    execution: InferenceExecution<'_>,
     core_request: &CoreChatRequest,
     context: &ProviderRequestContext,
     requirements: CoreRequestRequirements,
@@ -205,6 +205,7 @@ async fn stream_response(
         )
     });
     let attempt_started_at = gateway_service::offset_now();
+    let usage_signal = gateway_core::StreamUsageSignal::default();
     let response = match trace_provider_operation(provider_execution_span, async {
         if native_messages {
             execution
@@ -214,7 +215,7 @@ async fn stream_response(
         } else {
             execution
                 .provider
-                .chat_completions_stream(core_request, context)
+                .metered_chat_stream(core_request, context, usage_signal.clone())
                 .await
                 .map(|body| gateway_core::NativeMessagesResponse {
                     body,
@@ -255,6 +256,7 @@ async fn stream_response(
             response.body,
             attempt_started_at,
             stream_trace,
+            (!native_messages).then_some(usage_signal),
             "failed to build anthropic messages streaming response",
             format,
         )

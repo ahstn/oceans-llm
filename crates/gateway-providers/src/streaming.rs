@@ -800,7 +800,7 @@ mod tests {
         assert_eq!(usage_chunk["usage"]["total_tokens"], 3);
         let final_chunk: Value = serde_json::from_str(events[1]).expect("final chunk");
         assert_eq!(final_chunk["choices"][0]["finish_reason"], "stop");
-        assert_eq!(final_chunk["usage"], Value::Null);
+        assert_eq!(final_chunk.get("usage"), Some(&Value::Null));
         assert_eq!(events[2], "[DONE]");
     }
 

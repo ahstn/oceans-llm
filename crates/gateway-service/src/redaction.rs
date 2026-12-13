@@ -294,6 +294,10 @@ impl RequestLogPayloadPolicy {
         self
     }
 
+    pub(crate) fn has_secret_redactor(&self) -> bool {
+        self.secret_redactor.is_some()
+    }
+
     #[must_use]
     pub fn metadata_value(&self) -> Value {
         let mut metadata = json!({

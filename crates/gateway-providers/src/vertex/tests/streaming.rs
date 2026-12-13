@@ -4,7 +4,8 @@ use super::*;
 async fn google_stream_classifies_body_timeout() {
     let error = crate::http::tests::timed_out_body_error().await;
     let upstream = futures_util::stream::once(async move { Err(error) });
-    let chunks = normalize_google_stream(upstream, "test".into(), 1, "test".into())
+    let usage = StreamUsageSignal::default();
+    let chunks = normalize_google_stream(upstream, "test".into(), 1, "test".into(), usage)
         .collect::<Vec<_>>()
         .await;
     let output = chunks
@@ -17,22 +18,47 @@ async fn google_stream_classifies_body_timeout() {
 
 /// Runs the Google stream normalizer over raw upstream byte chunks and renders the output.
 async fn render_google_stream(chunks: Vec<Bytes>) -> String {
-    let upstream = stream::iter(chunks.into_iter().map(Ok::<Bytes, reqwest::Error>));
-    normalize_google_stream(upstream, "chatcmpl-test".to_string(), 1, "fast".to_string())
-        .collect::<Vec<_>>()
-        .await
-        .into_iter()
-        .map(|item| String::from_utf8(item.expect("chunk").to_vec()).expect("utf8"))
-        .collect()
+    let upstream = chunks.into_iter().map(Ok).collect();
+    let chunks = metered_google_stream(upstream).await;
+    chunks.into_iter().map(|(chunk, _)| chunk).collect()
 }
 
 /// Encodes each upstream object as its own SSE frame and delivers one frame per chunk.
 async fn render_google_objects(objects: &[Value]) -> String {
-    let chunks = objects
+    render_google_stream(google_object_chunks(objects)).await
+}
+
+fn google_object_chunks(objects: &[Value]) -> Vec<Bytes> {
+    objects
         .iter()
         .map(|object| Bytes::from(google_sse_frames(std::slice::from_ref(object))))
-        .collect();
-    render_google_stream(chunks).await
+        .collect()
+}
+
+/// Each rendered chunk, with whether usage was confirmed by the time a consumer received it.
+async fn metered_google_stream(
+    upstream: Vec<Result<Bytes, reqwest::Error>>,
+) -> Vec<(String, bool)> {
+    let usage = StreamUsageSignal::default();
+    let mut normalized = normalize_google_stream(
+        stream::iter(upstream),
+        "chatcmpl-test".to_string(),
+        1,
+        "fast".to_string(),
+        usage.clone(),
+    );
+    let mut chunks = Vec::new();
+    while let Some(chunk) = normalized.next().await {
+        let chunk = chunk.expect("chunk");
+        let chunk = std::str::from_utf8(&chunk).expect("utf8").to_string();
+        chunks.push((chunk, usage.is_confirmed()));
+    }
+    chunks
+}
+
+async fn metered_google_objects(objects: &[Value]) -> Vec<(String, bool)> {
+    let upstream = google_object_chunks(objects).into_iter().map(Ok).collect();
+    metered_google_stream(upstream).await
 }
 
 fn deltas(events: &[Value]) -> Vec<&Value> {
@@ -676,6 +702,99 @@ async fn google_stream_inline_error_conserves_usage_from_error_envelope() {
     assert_eq!(events[0]["usage"]["total_tokens"], 9);
     assert!(events[0].get("error").is_some());
     assert!(!rendered.contains("[DONE]"));
+}
+
+/// Asserts usage was confirmed only as the final chunk, a failure with the count, arrived.
+fn confirmed_failure(chunks: &[(String, bool)]) -> Value {
+    let (last, earlier) = chunks.split_last().expect("chunks");
+    assert!(
+        earlier.iter().all(|(_, confirmed)| !confirmed),
+        "{chunks:?}"
+    );
+    assert!(last.1, "{chunks:?}");
+    let failure = openai_stream_events(&last.0).pop().expect("failure frame");
+    assert!(failure["error"].is_object(), "{chunks:?}");
+    failure
+}
+
+#[tokio::test]
+async fn google_stream_confirms_failed_candidate_usage_as_the_failure_arrives() {
+    let counts = json!({
+        "promptTokenCount": 4, "candidatesTokenCount": 2,
+        "thoughtsTokenCount": 3, "totalTokenCount": 9
+    });
+    let failed = |reason: &str, usage: &Value| json!({ "candidates": [{ "finishReason": reason }], "usageMetadata": usage });
+    for objects in [
+        // The frame that ended the candidate carries its final count.
+        vec![
+            text_object("partial"),
+            failed("MALFORMED_FUNCTION_CALL", &counts),
+        ],
+        vec![
+            text_object("partial"),
+            failed("UNEXPECTED_TOOL_CALL", &counts),
+        ],
+        // The count follows the ended candidate and a tier-only report.
+        vec![
+            text_object("partial"),
+            failed("OTHER", &json!({ "trafficType": "ON_DEMAND" })),
+            json!({ "usageMetadata": counts }),
+        ],
+    ] {
+        let failure = confirmed_failure(&metered_google_objects(&objects).await);
+        assert_eq!(failure["error"]["code"], "google_stream_error");
+        assert_eq!(failure["usage"]["completion_tokens"], 5);
+        assert_eq!(failure["usage"]["total_tokens"], 9);
+    }
+}
+
+#[tokio::test]
+async fn google_stream_never_confirms_running_aborted_or_interrupted_usage() {
+    let running = json!({ "usageMetadata": {
+        "promptTokenCount": 4, "candidatesTokenCount": 2, "totalTokenCount": 6
+    } });
+    let failing = json!({
+        "candidates": [{ "finishReason": "MALFORMED_FUNCTION_CALL" }],
+        "usageMetadata": { "promptTokenCount": 4, "candidatesTokenCount": 3, "totalTokenCount": 7 }
+    });
+    let abort = json!({
+        "error": { "code": 500, "status": "INTERNAL", "message": "aborted" },
+        "usageMetadata": { "promptTokenCount": 4, "candidatesTokenCount": 3, "totalTokenCount": 7 }
+    });
+    let tier_only = json!({
+        "candidates": [{ "finishReason": "OTHER" }],
+        "usageMetadata": { "trafficType": "ON_DEMAND" }
+    });
+    let mut streams = Vec::new();
+    for objects in [
+        // The body closed before the candidate ended.
+        vec![text_object("partial"), running.clone()],
+        // The only count predates the frame that ended the candidate.
+        vec![running.clone(), finish_object("OTHER")],
+        vec![running, tier_only],
+        // The provider aborted the generation, before or after the candidate ended.
+        vec![text_object("partial"), abort.clone()],
+        vec![failing.clone(), abort],
+    ] {
+        streams.push(metered_google_objects(&objects).await);
+    }
+    // A body cut short can still owe a later count.
+    let failed = Bytes::from(google_sse_frames(std::slice::from_ref(&failing)));
+    let timeout = crate::http::tests::timed_out_body_error().await;
+    let interrupted = vec![Ok(failed.clone()), Err(timeout)];
+    streams.push(metered_google_stream(interrupted).await);
+    let truncated = vec![
+        Ok(failed),
+        Ok(Bytes::from_static(b"data: {\"usageMetadata\"")),
+    ];
+    streams.push(metered_google_stream(truncated).await);
+    for chunks in streams {
+        assert!(chunks.iter().all(|(_, confirmed)| !confirmed), "{chunks:?}");
+        let (last, _) = chunks.last().expect("failure chunk");
+        let failure = openai_stream_events(last).pop().expect("failure frame");
+        assert!(failure["error"].is_object(), "{chunks:?}");
+        assert!(failure["usage"]["completion_tokens"].is_i64(), "{chunks:?}");
+    }
 }
 
 #[tokio::test]

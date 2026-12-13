@@ -33,6 +33,7 @@ const base = {
   stream_buffer_bytes: 4_194_304,
   stream_buffer_timeout_ms: 1_000,
   secret_redaction: { enabled: true, tiers: ['credentials'], disabled_rules: [] },
+  stream_release: 'live_audited' as const,
   scope: 'global',
   overridden_fields: [] as string[],
 }
@@ -40,7 +41,13 @@ const base = {
 const policies = {
   default: base,
   model_routes: {
-    fast: { ...base, mode: 'deny', scope: 'model_route:fast', overridden_fields: ['mode'] },
+    fast: {
+      ...base,
+      mode: 'deny',
+      stream_release: 'buffered' as const,
+      scope: 'model_route:fast',
+      overridden_fields: ['mode'],
+    },
     slow: { ...base, scope: 'model_route:slow' },
   },
   mcp_servers: {},
@@ -82,9 +89,38 @@ describe('GuardrailSettingsPage', () => {
       'href',
       '/observability/guardrails',
     )
-    expect(screen.queryByText('Global default')).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Scope' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^save/i })).not.toBeInTheDocument()
     expect(screen.getByText(/Merge this into the existing/)).toBeInTheDocument()
+  })
+
+  it('shows when each model scope releases streamed output, leaving MCP servers out', () => {
+    routeMock.useLoaderData.mockReturnValue({
+      policies: {
+        ...policies,
+        mcp_servers: {
+          notion: { ...base, scope: 'mcp_server:notion', stream_release: null },
+        },
+      },
+    })
+    renderPage()
+
+    const table = screen.getByRole('table', { name: 'Streamed output by scope' })
+    const rows = within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole('cell')
+          .slice(0, 2)
+          .map((cell) => cell.textContent),
+      )
+    expect(rows).toEqual([
+      ['Global defaultModel routes without an override', 'Live, audited after'],
+      ['fast', 'Held until checked'],
+      ['slow', 'Live, audited after'],
+    ])
+    expect(within(table).queryByText('notion')).not.toBeInTheDocument()
   })
 
   it('lets inherited override fields follow the default while keeping explicit ones', async () => {

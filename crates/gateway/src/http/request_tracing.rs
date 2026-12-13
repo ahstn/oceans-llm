@@ -252,9 +252,7 @@ impl StreamTrace {
                 tracing::info!("provider stream received usage");
             });
         }
-        if observation.has_terminal_event {
-            self.terminal_event_seen = true;
-        }
+        self.terminal_event_seen = observation.has_terminal_event;
     }
 
     pub fn finish(&mut self, termination_reason: &'static str, error_type: Option<&'static str>) {

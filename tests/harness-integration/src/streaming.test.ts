@@ -25,13 +25,21 @@ interface ProtocolCase {
   providerProtocol: StreamProtocol;
   publicProtocol: StreamProtocol;
   native: boolean;
+  includeUsage?: boolean;
 }
 
+const CHAT: ProtocolCase = { name: "Chat", path: "/v1/chat/completions", providerProtocol: "chat", publicProtocol: "chat", native: false };
 const PROTOCOLS: ProtocolCase[] = [
-  { name: "Chat", path: "/v1/chat/completions", providerProtocol: "chat", publicProtocol: "chat", native: false },
+  { ...CHAT, includeUsage: true },
   { name: "Responses", path: "/v1/responses", providerProtocol: "responses", publicProtocol: "responses", native: false },
   { name: "native Messages", path: "/v1/messages", providerProtocol: "messages", publicProtocol: "messages", native: true },
   { name: "translated Messages", path: "/v1/messages", providerProtocol: "chat", publicProtocol: "messages", native: false },
+];
+
+const LIVE_CASES: ProtocolCase[] = [
+  ...PROTOCOLS,
+  { ...CHAT, name: "Chat, include_usage absent" },
+  { ...CHAT, name: "Chat, include_usage false", includeUsage: false },
 ];
 
 // External deployments cannot expose this test-only latch. They are not streaming proof.
@@ -40,7 +48,7 @@ describe.skipIf(!canary)("streaming (managed gateway, local provider)", () => {
 
   for (const mode of ["audit", "disabled"] as const) {
     for (const fragmented of [false, true]) {
-      test.each(PROTOCOLS)(`$name ${mode}, ${fragmented ? "fragmented" : "coalesced"}: text arrives before terminal and late usage survives`, async (protocol) => {
+      test.each(LIVE_CASES)(`$name ${mode}, ${fragmented ? "fragmented" : "coalesced"}: text arrives before terminal and late usage survives`, async (protocol) => {
         const model = modelFor(protocol, mode);
         await withStream(streamPlan(protocol.providerProtocol, FIRST, LAST, "success", fragmented), async (latch) => {
           const response = await infer(protocol, model, latch);
@@ -53,6 +61,9 @@ describe.skipIf(!canary)("streaming (managed gateway, local provider)", () => {
           const tail = await collect(events);
           expect(prefix.text + tail.text).toBe(FIRST + LAST);
           expectUsage([...prefix.events, ...tail.events]);
+          if (protocol.publicProtocol === "chat") {
+            expect(tail.events.filter(({ data }) => data?.usage).map(({ data }) => data?.choices)).toEqual([[]]);
+          }
           const log = await admin.waitForSuccessfulModelLog(latch.id, model);
           expect(log).toMatchObject({ prompt_tokens: STREAM_USAGE.input, completion_tokens: STREAM_USAGE.output, error_code: null });
           const captures = await fetchCanaryCaptures(runtime.guardrailCanary!.capturesUrl, latch.id);
@@ -275,7 +286,9 @@ function infer(protocol: ProtocolCase, model: string, latch: Latch, extra = ""):
     ? { input: [{ role: "user", content: text }], max_output_tokens: 128, tools: [{ type: "function", name: "bash", parameters }] }
     : protocol.publicProtocol === "messages"
       ? { messages: [{ role: "user", content: text }], max_tokens: 128, tools: [{ name: "bash", description: "Canary shell tool, never executed", input_schema: parameters }] }
-      : { messages: [{ role: "user", content: text }], max_tokens: 128, stream_options: { include_usage: true }, tools: [{ type: "function", function: { name: "bash", parameters } }] };
+      : { messages: [{ role: "user", content: text }], max_tokens: 128,
+          stream_options: protocol.includeUsage === undefined ? undefined : { include_usage: protocol.includeUsage },
+          tools: [{ type: "function", function: { name: "bash", parameters } }] };
   return fetch(`${runtime.baseUrl}${protocol.path}`, {
     method: "POST", signal: latch.signal,
     headers: { authorization: `Bearer ${runtime.apiKey}`, "content-type": "application/json", "anthropic-version": "2023-06-01", "x-oceans-tags": `harness_run=${latch.id}` },
@@ -292,6 +305,7 @@ interface ParsedEvent {
 async function* readSse(response: Response): AsyncGenerator<ParsedEvent> {
   if (!response.body) throw new Error("Gateway returned no stream body");
   expect(response.headers.get("content-type")).toContain("text/event-stream");
+  expect(response.headers.get("x-accel-buffering")).toBe("no");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let pending = "";

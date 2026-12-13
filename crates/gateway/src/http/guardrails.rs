@@ -11,8 +11,8 @@ use gateway_core::{
 };
 use gateway_guardrails::{
     DecisionAction, DecisionId, EffectivePolicy, EvaluationInput, EvaluationPayload,
-    FailureDisposition, GuardPhase, ManagedCheckKind, PackRegistry, PolicyOverride, PolicyResolver,
-    PolicyTarget,
+    FailureDisposition, GuardPhase, GuardrailConfig, ManagedCheckKind, PackRegistry,
+    PolicyOverride, PolicyResolver, PolicyTarget, StreamRelease,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -172,11 +172,38 @@ pub struct EffectiveGuardrailPolicyView {
     pub stream_buffer_bytes: usize,
     pub stream_buffer_timeout_ms: u64,
     pub secret_redaction: SecretRedactionView,
+    /// When streamed model output reaches the client under this policy. Set for
+    /// the default, which every model route without an override uses, and for
+    /// model-route overrides; null for MCP servers, which do not stream output.
+    pub stream_release: Option<StreamReleaseView>,
     pub scope: String,
     /// Settings this scope's override sets itself, named as in `gateway.yaml`
     /// (`mode`, `secret_redaction.enabled`). Empty for the default policy; the
     /// rest are inherited from it, even where the values happen to match.
     pub overridden_fields: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StreamReleaseView {
+    /// Guardrails are off, so chunks pass through uninspected.
+    Live,
+    /// Chunks pass through as they arrive; checks on a bounded copy after
+    /// delivery can record matches but cannot stop or change the output.
+    LiveAudited,
+    /// Chunks are held until output checks finish, because deny mode or a
+    /// managed output check can block or rewrite them.
+    Buffered,
+}
+
+impl From<StreamRelease> for StreamReleaseView {
+    fn from(release: StreamRelease) -> Self {
+        match release {
+            StreamRelease::Live => Self::Live,
+            StreamRelease::LiveAudited => Self::LiveAudited,
+            StreamRelease::Buffered => Self::Buffered,
+        }
+    }
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -257,37 +284,41 @@ pub async fn get_guardrail_policies(
     headers: HeaderMap,
 ) -> Result<Json<Envelope<GuardrailPoliciesView>>, AppError> {
     require_platform_admin(&state, &headers).await?;
-    let resolver = PolicyResolver::new(&state.guardrail_config);
-    let model_routes = state
-        .guardrail_config
+    Ok(Json(envelope(policies_view(&state.guardrail_config))))
+}
+
+fn policies_view(config: &GuardrailConfig) -> GuardrailPoliciesView {
+    let resolver = PolicyResolver::new(config);
+    let model_policy_view = |target, policy_override| {
+        let policy = resolver.resolve(target);
+        let release = policy.stream_release(&config.managed_checks);
+        policy_view(policy, policy_override, Some(release.into()))
+    };
+    let model_routes = config
         .model_routes
-        .keys()
-        .map(|route| {
+        .iter()
+        .map(|(route, policy_override)| {
             (
                 route.clone(),
-                policy_view(
-                    resolver.resolve(PolicyTarget::ModelRoute(route)),
-                    Some(&state.guardrail_config.model_routes[route]),
-                ),
+                model_policy_view(PolicyTarget::ModelRoute(route), Some(policy_override)),
             )
         })
         .collect();
-    let mcp_servers = state
-        .guardrail_config
+    let mcp_servers = config
         .mcp_servers
-        .keys()
-        .map(|server| {
+        .iter()
+        .map(|(server, policy_override)| {
             (
                 server.clone(),
                 policy_view(
                     resolver.resolve(PolicyTarget::McpServer(server)),
-                    Some(&state.guardrail_config.mcp_servers[server]),
+                    Some(policy_override),
+                    None,
                 ),
             )
         })
         .collect();
-    let managed_checks = state
-        .guardrail_config
+    let managed_checks = config
         .managed_checks
         .iter()
         .map(|(name, check)| {
@@ -339,13 +370,13 @@ pub async fn get_guardrail_policies(
             version: pack.version.to_string(),
         })
         .collect();
-    Ok(Json(envelope(GuardrailPoliciesView {
-        default: policy_view(resolver.resolve(PolicyTarget::Global), None),
+    GuardrailPoliciesView {
+        default: model_policy_view(PolicyTarget::Global, None),
         model_routes,
         mcp_servers,
         managed_checks,
         built_in_packs,
-    })))
+    }
 }
 
 #[utoipa::path(
@@ -389,9 +420,11 @@ pub async fn list_guardrail_decisions(
 fn policy_view(
     policy: EffectivePolicy,
     policy_override: Option<&PolicyOverride>,
+    stream_release: Option<StreamReleaseView>,
 ) -> EffectiveGuardrailPolicyView {
     EffectiveGuardrailPolicyView {
         overridden_fields: policy_override.map(overridden_fields).unwrap_or_default(),
+        stream_release,
         enabled: policy.enabled,
         mode: match policy.mode {
             gateway_guardrails::PolicyMode::Audit => "audit",
@@ -530,7 +563,80 @@ fn failure_disposition_name(disposition: FailureDisposition) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use gateway_guardrails::{PolicyOverride, SecretRedactionOverride};
+    use std::collections::{BTreeMap, BTreeSet};
+
+    use gateway_guardrails::{
+        FailureDisposition, GuardPhase, GuardrailConfig, ManagedCheckConfig, ManagedCheckKind,
+        PolicyConfig, PolicyMode, PolicyOverride, SecretRedactionOverride,
+    };
+
+    use super::StreamReleaseView;
+
+    #[test]
+    fn policies_report_when_each_model_scope_releases_streamed_output() {
+        let response_check = ManagedCheckConfig {
+            kind: ManagedCheckKind::AmazonBedrock,
+            phases: BTreeSet::from([GuardPhase::ModelResponse]),
+            timeout_ms: 100,
+            failure_disposition: FailureDisposition::FailOpen,
+            max_content_bytes: 100,
+            bedrock: None,
+            model_armor: None,
+        };
+        let config = GuardrailConfig {
+            default: PolicyConfig {
+                enabled: true,
+                ..PolicyConfig::default()
+            },
+            managed_checks: BTreeMap::from([("armor".into(), response_check)]),
+            model_routes: BTreeMap::from([
+                (
+                    "checked".into(),
+                    PolicyOverride {
+                        managed_checks: Some(vec!["armor".into()]),
+                        ..PolicyOverride::default()
+                    },
+                ),
+                (
+                    "strict".into(),
+                    PolicyOverride {
+                        mode: Some(PolicyMode::Deny),
+                        ..PolicyOverride::default()
+                    },
+                ),
+                (
+                    "off".into(),
+                    PolicyOverride {
+                        enabled: Some(false),
+                        ..PolicyOverride::default()
+                    },
+                ),
+            ]),
+            mcp_servers: BTreeMap::from([(
+                "notion".into(),
+                PolicyOverride {
+                    mode: Some(PolicyMode::Deny),
+                    ..PolicyOverride::default()
+                },
+            )]),
+        };
+
+        let view = super::policies_view(&config);
+
+        assert_eq!(
+            view.default.stream_release,
+            Some(StreamReleaseView::LiveAudited)
+        );
+        let release = |route: &str| view.model_routes[route].stream_release;
+        assert_eq!(release("checked"), Some(StreamReleaseView::Buffered));
+        assert_eq!(release("strict"), Some(StreamReleaseView::Buffered));
+        assert_eq!(release("off"), Some(StreamReleaseView::Live));
+        assert_eq!(view.mcp_servers["notion"].stream_release, None);
+        assert_eq!(
+            serde_json::to_value(&view.default).unwrap()["stream_release"],
+            "live_audited"
+        );
+    }
 
     #[test]
     fn overridden_fields_name_only_what_the_override_sets() {

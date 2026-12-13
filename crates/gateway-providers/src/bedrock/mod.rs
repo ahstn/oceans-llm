@@ -12,7 +12,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
 use gateway_core::{
     AwsBedrockApiStyle, AwsBedrockRouteCompatibility, CoreChatRequest, CoreEmbeddingsRequest,
     CoreResponsesRequest, ModelRoute, ProviderCapabilities, ProviderClient, ProviderError,
-    ProviderRequestContext, ProviderStream, ServiceTier, ServiceTierApi,
+    ProviderRequestContext, ProviderStream, ServiceTier, ServiceTierApi, StreamUsageSignal,
     core_chat_request_to_openai, core_responses_request_to_openai,
 };
 use serde::{Deserialize, Serialize};
@@ -890,6 +890,16 @@ impl ProviderClient for BedrockProvider {
         request: &CoreChatRequest,
         context: &ProviderRequestContext,
     ) -> Result<ProviderStream, ProviderError> {
+        self.metered_chat_stream(request, context, StreamUsageSignal::default())
+            .await
+    }
+
+    async fn metered_chat_stream(
+        &self,
+        request: &CoreChatRequest,
+        context: &ProviderRequestContext,
+        usage: StreamUsageSignal,
+    ) -> Result<ProviderStream, ProviderError> {
         let api_style = self.api_style(context)?;
         let request = self.build_chat_stream_request(request, context).await?;
         let response = self.execute_stream_request(request).await?;
@@ -898,6 +908,7 @@ impl ProviderClient for BedrockProvider {
             AwsBedrockApiStyle::RuntimeConverse => Ok(normalize_bedrock_converse_stream(
                 response.bytes_stream(),
                 context.clone(),
+                usage,
             )),
             AwsBedrockApiStyle::RuntimeOpenaiChat | AwsBedrockApiStyle::MantleOpenaiChat => {
                 Ok(normalize_openai_compat_stream(response.bytes_stream()))

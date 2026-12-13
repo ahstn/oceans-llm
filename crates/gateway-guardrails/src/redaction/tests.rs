@@ -55,6 +55,11 @@ fn redact(text: &str, config: &SecretRedactionConfig) -> String {
 fn redacts_provider_tokens_with_rule_placeholders() {
     let cases = [
         ("oceans-api-key", oceans_key()),
+        (
+            "oceans-oauth-token",
+            format!("oat_-_{}A", random(ALNUM, 40, 82)),
+        ),
+        ("oceans-oauth-token", format!("ort_{}", "A".repeat(43))),
         ("anthropic-api-key", anthropic_key()),
         (
             "openai-api-key",
@@ -374,6 +379,7 @@ fn leaves_placeholders_and_ordinary_text_alone() {
         "postgres://app:${DB_PASSWORD}@db/app",
         "The quick brown fox jumps over the lazy dog.",
         "sk-ant-api03-short",
+        "oat_public_example ort_example",
     ] {
         assert_eq!(redact(text, &default_config()), text);
     }
@@ -384,6 +390,11 @@ fn tiers_and_disabled_rules_select_rules() {
     for (rule_id, key) in [
         ("anthropic-api-key", anthropic_key()),
         ("oceans-api-key", oceans_key()),
+        (
+            "oceans-oauth-token",
+            format!("oat_-_{}A", random(ALNUM, 40, 82)),
+        ),
+        ("oceans-oauth-token", format!("ort_{}", "A".repeat(43))),
     ] {
         assert_eq!(redact(&key, &config(&[SecretTier::Credentials])), key);
 

@@ -116,6 +116,16 @@ pub(super) const RULES: &[Rule] = &[
             0.0,
         )
     },
+    // MCP OAuth access and refresh tokens: 32 bytes of unpadded base64url.
+    Rule {
+        reject_placeholders: false,
+        ..provider(
+            "oceans-oauth-token",
+            &["oat_", "ort_"],
+            bounded!(r"(o[ar]t_[A-Za-z0-9_-]{43})\b"),
+            0.0,
+        )
+    },
     // AI and inference providers.
     provider(
         "openai-api-key",

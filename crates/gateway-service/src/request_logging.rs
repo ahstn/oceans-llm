@@ -605,7 +605,7 @@ where
         let usage = usage_summary_from_value(collector.usage());
         let invoked_tools = collector.invoked_tool_counts();
         let served_service_tier = collector.served_service_tier();
-        let stream_capture_incomplete = collector.capture_incomplete() || failure.is_some();
+        let capture_incomplete = collector.capture_incomplete() || failure.is_some();
         let (response_json, response_payload_truncated) =
             if self.payload_policy.should_capture_payloads() && !collector.payload_suppressed() {
                 let (response_json, response_payload_truncated) =
@@ -636,7 +636,8 @@ where
         };
         // Delivery failure does not erase independently observed provider usage.
         summary.usage = usage;
-        summary.stream_capture_incomplete = stream_capture_incomplete;
+        // The final size check can still replace a complete capture with an omission marker.
+        summary.stream_capture_incomplete = capture_incomplete || response_payload_truncated;
         self.persist_chat_log(
             api_key,
             context,

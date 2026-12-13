@@ -30,6 +30,7 @@ pub(super) struct InferenceExecution<'a> {
     pub provider: Arc<dyn ProviderClient>,
     pub expected_provider_credential_id: Option<uuid::Uuid>,
     pub guard_context: InferenceGuardContext,
+    guard: StreamGuard,
     routing_receipt: Option<RoutingReceipt>,
     icon_metadata: RequestLogIconMetadata,
     #[cfg(test)]
@@ -160,7 +161,29 @@ impl<'a> InferenceRequest<'a> {
             return Err(AppError(GatewayError::ServerShutdown));
         }
 
+        let guard = if self.stream {
+            match stream_guard(self.state, &guard_context) {
+                Ok(guard) => guard,
+                Err(error) => {
+                    record_guarded_pre_provider_failure(
+                        self.state,
+                        self.auth,
+                        &self.request_log_context,
+                        &route,
+                        icon_metadata,
+                        self.request_started_at,
+                        &labels,
+                        &error,
+                    )
+                    .await;
+                    return Err(AppError(error));
+                }
+            }
+        } else {
+            StreamGuard::Live
+        };
         Ok(InferenceExecution {
+            guard,
             request: self,
             route,
             provider,
@@ -336,10 +359,11 @@ impl InferenceExecution<'_> {
     }
 
     pub async fn stream_response(
-        &self,
+        self,
         stream: ProviderStream,
         attempt_started_at: OffsetDateTime,
         stream_trace: StreamTrace,
+        usage_signal: Option<gateway_core::StreamUsageSignal>,
         error_context: &str,
         format: InferenceResponseFormat,
     ) -> Result<Response, AppError> {
@@ -355,16 +379,16 @@ impl InferenceExecution<'_> {
         let route = &self.route;
         let guard_context = &self.guard_context;
         let icon_metadata = &self.icon_metadata;
-        let guard = stream_guard(state, guard_context);
-        let buffered = matches!(guard, StreamGuard::Buffered);
+        let (audit, buffer_slot) = match self.guard {
+            StreamGuard::Audit(audit) => (Some(audit), None),
+            StreamGuard::Buffered(slot) => (None, Some(slot)),
+            StreamGuard::Live => (None, None),
+        };
+        let buffered = buffer_slot.is_some();
         Span::current().record(
             "gateway.stream.release",
             if buffered { "buffered" } else { "live" },
         );
-        let audit = match guard {
-            StreamGuard::Audit(audit) => Some(audit),
-            StreamGuard::Live | StreamGuard::Buffered => None,
-        };
         let requires_message_stop = matches!(format, InferenceResponseFormat::NativeMessages(_));
         // Own the outcome before a blocking guard can await or the handler can
         // be dropped. Only approved bytes enter the public transcript.
@@ -385,7 +409,7 @@ impl InferenceExecution<'_> {
                 icon_metadata: icon_metadata.clone(),
                 started_at: request_started_at,
                 attempt_started_at,
-                saw_terminal_event: false,
+                usage_signal,
                 requires_message_stop,
                 audit,
                 collector: state.service.new_stream_response_collector(),
@@ -396,9 +420,10 @@ impl InferenceExecution<'_> {
             },
             state.shutdown.clone(),
         );
+        body.buffer_slot = buffer_slot;
         let mut upstream_headers = None;
         if buffered || !matches!(format, InferenceResponseFormat::OpenAi) {
-            let mut stream = body.before_projection();
+            let mut stream = body.before_projection().map_err(AppError)?;
             if buffered {
                 stream = match guard_stream(state, guard_context, stream).await {
                     Ok(checked) => checked,
@@ -429,6 +454,7 @@ impl InferenceExecution<'_> {
             .status(axum::http::StatusCode::OK)
             .header(CONTENT_TYPE, "text/event-stream; charset=utf-8")
             .header(CACHE_CONTROL, "no-cache")
+            .header("x-accel-buffering", "no")
             .body(Body::from_stream(body_stream))
             .map_err(|error| {
                 AppError(GatewayError::Internal(format!("{error_context}: {error}")))

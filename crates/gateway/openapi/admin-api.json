@@ -15184,6 +15184,17 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          },
+          "stream_release": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StreamReleaseView",
+                "description": "When streamed model output reaches the client under this policy. Set for\nthe default, which every model route without an override uses, and for\nmodel-route overrides; null for MCP servers, which do not stream output."
+              }
+            ]
           }
         }
       },
@@ -23363,6 +23374,14 @@
             "format": "int64"
           }
         }
+      },
+      "StreamReleaseView": {
+        "type": "string",
+        "enum": [
+          "live",
+          "live_audited",
+          "buffered"
+        ]
       },
       "TransferMcpServerOwnershipRequest": {
         "type": "object",

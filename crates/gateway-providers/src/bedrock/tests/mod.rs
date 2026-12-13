@@ -5,7 +5,7 @@ use futures_util::StreamExt;
 use gateway_core::{
     AwsBedrockApiStyle, AwsBedrockRouteCompatibility, CoreChatMessage, CoreChatRequest,
     CoreResponsesRequest, ProviderClient, ProviderError, ProviderRequestContext,
-    RouteCompatibility,
+    RouteCompatibility, StreamUsageSignal,
 };
 use serde_json::{Map, Value, json};
 use serial_test::serial;
@@ -211,14 +211,25 @@ fn eventstream_frame_with_headers(encoded_headers: &[u8], payload: &[u8]) -> Vec
 }
 
 async fn collect_bedrock_stream(frames: Vec<Vec<u8>>) -> String {
+    let chunks = metered_bedrock_stream(frames).await;
+    chunks.into_iter().map(|(chunk, _)| chunk).collect()
+}
+
+/// Each rendered chunk, with whether usage was confirmed by the time a consumer received it.
+async fn metered_bedrock_stream(frames: Vec<Vec<u8>>) -> Vec<(String, bool)> {
+    let usage = StreamUsageSignal::default();
     let chunks = frames.into_iter().map(|frame| Ok(Bytes::from(frame)));
-    let mut stream =
-        normalize_bedrock_converse_stream(futures_util::stream::iter(chunks), context("nova"));
-    let mut transcript = String::new();
+    let mut stream = normalize_bedrock_converse_stream(
+        futures_util::stream::iter(chunks),
+        context("nova"),
+        usage.clone(),
+    );
+    let mut transcript = Vec::new();
 
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.expect("stream chunk");
-        transcript.push_str(std::str::from_utf8(&chunk).expect("utf8"));
+        let chunk = std::str::from_utf8(&chunk).expect("utf8").to_string();
+        transcript.push((chunk, usage.is_confirmed()));
     }
 
     transcript

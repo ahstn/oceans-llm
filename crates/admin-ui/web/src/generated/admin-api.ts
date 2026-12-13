@@ -4169,6 +4169,7 @@ export interface components {
             stream_buffer_bytes: number;
             /** Format: int64 */
             stream_buffer_timeout_ms: number;
+            stream_release?: null | components["schemas"]["StreamReleaseView"];
         };
         /** @enum {string} */
         EffectiveMetadataSourceKindView: "configured_override" | "catalog" | "mixed";
@@ -6324,6 +6325,8 @@ export interface components {
             /** Format: int64 */
             usage_missing_request_count: number;
         };
+        /** @enum {string} */
+        StreamReleaseView: "live" | "live_audited" | "buffered";
         /** @description A platform admin's ownership transfer. */
         TransferMcpServerOwnershipRequest: {
             /** @description Omitted keeps the current contact; an empty string clears it. */

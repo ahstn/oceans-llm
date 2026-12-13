@@ -5,7 +5,7 @@ use futures_util::{StreamExt, stream};
 use gateway_core::{GatewayError, ProviderStream};
 use gateway_guardrails::{
     DecisionAction, DecisionRecord, EvaluationInput, EvaluationPayload, GuardPhase,
-    GuardrailEvaluation, PolicyMode, PolicyResolver, PolicyTarget, UninspectedContent,
+    GuardrailEvaluation, PolicyResolver, PolicyTarget, StreamRelease, UninspectedContent,
     is_shell_tool, redact_prompt_secrets, uninspected_content_decision,
 };
 use serde_json::{Map, Value};
@@ -205,39 +205,45 @@ fn invalidate_native_replay(response: &mut Value) -> bool {
 // at most 128 MiB of raw audit bytes can be retained across this process.
 static STREAM_AUDIT_SLOTS: Semaphore = Semaphore::const_new(32);
 
+static STREAM_BUFFER_SLOTS: Semaphore = Semaphore::const_new(32);
+
 pub(super) enum StreamGuard {
     Live,
     Audit(Box<StreamAudit>),
-    Buffered,
+    Buffered(SemaphorePermit<'static>),
 }
 
-/// The release contract depends on what the selected policy can do to output,
-/// not on whether prompt protection or built-in observational checks are enabled.
-pub(super) fn stream_guard(state: &AppState, context: &InferenceGuardContext) -> StreamGuard {
-    let policy = PolicyResolver::new(&state.guardrail_config)
-        .resolve(PolicyTarget::ModelRoute(&context.route_key));
-    if !context.enabled || !policy.enabled {
-        return StreamGuard::Live;
+/// Reserve enforcing capacity before dispatch. Never send an unchecked request
+/// upstream just because the process is busy.
+pub(super) fn stream_guard(
+    state: &AppState,
+    context: &InferenceGuardContext,
+) -> Result<StreamGuard, GatewayError> {
+    reserve_guard(state, context, &STREAM_BUFFER_SLOTS)
+}
+
+fn reserve_guard(
+    state: &AppState,
+    context: &InferenceGuardContext,
+    slots: &'static Semaphore,
+) -> Result<StreamGuard, GatewayError> {
+    if !context.enabled {
+        return Ok(StreamGuard::Live);
     }
-    if policy.mode == PolicyMode::Deny
-        || policy.managed_checks.iter().any(|name| {
-            state
-                .guardrail_config
-                .managed_checks
-                .get(name)
-                .is_some_and(|check| {
-                    check.phases.contains(&GuardPhase::ModelResponse)
-                        || check.phases.contains(&GuardPhase::GeneratedToolCall)
-                })
-        })
-    {
-        return StreamGuard::Buffered;
+    let config = &state.guardrail_config;
+    let policy = PolicyResolver::new(config).resolve(PolicyTarget::ModelRoute(&context.route_key));
+    match policy.stream_release(&config.managed_checks) {
+        StreamRelease::Live => Ok(StreamGuard::Live),
+        StreamRelease::Buffered => slots
+            .try_acquire()
+            .map(StreamGuard::Buffered)
+            .map_err(|_| GatewayError::StreamBufferBusy),
+        StreamRelease::LiveAudited => Ok(StreamGuard::Audit(Box::new(StreamAudit::new(
+            state,
+            context,
+            &STREAM_AUDIT_SLOTS,
+        )))),
     }
-    StreamGuard::Audit(Box::new(StreamAudit::new(
-        state,
-        context,
-        &STREAM_AUDIT_SLOTS,
-    )))
 }
 
 enum AuditCapture {
@@ -255,6 +261,11 @@ pub(super) struct StreamAudit {
     context: InferenceGuardContext,
     capture: AuditCapture,
     permit: Option<SemaphorePermit<'static>>,
+    #[cfg(test)]
+    pub(super) persistence_gate: Option<(
+        tokio::sync::oneshot::Sender<()>,
+        tokio::sync::oneshot::Receiver<()>,
+    )>,
 }
 
 impl StreamAudit {
@@ -270,6 +281,8 @@ impl StreamAudit {
             context: context.clone(),
             capture,
             permit,
+            #[cfg(test)]
+            persistence_gate: None,
         }
     }
 
@@ -294,57 +307,71 @@ impl StreamAudit {
         buffered.extend_from_slice(chunk);
     }
 
-    pub(super) async fn finish(self, complete: bool) {
-        let payload = match self.capture {
-            AuditCapture::Buffered(payload) if complete => payload,
-            capture => {
-                let (hash, overflowed, incomplete) = match capture {
-                    AuditCapture::Buffered(payload) => {
-                        (uninspected_content_hash(&[&payload]), false, true)
+    pub(super) fn schedule(self, complete: bool) {
+        let tasks = self.state.shutdown.tasks().clone();
+        tasks.spawn(self.finish(complete).in_current_span());
+    }
+
+    async fn finish(self, complete: bool) {
+        #[cfg(test)]
+        let gate = self.persistence_gate;
+        let Self {
+            state,
+            context,
+            capture,
+            permit,
+            ..
+        } = self;
+        let mut inspection = StreamInspection::new(&state, &context);
+        let outcome = match capture {
+            AuditCapture::Buffered(payload) if complete => {
+                let result = inspect_sse_payload(&mut inspection, &payload)
+                    .instrument(tracing::info_span!(
+                        "gateway.guardrails.stream",
+                        gateway.guardrails.buffered_bytes = payload.len(),
+                    ))
+                    .await;
+                match result {
+                    Ok(Some(_)) => "inspected",
+                    Ok(None) => "unparseable",
+                    Err(error) => {
+                        tracing::warn!(%error, "observational stream inspection failed");
+                        "failed"
                     }
-                    AuditCapture::Overflowed(hash) => (hash, true, !complete),
-                    AuditCapture::Unavailable => (uninspected_content_hash(&[]), false, true),
-                };
-                let policy = PolicyResolver::new(&self.state.guardrail_config)
-                    .resolve(PolicyTarget::ModelRoute(&self.context.route_key));
-                let mut decisions = Vec::with_capacity(2);
-                if overflowed {
-                    decisions.push(uninspected_content_decision(
-                        &policy,
-                        GuardPhase::ModelResponse,
-                        UninspectedContent::BufferExceeded,
-                        hash.clone(),
-                    ));
                 }
-                if incomplete {
-                    decisions.push(uninspected_content_decision(
-                        &policy,
-                        GuardPhase::ModelResponse,
-                        UninspectedContent::Incomplete,
-                        hash,
-                    ));
+            }
+            AuditCapture::Buffered(payload) => {
+                inspection.uninspected(
+                    UninspectedContent::Incomplete,
+                    uninspected_content_hash(&[&payload]),
+                );
+                "incomplete"
+            }
+            AuditCapture::Overflowed(hash) => {
+                if !complete {
+                    inspection.uninspected(UninspectedContent::Incomplete, hash.clone());
                 }
-                record_guardrail_decisions(
-                    &self.state,
-                    Some(&self.context.request_id),
-                    None,
-                    &decisions,
-                )
-                .await;
-                return;
+                inspection.uninspected(UninspectedContent::BufferExceeded, hash);
+                "overflow"
+            }
+            AuditCapture::Unavailable => {
+                inspection.uninspected(
+                    UninspectedContent::Incomplete,
+                    uninspected_content_hash(&[]),
+                );
+                "unavailable"
             }
         };
-        // Reuse reconstruction and per-call deduplication, but never render a
-        // second answer. Persistence is awaited by the tracked finalizer.
-        if let Err(error) = inspect_sse_payload(&self.state, &self.context, &payload)
-            .instrument(tracing::info_span!(
-                "gateway.guardrails.stream",
-                gateway.guardrails.buffered_bytes = payload.len(),
-            ))
-            .await
-        {
-            tracing::warn!(%error, "observational stream inspection failed");
+        // The raw copy and parsed frames are gone. A slow decision store must
+        // not occupy a capture slot, even on a malformed or cancelled stream.
+        drop(permit);
+        #[cfg(test)]
+        if let Some((entered, resume)) = gate {
+            let _ = entered.send(());
+            let _ = resume.await;
         }
+        state.metrics.record_stream_audit(outcome);
+        inspection.persist().await;
     }
 }
 
@@ -431,7 +458,10 @@ async fn guard_sse_payload(
     context: &InferenceGuardContext,
     payload: &[u8],
 ) -> Result<Vec<u8>, GatewayError> {
-    let Some(blocks) = inspect_sse_payload(state, context, payload).await? else {
+    let mut inspection = StreamInspection::new(state, context);
+    let result = inspect_sse_payload(&mut inspection, payload).await;
+    inspection.persist().await;
+    let Some(blocks) = result? else {
         return Ok(payload.to_vec());
     };
     let mut rendered = Vec::with_capacity(payload.len());
@@ -441,38 +471,91 @@ async fn guard_sse_payload(
     Ok(rendered)
 }
 
-async fn inspect_sse_payload<'a>(
-    state: &AppState,
-    context: &InferenceGuardContext,
-    payload: &'a [u8],
-) -> Result<Option<Vec<StreamBlock<'a>>>, GatewayError> {
-    let source = match std::str::from_utf8(payload) {
-        Ok(source) => source,
-        Err(_)
-            if release_uninspected_stream(
-                state,
-                context,
-                UninspectedContent::Unparseable,
-                &[payload],
-            )
-            .await =>
-        {
-            return Ok(None);
-        }
-        Err(error) => {
-            return Err(GatewayError::Internal(format!(
-                "provider stream was not UTF-8: {error}"
-            )));
-        }
-    };
-    let mut blocks = Vec::new();
-    let mut tool_fragments = BTreeMap::<String, ToolCallFragments>::new();
-    let mut text_locations = Vec::<(String, usize, String)>::new();
-    let mut snapshot_text_locations = Vec::<(String, usize, String)>::new();
-    let mut replay_locations_by_group = BTreeMap::<(String, String), Vec<(usize, String)>>::new();
+/// Group a stream's decisions under one persistence deadline. Evaluation never
+/// waits for the decision store; blocking checks still finish before release.
+struct StreamInspection<'a> {
+    state: &'a AppState,
+    context: &'a InferenceGuardContext,
+    policy: gateway_guardrails::EffectivePolicy,
+    decisions: Vec<DecisionRecord>,
+}
 
+struct CheckedOutput {
+    output: EvaluationPayload,
+    transformed: bool,
+}
+
+impl<'a> StreamInspection<'a> {
+    fn new(state: &'a AppState, context: &'a InferenceGuardContext) -> Self {
+        let policy = PolicyResolver::new(&state.guardrail_config)
+            .resolve(PolicyTarget::ModelRoute(&context.route_key));
+        Self {
+            state,
+            context,
+            policy,
+            decisions: Vec::new(),
+        }
+    }
+
+    fn uninspected(&mut self, reason: UninspectedContent, hash: String) -> bool {
+        let decision =
+            uninspected_content_decision(&self.policy, GuardPhase::ModelResponse, reason, hash);
+        let release = decision.action != DecisionAction::Deny;
+        self.decisions.push(decision);
+        release
+    }
+
+    async fn evaluate(
+        &mut self,
+        mut input: EvaluationInput,
+    ) -> Result<CheckedOutput, GatewayError> {
+        if let Some(prompt) = &self.context.associated_prompt {
+            input = input.with_associated_prompt(prompt);
+        }
+        let mut evaluation = self
+            .state
+            .guardrail_engine
+            .evaluate(&self.policy, &self.state.guardrail_config, input)
+            .await;
+        let allowed = ensure_allowed(&evaluation);
+        let transformed = evaluation
+            .decisions
+            .iter()
+            .any(|decision| decision.transformed);
+        self.decisions.append(&mut evaluation.decisions);
+        allowed?;
+        Ok(CheckedOutput {
+            output: evaluation.output,
+            transformed,
+        })
+    }
+
+    async fn persist(self) {
+        record_guardrail_decisions(
+            self.state,
+            Some(&self.context.request_id),
+            None,
+            &self.decisions,
+        )
+        .await;
+    }
+}
+
+type StreamLocations = BTreeMap<String, Vec<(usize, String)>>;
+
+#[derive(Default)]
+struct StreamParts<'a> {
+    blocks: Vec<StreamBlock<'a>>,
+    tools: BTreeMap<String, ToolCallFragments>,
+    text: StreamLocations,
+    snapshots: StreamLocations,
+    replays: BTreeMap<(String, String), Vec<(usize, String)>>,
+}
+
+fn parse_stream_parts<'a>(source: &'a str) -> Result<StreamParts<'a>, GatewayError> {
+    let mut parts = StreamParts::default();
     for raw in sse_frames(source) {
-        let event_index = blocks.len();
+        let event_index = parts.blocks.len();
         let payload = sse_lines(raw)
             .filter_map(|(line, _)| sse_data(line))
             .collect::<Vec<_>>()
@@ -480,21 +563,7 @@ async fn inspect_sse_payload<'a>(
         let value = if payload.trim().is_empty() || payload == "[DONE]" {
             None
         } else {
-            let value = match parse_guarded_sse_json(&payload) {
-                Ok(value) => value,
-                Err(_)
-                    if release_uninspected_stream(
-                        state,
-                        context,
-                        UninspectedContent::Unparseable,
-                        &[source.as_bytes()],
-                    )
-                    .await =>
-                {
-                    return Ok(None);
-                }
-                Err(error) => return Err(error),
-            };
+            let value = parse_guarded_sse_json(&payload)?;
             let mut pointers = Vec::new();
             collect_string_pointers(&value, "", MODEL_RESPONSE_TEXT_FIELDS, &mut pointers);
             if let Some(error) = value.get("error") {
@@ -517,136 +586,68 @@ async fn inspect_sse_payload<'a>(
             for pointer in pointers {
                 let group = stream_text_group(&value, &pointer);
                 if let Some(owner) = stream_replay_text_owner(&value, &pointer, event_index) {
-                    replay_locations_by_group
+                    parts
+                        .replays
                         .entry((group, owner))
                         .or_default()
                         .push((event_index, pointer));
                 } else if snapshot {
-                    snapshot_text_locations.push((group, event_index, pointer));
+                    parts
+                        .snapshots
+                        .entry(group)
+                        .or_default()
+                        .push((event_index, pointer));
                 } else {
-                    text_locations.push((group, event_index, pointer));
+                    parts
+                        .text
+                        .entry(group)
+                        .or_default()
+                        .push((event_index, pointer));
                 }
             }
-            collect_stream_tool_fragments(&value, "", event_index, &mut tool_fragments);
+            collect_stream_tool_fragments(&value, "", event_index, &mut parts.tools);
             Some(value)
         };
-        blocks.push(StreamBlock {
+        parts.blocks.push(StreamBlock {
             raw,
             value,
             transformed: false,
         });
     }
 
-    let owners = call_id_owners(&tool_fragments);
-    let mut evaluated_by_call = BTreeMap::<&str, EvaluatedToolArguments>::new();
-    for (key, fragments) in &tool_fragments {
-        let call = owners.get(key.as_str()).copied().unwrap_or(key);
-        let evaluated = evaluated_by_call.entry(call).or_default();
-        if !fragments.name.is_empty() && !fragments.arguments.is_empty() {
-            let replacement = guard_stream_tool_arguments(
-                state,
-                context,
-                evaluated,
-                &fragments.name,
-                fragments.shell_command_locations,
-                &fragments.arguments,
-            )
-            .await?;
-            if let Some(replacement) = &replacement {
-                replace_stream_arguments(
-                    &mut blocks,
-                    &fragments.argument_locations,
-                    replacement,
-                    fragments.shell_command_locations,
-                    true,
-                );
-            }
-        }
-        for terminal in &fragments.terminal_arguments {
-            let name = terminal.name.as_deref().unwrap_or(&fragments.name);
-            if name.is_empty() {
-                continue;
-            }
-            let replacement = guard_stream_tool_arguments(
-                state,
-                context,
-                evaluated,
-                name,
-                terminal.shell_command,
-                &terminal.arguments,
-            )
-            .await?;
-            if let Some(replacement) = replacement {
-                replace_stream_arguments(
-                    &mut blocks,
-                    std::slice::from_ref(&terminal.location),
-                    &replacement,
-                    terminal.shell_command,
-                    false,
-                );
-            }
-        }
-    }
+    Ok(parts)
+}
 
-    let mut text_locations_by_group = BTreeMap::<String, Vec<(usize, String)>>::new();
-    for (group, event_index, pointer) in text_locations {
-        text_locations_by_group
-            .entry(group)
-            .or_default()
-            .push((event_index, pointer));
-    }
-    let mut snapshot_locations_by_group = BTreeMap::<String, Vec<(usize, String)>>::new();
-    for (group, event_index, pointer) in snapshot_text_locations {
-        snapshot_locations_by_group
-            .entry(group)
-            .or_default()
-            .push((event_index, pointer));
-    }
-    let mut inspected_text_by_group = BTreeMap::<String, Vec<String>>::new();
-    for (group, locations) in text_locations_by_group {
-        let combined_text = stream_text_at_locations(&blocks, &locations);
-        if combined_text.is_empty() {
-            continue;
+async fn inspect_sse_payload<'a>(
+    inspection: &mut StreamInspection<'_>,
+    payload: &'a [u8],
+) -> Result<Option<Vec<StreamBlock<'a>>>, GatewayError> {
+    let parsed = std::str::from_utf8(payload)
+        .map_err(|error| GatewayError::Internal(format!("provider stream was not UTF-8: {error}")))
+        .and_then(parse_stream_parts);
+    let mut parts = match parsed {
+        Ok(parts) => parts,
+        Err(error) => {
+            return if inspection.uninspected(
+                UninspectedContent::Unparseable,
+                uninspected_content_hash(&[payload]),
+            ) {
+                Ok(None)
+            } else {
+                Err(error)
+            };
         }
-        let replacement = guard_stream_text(state, context, &combined_text).await?;
-        if let Some(transformed) = &replacement {
-            replace_stream_text(&mut blocks, &locations, transformed, true);
-        }
-        if let Some(snapshot_locations) = snapshot_locations_by_group.remove(&group) {
-            let snapshot_text = stream_text_at_locations(&blocks, &snapshot_locations);
-            if snapshot_text == combined_text {
-                if let Some(transformed) = &replacement {
-                    replace_stream_text(&mut blocks, &snapshot_locations, transformed, true);
-                }
-            } else if let Some(transformed) =
-                guard_stream_text(state, context, &snapshot_text).await?
-            {
-                replace_stream_text(&mut blocks, &snapshot_locations, &transformed, true);
-            }
-        }
-        inspected_text_by_group.insert(group, vec![combined_text]);
-    }
-    for locations in snapshot_locations_by_group.values() {
-        let snapshot_text = stream_text_at_locations(&blocks, locations);
-        if let Some(transformed) = guard_stream_text(state, context, &snapshot_text).await? {
-            replace_stream_text(&mut blocks, locations, &transformed, true);
-        }
-    }
-    for ((group, _), locations) in replay_locations_by_group {
-        let replay_text = stream_text_at_locations(&blocks, &locations);
-        // Public deltas own the visible answer. Replay events and complete snapshots
-        // are copies, not incremental output; inspect differing or unprojected text
-        // independently rather than silently trusting the metadata.
-        let inspected = inspected_text_by_group.entry(group).or_default();
-        if inspected.contains(&replay_text) {
-            continue;
-        }
-        if let Some(transformed) = guard_stream_text(state, context, &replay_text).await? {
-            replace_stream_text(&mut blocks, &locations, &transformed, true);
-        }
-        inspected.push(replay_text);
-    }
-
+    };
+    inspect_stream_tools(inspection, &mut parts.blocks, &parts.tools).await?;
+    inspect_stream_text(
+        inspection,
+        &mut parts.blocks,
+        parts.text,
+        parts.snapshots,
+        parts.replays,
+    )
+    .await?;
+    let mut blocks = parts.blocks;
     // A later complete snapshot can contain data transformed in an earlier delta.
     // Guarding buffers the whole stream, so invalidate replay state across every frame.
     if blocks.iter().any(|block| block.transformed) {
@@ -660,6 +661,116 @@ async fn inspect_sse_payload<'a>(
     Ok(Some(blocks))
 }
 
+async fn inspect_stream_tools(
+    inspection: &mut StreamInspection<'_>,
+    blocks: &mut [StreamBlock<'_>],
+    tool_fragments: &BTreeMap<String, ToolCallFragments>,
+) -> Result<(), GatewayError> {
+    let owners = call_id_owners(tool_fragments);
+    let mut evaluated_by_call = BTreeMap::<&str, EvaluatedToolArguments>::new();
+    for (key, fragments) in tool_fragments {
+        let call = owners.get(key.as_str()).copied().unwrap_or(key);
+        let evaluated = evaluated_by_call.entry(call).or_default();
+        if !fragments.name.is_empty() && !fragments.arguments.is_empty() {
+            let replacement = guard_stream_tool_arguments(
+                inspection,
+                evaluated,
+                &fragments.name,
+                fragments.shell_command_locations,
+                &fragments.arguments,
+            )
+            .await?;
+            if let Some(replacement) = &replacement {
+                replace_stream_arguments(
+                    blocks,
+                    &fragments.argument_locations,
+                    replacement,
+                    fragments.shell_command_locations,
+                    true,
+                );
+            }
+        }
+        for terminal in &fragments.terminal_arguments {
+            let name = terminal.name.as_deref().unwrap_or(&fragments.name);
+            if name.is_empty() {
+                continue;
+            }
+            let replacement = guard_stream_tool_arguments(
+                inspection,
+                evaluated,
+                name,
+                terminal.shell_command,
+                &terminal.arguments,
+            )
+            .await?;
+            if let Some(replacement) = replacement {
+                replace_stream_arguments(
+                    blocks,
+                    std::slice::from_ref(&terminal.location),
+                    &replacement,
+                    terminal.shell_command,
+                    false,
+                );
+            }
+        }
+    }
+
+    Ok(())
+}
+
+async fn inspect_stream_text(
+    inspection: &mut StreamInspection<'_>,
+    blocks: &mut [StreamBlock<'_>],
+    text_locations_by_group: StreamLocations,
+    mut snapshot_locations_by_group: StreamLocations,
+    replay_locations_by_group: BTreeMap<(String, String), Vec<(usize, String)>>,
+) -> Result<(), GatewayError> {
+    let mut inspected_text_by_group = BTreeMap::<String, Vec<String>>::new();
+    for (group, locations) in text_locations_by_group {
+        let combined_text = stream_text_at_locations(blocks, &locations);
+        if combined_text.is_empty() {
+            continue;
+        }
+        let replacement = guard_stream_text(inspection, &combined_text).await?;
+        if let Some(transformed) = &replacement {
+            replace_stream_text(blocks, &locations, transformed, true);
+        }
+        if let Some(snapshot_locations) = snapshot_locations_by_group.remove(&group) {
+            let snapshot_text = stream_text_at_locations(blocks, &snapshot_locations);
+            if snapshot_text == combined_text {
+                if let Some(transformed) = &replacement {
+                    replace_stream_text(blocks, &snapshot_locations, transformed, true);
+                }
+            } else if let Some(transformed) = guard_stream_text(inspection, &snapshot_text).await? {
+                replace_stream_text(blocks, &snapshot_locations, &transformed, true);
+            }
+        }
+        inspected_text_by_group.insert(group, vec![combined_text]);
+    }
+    for locations in snapshot_locations_by_group.values() {
+        let snapshot_text = stream_text_at_locations(blocks, locations);
+        if let Some(transformed) = guard_stream_text(inspection, &snapshot_text).await? {
+            replace_stream_text(blocks, locations, &transformed, true);
+        }
+    }
+    for ((group, _), locations) in replay_locations_by_group {
+        let replay_text = stream_text_at_locations(blocks, &locations);
+        // Public deltas own the visible answer. Replay events and complete snapshots
+        // are copies, not incremental output; inspect differing or unprojected text
+        // independently rather than silently trusting the metadata.
+        let inspected = inspected_text_by_group.entry(group).or_default();
+        if inspected.contains(&replay_text) {
+            continue;
+        }
+        if let Some(transformed) = guard_stream_text(inspection, &replay_text).await? {
+            replace_stream_text(blocks, &locations, &transformed, true);
+        }
+        inspected.push(replay_text);
+    }
+
+    Ok(())
+}
+
 /// Replacements already decided for one tool call, keyed by tool name, shell-command shape,
 /// and a digest of the canonical arguments. Providers repeat a call in its deltas and up to
 /// three terminal snapshots, and each call should cost one evaluation per distinct argument
@@ -667,8 +778,7 @@ async fn inspect_sse_payload<'a>(
 type EvaluatedToolArguments = BTreeMap<(String, bool, [u8; 32]), Option<String>>;
 
 async fn guard_stream_tool_arguments(
-    state: &AppState,
-    context: &InferenceGuardContext,
+    inspection: &mut StreamInspection<'_>,
     evaluated: &mut EvaluatedToolArguments,
     name: &str,
     shell_command_locations: bool,
@@ -685,15 +795,14 @@ async fn guard_stream_tool_arguments(
     }
     let arguments = parsed.unwrap_or_else(|_| Value::String(argument_text.to_string()));
     let replacement =
-        evaluate_stream_tool_arguments(state, context, name, shell_command_locations, arguments)
+        evaluate_stream_tool_arguments(inspection, name, shell_command_locations, arguments)
             .await?;
     evaluated.insert(key, replacement.clone());
     Ok(replacement)
 }
 
 async fn evaluate_stream_tool_arguments(
-    state: &AppState,
-    context: &InferenceGuardContext,
+    inspection: &mut StreamInspection<'_>,
     name: &str,
     shell_command_locations: bool,
     arguments: Value,
@@ -704,17 +813,9 @@ async fn evaluate_stream_tool_arguments(
             name: name.to_string(),
             arguments: arguments.clone(),
         });
-    let mut input = EvaluationInput::new(GuardPhase::GeneratedToolCall, payload);
-    if let Some(prompt) = &context.associated_prompt {
-        input = input.with_associated_prompt(prompt);
-    }
-    let evaluation = evaluate(state, &context.route_key, Some(&context.request_id), input).await;
-    ensure_allowed(&evaluation)?;
-    if !evaluation
-        .decisions
-        .iter()
-        .any(|decision| decision.transformed)
-    {
+    let input = EvaluationInput::new(GuardPhase::GeneratedToolCall, payload);
+    let evaluation = inspection.evaluate(input).await?;
+    if !evaluation.transformed {
         return Ok(None);
     }
     let Some(arguments) = transformed_tool_arguments(&evaluation.output, &arguments) else {
@@ -745,24 +846,19 @@ fn stream_text_at_locations(blocks: &[StreamBlock<'_>], locations: &[(usize, Str
 }
 
 async fn guard_stream_text(
-    state: &AppState,
-    context: &InferenceGuardContext,
+    inspection: &mut StreamInspection<'_>,
     text: &str,
 ) -> Result<Option<String>, GatewayError> {
     if text.is_empty() {
         return Ok(None);
     }
-    let mut input = EvaluationInput::new(
+    let input = EvaluationInput::new(
         GuardPhase::ModelResponse,
         EvaluationPayload::Text {
             text: text.to_string(),
         },
     );
-    if let Some(prompt) = &context.associated_prompt {
-        input = input.with_associated_prompt(prompt);
-    }
-    let evaluation = evaluate(state, &context.route_key, Some(&context.request_id), input).await;
-    ensure_allowed(&evaluation)?;
+    let evaluation = inspection.evaluate(input).await?;
     Ok(evaluation
         .output
         .text_content()

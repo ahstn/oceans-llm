@@ -221,6 +221,8 @@ For a streamed response, the gateway stores a bounded transcript of parsed publi
 
 `stream_max_events` (default 128) caps only the stored events. With text secret scanning enabled, capture must contain enough of each logical value to mask it safely. If cancellation, a parse failure or a capture limit leaves content unsafe to scan, the gateway omits that content rather than storing an unchecked prefix. A missing field or transcript is not an empty model response. When bodies are stored, hitting a cap or failing to parse the stream sets `response_payload_truncated=true`.
 
+With text scanning off, a normal token limit does not make a complete transcript unusable for session analysis. The gateway keeps text, reasoning and metadata. It still masks malformed tool arguments and arguments with sensitive fields. It drops replay and token copies that could reveal those values. With scanning on, the gateway omits opaque copies such as audio and log probabilities. It masks unfinished text because a token limit can cut a secret in two.
+
 Provider usage, completion and errors are observed separately, before public protocol translation. They remain available when the transcript is truncated, omitted or disabled. Usage counters inserted for client compatibility are not provider evidence. Neither the saved transcript nor its capture limits decide billing, stream success or session affinity.
 
 ## Retention and purge

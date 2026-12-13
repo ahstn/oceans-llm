@@ -31,6 +31,12 @@ pub struct StreamLogResultInput {
     pub attempts: Vec<RequestAttemptRecord>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum ChatChoice {
+    Index(u64),
+    Position(usize),
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct StreamResponseCollector {
     parser: SseEventParser,
@@ -41,7 +47,8 @@ pub struct StreamResponseCollector {
     complete: bool,
     incomplete: bool,
     chat_finished: bool,
-    open_choices: std::collections::BTreeSet<u64>,
+    open_choices: std::collections::BTreeSet<ChatChoice>,
+    provider_terminal: bool,
     final_usage: bool,
     usage: Option<Value>,
     response_id: Option<String>,
@@ -79,6 +86,7 @@ impl StreamResponseCollector {
     /// Replace projected facts with provider evidence, including absent usage.
     /// Public failures and the public transcript remain authoritative for delivery.
     pub fn use_provider_facts(&mut self, provider: Self) {
+        self.provider_terminal = provider.provider_terminal;
         self.usage = provider.usage;
         self.final_usage = provider.final_usage;
         self.incomplete |= provider.incomplete;
@@ -105,8 +113,15 @@ impl StreamResponseCollector {
             && (self.payload_suppressed
                 || self.truncated
                 || !self.complete
-                || self.incomplete
+                || (self.incomplete && self.payload_policy.has_secret_redactor())
                 || self.failure.is_some())
+    }
+
+    /// Provider completion is independent of capture and public projection. A Chat
+    /// finish is provisional: a later choice may still open before the trailer.
+    #[must_use]
+    pub fn saw_terminal_event(&self) -> bool {
+        self.provider_terminal
     }
 
     /// Output counts reported at a protocol's final usage boundary, not initial
@@ -124,7 +139,10 @@ impl StreamResponseCollector {
     }
 
     pub fn observe_chunk(&mut self, chunk: &[u8]) -> StreamChunkObservation {
-        let mut observation = StreamChunkObservation::default();
+        let mut observation = StreamChunkObservation {
+            has_terminal_event: self.provider_terminal,
+            ..Default::default()
+        };
         if self.finished {
             return observation;
         }
@@ -199,7 +217,11 @@ impl StreamResponseCollector {
                         Some("max_tokens" | "model_context_window_exceeded" | "refusal")
                     );
                 }
-                Some("response.incomplete" | "response.failed" | "error") => self.incomplete = true,
+                Some("response.incomplete") => {
+                    self.complete = true;
+                    self.incomplete = true;
+                }
+                Some("response.failed" | "error") => self.incomplete = true,
                 _ => {}
             }
             if let Some(choices) = parsed.get("choices").and_then(Value::as_array) {
@@ -228,6 +250,7 @@ impl StreamResponseCollector {
             self.events.push(parsed);
         }
 
+        self.provider_terminal = observation.has_terminal_event;
         observation
     }
 
@@ -247,7 +270,7 @@ impl StreamResponseCollector {
                 let index = choice
                     .get("index")
                     .and_then(Value::as_u64)
-                    .unwrap_or(position as u64);
+                    .map_or(ChatChoice::Position(position), ChatChoice::Index);
                 if choice
                     .get("finish_reason")
                     .and_then(Value::as_str)
@@ -585,7 +608,9 @@ fn stream_failure_from_value(value: &Value, event: Option<&str>) -> Option<Strea
             // short error identifiers, never arbitrary provider text or keys.
             .filter(|code| {
                 (1..=64).contains(&code.len())
-                    && !code.starts_with("gwk_")
+                    && !["gwk_", "oat_", "ort_"]
+                        .iter()
+                        .any(|prefix| code.starts_with(prefix))
                     && code.bytes().all(|byte| {
                         byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_'
                     })

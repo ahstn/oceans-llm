@@ -13,6 +13,7 @@ import { createProofRecorder, safeMessage } from "./proof.mjs";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const requireFromAdminUi = createRequire(path.join(repoRoot, "crates/admin-ui/web/package.json"));
 const { chromium } = requireFromAdminUi("playwright");
+const { expect } = requireFromAdminUi("playwright/test");
 
 const baseURL = requiredEnv("OCEANS_VERIFY_BASE_URL");
 const evidenceDir = requiredEnv("OCEANS_VERIFY_EVIDENCE_DIR");
@@ -391,8 +392,14 @@ async function createTemporaryKey(currentPage) {
     assert(catalog.models.some((entry) => entry.key === model), `gateway model ${model} is missing`);
   }
   temporaryKeyName = `Service tier ${requiredEnv("OCEANS_VERIFY_RUN_ID")} ${Date.now()}`;
-  await currentPage.getByRole("button", { name: "Create API key", exact: true }).click();
   const dialog = currentPage.getByRole("dialog", { name: "Create API key" });
+  // The SSR heading can precede hydration. Only repeat opening the form, never submission.
+  await expect(async () => {
+    if (!(await dialog.isVisible())) {
+      await currentPage.getByRole("button", { name: "Create API key", exact: true }).click();
+    }
+    await expect(dialog).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000, intervals: [250, 500, 1_000] });
   await dialog.getByLabel("Name", { exact: true }).fill(temporaryKeyName);
   await dialog.getByRole("combobox", { name: "Owner user" }).click();
   await currentPage.getByRole("option").filter({ hasText: owner.email }).click();

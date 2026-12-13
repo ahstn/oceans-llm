@@ -242,6 +242,47 @@ pub struct EffectivePolicy {
     pub scope: crate::EffectiveScope,
 }
 
+/// When a model route releases streamed output to the client.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StreamRelease {
+    /// The policy is off: chunks pass through and nothing inspects them.
+    Live,
+    /// Chunks pass through as they arrive. A bounded copy is checked after
+    /// delivery, so matches are recorded but cannot stop or change the output.
+    LiveAudited,
+    /// Chunks are held until output checks finish, because deny mode or a
+    /// managed output check can block or rewrite them.
+    Buffered,
+}
+
+impl EffectivePolicy {
+    /// The release contract depends on what the policy can do to output, not on
+    /// whether prompt protection or built-in observational checks are enabled.
+    /// `managed_checks` is the configuration's check registry; names it does not
+    /// define cannot act on output.
+    pub fn stream_release(
+        &self,
+        managed_checks: &BTreeMap<String, ManagedCheckConfig>,
+    ) -> StreamRelease {
+        if !self.enabled {
+            return StreamRelease::Live;
+        }
+        let checks_output = || {
+            self.managed_checks.iter().any(|name| {
+                managed_checks.get(name).is_some_and(|check| {
+                    check.phases.contains(&GuardPhase::ModelResponse)
+                        || check.phases.contains(&GuardPhase::GeneratedToolCall)
+                })
+            })
+        };
+        if self.mode == PolicyMode::Deny || checks_output() {
+            StreamRelease::Buffered
+        } else {
+            StreamRelease::LiveAudited
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PolicyTarget<'a> {
     Global,
@@ -783,6 +824,80 @@ mod tests {
             config.validate(&BTreeSet::new(), &BTreeSet::new()),
             Err(GuardrailConfigError::UnknownModelRoute("missing".into()))
         );
+    }
+
+    #[test]
+    fn stream_release_holds_output_only_when_a_check_can_act_on_it() {
+        let check = |phases: &[GuardPhase]| ManagedCheckConfig {
+            kind: ManagedCheckKind::AmazonBedrock,
+            phases: phases.iter().copied().collect(),
+            timeout_ms: 100,
+            failure_disposition: FailureDisposition::FailOpen,
+            max_content_bytes: 100,
+            bedrock: None,
+            model_armor: None,
+        };
+        let registry = BTreeMap::from([
+            ("prompt".into(), check(&[GuardPhase::Prompt])),
+            ("response".into(), check(&[GuardPhase::ModelResponse])),
+            ("tools".into(), check(&[GuardPhase::GeneratedToolCall])),
+        ]);
+        let route = |enabled, mode, checks: &[&str]| PolicyOverride {
+            enabled: Some(enabled),
+            mode: Some(mode),
+            managed_checks: Some(checks.iter().map(|name| name.to_string()).collect()),
+            ..PolicyOverride::default()
+        };
+        let config = GuardrailConfig {
+            default: PolicyConfig {
+                enabled: true,
+                packs: vec![pack("core.shell")],
+                secret_redaction: SecretRedactionConfig {
+                    enabled: true,
+                    ..SecretRedactionConfig::default()
+                },
+                ..PolicyConfig::default()
+            },
+            managed_checks: registry.clone(),
+            model_routes: BTreeMap::from([
+                ("off".into(), route(false, PolicyMode::Deny, &["response"])),
+                ("prompt".into(), route(true, PolicyMode::Audit, &["prompt"])),
+                ("deny".into(), route(true, PolicyMode::Deny, &[])),
+                (
+                    "response".into(),
+                    route(true, PolicyMode::Audit, &["response"]),
+                ),
+                (
+                    "tools".into(),
+                    route(true, PolicyMode::Audit, &["prompt", "tools"]),
+                ),
+            ]),
+            ..GuardrailConfig::default()
+        };
+        let resolver = PolicyResolver::new(&config);
+        let release = |target| resolver.resolve(target).stream_release(&registry);
+
+        // Packs and prompt redaction only observe output, so the default streams live.
+        assert_eq!(release(PolicyTarget::Global), StreamRelease::LiveAudited);
+        assert_eq!(
+            release(PolicyTarget::ModelRoute("inherits")),
+            StreamRelease::LiveAudited
+        );
+        assert_eq!(
+            release(PolicyTarget::ModelRoute("off")),
+            StreamRelease::Live
+        );
+        assert_eq!(
+            release(PolicyTarget::ModelRoute("prompt")),
+            StreamRelease::LiveAudited
+        );
+        for route in ["deny", "response", "tools"] {
+            assert_eq!(
+                release(PolicyTarget::ModelRoute(route)),
+                StreamRelease::Buffered,
+                "{route}"
+            );
+        }
     }
 
     #[test]

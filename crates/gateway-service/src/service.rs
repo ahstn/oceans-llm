@@ -45,7 +45,8 @@ mod tier_pricing;
 use reported_usage_cost::{apply_provider_reported_cost, provider_reported_cost};
 pub(crate) use tier_pricing::fallback_cache_write_1h_rate;
 use tier_pricing::{
-    apply_configured_pricing, apply_exact_pricing, apply_regional_vertex_estimate, mark_estimated,
+    RateEstimates, apply_configured_pricing, apply_exact_pricing, apply_regional_vertex_estimate,
+    mark_estimated,
 };
 
 const AGENT_ANALYSIS_MAX_IN_FLIGHT_INGESTIONS: usize = 64;
@@ -1262,9 +1263,12 @@ where
             apply_provider_reported_cost(record, cost_usd);
             return Ok(());
         }
-        let exact_only = matches!(evidence, UsageEvidence::Confirmed);
+        let estimates = match evidence {
+            UsageEvidence::Final(_) | UsageEvidence::Partial => RateEstimates::Allowed,
+            UsageEvidence::Confirmed => RateEstimates::Refused,
+        };
         if matches!(evidence, UsageEvidence::Partial)
-            || (exact_only
+            || (estimates == RateEstimates::Refused
                 && (usage_summary.prompt_tokens.is_none()
                     || usage_summary.completion_tokens.is_none()))
         {
@@ -1289,16 +1293,12 @@ where
         self.price_tokens(
             record,
             &usage_summary.cache_usage,
+            estimates,
             model,
             route,
             occurred_at,
         )
-        .await?;
-        if exact_only && record.pricing_status == UsagePricingStatus::LegacyEstimated {
-            record.pricing_status = UsagePricingStatus::Unpriced;
-            record.computed_cost_usd = Money9::ZERO;
-        }
-        Ok(())
+        .await
     }
 
     /// Prices a request the provider reported no token counts for from its sizes, as an
@@ -1320,8 +1320,15 @@ where
         estimated.completion_tokens = Some(completion_tokens);
         estimated.total_tokens = prompt_tokens.checked_add(completion_tokens);
         let cache_usage = CacheUsageNormalization::Unavailable;
-        self.price_tokens(&mut estimated, &cache_usage, model, route, occurred_at)
-            .await?;
+        self.price_tokens(
+            &mut estimated,
+            &cache_usage,
+            RateEstimates::Allowed,
+            model,
+            route,
+            occurred_at,
+        )
+        .await?;
         if estimated.pricing_status.counts_toward_spend() {
             mark_estimated(&mut estimated, "estimated_usage_missing");
             *record = estimated;
@@ -1330,10 +1337,12 @@ where
     }
 
     /// Prices `record`'s token counts at the route's rates: its override, else the catalog's.
+    /// Refused `estimates` leave a request those rates price only by estimate unpriced.
     async fn price_tokens(
         &self,
         record: &mut UsageLedgerRecord,
         cache_usage: &CacheUsageNormalization,
+        estimates: RateEstimates,
         model: &GatewayModel,
         route: &ModelRoute,
         occurred_at: OffsetDateTime,
@@ -1343,17 +1352,24 @@ where
             .await?;
         let reason = match resolution {
             PricingResolution::Exact { pricing } => {
-                return apply_exact_pricing(record, &pricing, cache_usage);
+                return apply_exact_pricing(record, &pricing, cache_usage, estimates);
             }
             PricingResolution::ConfiguredOverride { pricing } => {
                 let route_tier = route.service_tier.unwrap_or(ServiceTier::Default);
-                return apply_configured_pricing(record, &pricing, route_tier, cache_usage);
+                return apply_configured_pricing(
+                    record,
+                    &pricing,
+                    route_tier,
+                    cache_usage,
+                    estimates,
+                );
             }
             PricingResolution::Unpriced { reason } => reason,
         };
         // The catalog prices Vertex Anthropic only at the global endpoint; a regional
         // route bills at its global rates plus the regional premium, as an estimate.
-        if let PricingUnpricedReason::UnsupportedVertexLocation(location) = &reason
+        if estimates == RateEstimates::Allowed
+            && let PricingUnpricedReason::UnsupportedVertexLocation(location) = &reason
             && let Some(provider) = &provider
             && let Some(global) = self
                 .pricing_catalog
@@ -3737,6 +3753,12 @@ mod tests {
         let cancelled = repo.events.lock().unwrap().pop().unwrap();
         assert_eq!(cancelled.computed_cost_usd, Money9::ZERO);
         assert_eq!(cancelled.cache_write_tokens, Some(500));
+        // Confirmed usage never stands the input-derived write rate in for a missing one.
+        assert_eq!(
+            cancelled.unpriced_reason.as_deref(),
+            Some("missing_cache_write_rate")
+        );
+        assert_eq!(cancelled.cache_write_cost_per_million_tokens, None);
         let recorded = service
             .record_chat_usage(
                 &auth,

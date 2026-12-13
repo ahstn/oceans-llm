@@ -213,7 +213,7 @@ pub use protocol::translate::{
 pub use provider::{
     ChatRequestProtocol, NativeMessagesResponse, ProviderCapabilities, ProviderClient,
     ProviderError, ProviderRegistry, ProviderRequestContext, ProviderStream,
-    ProviderUserTokenResolver,
+    ProviderUserTokenResolver, StreamUsageSignal,
 };
 pub use rate_limits::{
     MAX_ENABLED_RATE_LIMIT_POLICIES_PER_OPERATION, MAX_RATE_LIMIT_POLICY_NAME_LEN,

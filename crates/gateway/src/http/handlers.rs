@@ -25,6 +25,8 @@ mod routing;
 #[cfg(test)]
 mod routing_tests;
 mod service_tier;
+mod stream_lifecycle;
+use stream_lifecycle::*;
 #[cfg(test)]
 mod service_tier_tests;
 
@@ -50,7 +52,7 @@ use axum::{
     },
     response::{IntoResponse, Response},
 };
-use futures_util::{StreamExt, stream as futures_stream};
+use futures_util::StreamExt;
 use gateway_core::{
     AnthropicMessagesRequest, AuthenticatedApiKey, ChatCompletionsRequest, CoreChatRequest,
     CoreRequestRequirements, GatewayError, McpToolProjection, ProviderClient, ProviderError,
@@ -359,9 +361,10 @@ pub async fn v1_chat_completions(
             )
         });
         let attempt_started_at = gateway_service::offset_now();
+        let usage_signal = gateway_core::StreamUsageSignal::default();
         let stream = match trace_provider_operation(
             provider_execution_span,
-            provider.chat_completions_stream(&core_request, &context),
+            provider.metered_chat_stream(&core_request, &context, usage_signal.clone()),
         )
         .await
         {
@@ -398,6 +401,7 @@ pub async fn v1_chat_completions(
                 stream,
                 attempt_started_at,
                 stream_trace,
+                Some(usage_signal),
                 "failed to build streaming response",
                 inference::InferenceResponseFormat::OpenAi,
             )
@@ -591,6 +595,7 @@ pub async fn v1_responses(
                 stream,
                 attempt_started_at,
                 stream_trace,
+                None,
                 "failed to build responses streaming response",
                 inference::InferenceResponseFormat::OpenAi,
             )
@@ -820,192 +825,6 @@ fn build_provider_context(
     }
 }
 
-struct LoggingBodyStreamState {
-    upstream: Option<ProviderStream>,
-    // Only this owner can take the finalizer. A projecting adapter borrows it
-    // synchronously when it pulls its input, never across an await.
-    finalization: Arc<std::sync::Mutex<Option<StreamFinalization>>>,
-    public: Option<gateway_service::StreamResponseCollector>,
-    delivery: crate::http::request_tracing::StreamDelivery,
-    /// Ends the stream at the shutdown cutoff and tracks finalization, so the
-    /// gateway waits for usage and logging before it exits.
-    shutdown: crate::shutdown::Shutdown,
-}
-
-/// Moved exactly once into an owned task before the first finalization await.
-/// The task never owns or drains the upstream HTTP stream.
-struct StreamFinalization {
-    service: std::sync::Arc<AppGatewayService>,
-    metrics: std::sync::Arc<crate::observability::GatewayMetrics>,
-    auth: AuthenticatedApiKey,
-    /// The team the request's rate-limit check counted.
-    rate_limit_team: RateLimitMemberTeam,
-    request_log_context: gateway_service::RequestLogContext,
-    requested_model_key: String,
-    resolved_model_key: String,
-    execution_model: gateway_core::GatewayModel,
-    route: gateway_core::ModelRoute,
-    routing_receipt: Option<RoutingReceipt>,
-    provider_key: String,
-    icon_metadata: RequestLogIconMetadata,
-    started_at: Instant,
-    attempt_started_at: OffsetDateTime,
-    saw_terminal_event: bool,
-    requires_message_stop: bool,
-    audit: Option<Box<StreamAudit>>,
-    collector: gateway_service::StreamResponseCollector,
-    stream_trace: StreamTrace,
-    /// Parent of the finalize span. The body can be dropped outside the request span.
-    request_span: Span,
-    #[cfg(test)]
-    test_gate: Option<StreamFinalizationTestGate>,
-}
-
-#[cfg(test)]
-struct StreamFinalizationTestGate {
-    after_accounting: bool,
-    entered: tokio::sync::oneshot::Sender<()>,
-    resume: tokio::sync::oneshot::Receiver<()>,
-}
-
-#[cfg(test)]
-async fn pause_stream_finalization(
-    gate: &mut Option<StreamFinalizationTestGate>,
-    after_accounting: bool,
-) {
-    if gate
-        .as_ref()
-        .is_some_and(|gate| gate.after_accounting == after_accounting)
-    {
-        let gate = gate.take().expect("matching finalization checkpoint");
-        let _ = gate.entered.send(());
-        let _ = gate.resume.await;
-    }
-}
-
-impl StreamFinalization {
-    fn observe(
-        &mut self,
-        bytes: &[u8],
-    ) -> gateway_service::request_logging::StreamChunkObservation {
-        if let Some(audit) = &mut self.audit {
-            audit.observe(bytes);
-        }
-        let observation = self.collector.observe_chunk(bytes);
-        self.saw_terminal_event |= observation.has_terminal_event;
-        self.stream_trace.observe_chunk(bytes.len(), observation);
-        if observation.ends_stream {
-            self.finish_provider_trace();
-        }
-        observation
-    }
-
-    fn finish_provider_trace(&mut self) {
-        if self.collector.failure().is_some() {
-            self.stream_trace
-                .finish("stream_error_event", Some("stream_error_event"));
-        } else if self.saw_terminal_event {
-            self.stream_trace.finish("complete", None);
-        } else {
-            self.stream_trace
-                .finish("upstream_premature_eof", Some("upstream_premature_eof"));
-        }
-    }
-
-    fn metric_labels(&self) -> ChatMetricLabels<'_> {
-        ChatMetricLabels {
-            requested_model: &self.requested_model_key,
-            resolved_model: &self.resolved_model_key,
-            provider_key: &self.provider_key,
-            stream: true,
-        }
-    }
-}
-
-impl LoggingBodyStreamState {
-    fn new(
-        upstream: ProviderStream,
-        finalization: StreamFinalization,
-        shutdown: crate::shutdown::Shutdown,
-    ) -> Self {
-        Self {
-            upstream: Some(upstream),
-            delivery: finalization
-                .stream_trace
-                .delivery(finalization.request_span.clone()),
-            finalization: Arc::new(std::sync::Mutex::new(Some(finalization))),
-            public: None,
-            shutdown,
-        }
-    }
-
-    /// Only a check or adapter that can change the bytes needs two views.
-    /// The ordinary live path parses each normalized event once.
-    fn before_projection(&mut self) -> ProviderStream {
-        let observer = self.finalization.clone();
-        let mut upstream = self.upstream.take().expect("provider stream");
-        let meter = gateway_service::StreamResponseCollector::metering();
-        self.public = Some(std::mem::replace(
-            &mut observer.lock().unwrap().as_mut().unwrap().collector,
-            meter,
-        ));
-        Box::pin(futures_stream::poll_fn(move |cx| {
-            let item = std::task::ready!(upstream.as_mut().poll_next(cx));
-            let mut owner = observer.lock().unwrap();
-            let state = owner.as_mut().unwrap();
-            match &item {
-                Some(Ok(chunk)) => {
-                    state.observe(chunk);
-                }
-                Some(Err(_)) => state
-                    .stream_trace
-                    .finish("stream_transport_error", Some("stream_transport_error")),
-                None => state.finish_provider_trace(),
-            }
-            std::task::Poll::Ready(item)
-        }))
-    }
-
-    fn take_finalization(&mut self) -> Option<StreamFinalization> {
-        // Stop upstream work before awaiting audit, settlement or persistence.
-        self.upstream = None;
-        let mut state = self.finalization.lock().unwrap().take()?;
-        if let Some(mut public) = self.public.take() {
-            // The provider meter has no payload. Defer public redaction to the
-            // tracked task, especially when the caller dropped the body.
-            state.collector.finish();
-            public.use_provider_facts(state.collector);
-            state.collector = public;
-        }
-        Some(state)
-    }
-}
-
-impl Drop for LoggingBodyStreamState {
-    fn drop(&mut self) {
-        let Some(finalization) = self.take_finalization() else {
-            return;
-        };
-        let termination = if self.shutdown.is_cut_off() {
-            StreamTermination::ServerShutdown
-        } else {
-            record_cancelled_stream_metrics(&finalization);
-            StreamTermination::ClientCancelled
-        };
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            tracing::warn!(
-                request_id = %finalization.request_log_context.request_id,
-                provider_key = %finalization.provider_key,
-                "cannot persist cancelled stream outside a Tokio runtime"
-            );
-            return;
-        };
-        self.shutdown
-            .tasks()
-            .spawn_on(traced_finalize_stream(finalization, termination), &runtime);
-    }
-}
-
 /// The tokens a token limit charges: the reported total, or prompt plus
 /// completion when no total is reported. `None` when there is nothing to charge.
 fn chargeable_tokens(
@@ -1016,24 +835,6 @@ fn chargeable_tokens(
     total_tokens
         .or_else(|| Some(prompt_tokens.unwrap_or(0) + completion_tokens.unwrap_or(0)))
         .filter(|tokens| *tokens > 0)
-}
-
-fn record_cancelled_stream_metrics(state: &StreamFinalization) {
-    let labels = state.metric_labels();
-    state.metrics.record_chat_request(&ChatRequestMetric {
-        labels: labels.clone(),
-        status_code: 499,
-        outcome: "client_cancelled",
-        latency_seconds: latency_seconds_since(state.started_at),
-    });
-    state.metrics.record_tool_cardinality(
-        &labels,
-        state.request_log_context.operation,
-        &RequestToolCardinality {
-            invoked_tool_count: Some(state.collector.invoked_tool_count()),
-            ..state.request_log_context.tool_cardinality
-        },
-    );
 }
 
 struct UsageAccountingContext<'a> {
@@ -1128,375 +929,9 @@ async fn record_post_provider_failure(
     );
 }
 
-fn wrap_stream_with_request_logging(
-    state: LoggingBodyStreamState,
-) -> impl futures_util::Stream<Item = Result<axum::body::Bytes, std::io::Error>> {
-    futures_stream::unfold(state, |mut state| async move {
-        let upstream = state.upstream.as_mut()?;
-
-        // Upstream chunks win over the cutoff, so a stream that is finishing
-        // when the drain limit passes still completes.
-        let next = tokio::select! {
-            biased;
-            item = upstream.next() => Some(item),
-            () = state.shutdown.cut_off_reached() => None,
-        };
-        let Some(next) = next else {
-            let error = state
-                .finalize(StreamTermination::ServerShutdown)
-                .await
-                .expect_err("shutdown cutoff");
-            return Some((Err(std::io::Error::other(error.to_string())), state));
-        };
-        match next {
-            Some(Ok(chunk)) => {
-                let observation = match &mut state.public {
-                    Some(public) => public.observe_chunk(&chunk),
-                    None => state
-                        .finalization
-                        .lock()
-                        .unwrap()
-                        .as_mut()
-                        .unwrap()
-                        .observe(&chunk),
-                };
-                if observation.ends_stream
-                    && let Err(error) = state.finalize(StreamTermination::Complete).await
-                {
-                    return Some((Err(std::io::Error::other(error.to_string())), state));
-                }
-                state.delivery.record_yield(observation.has_text);
-                Some((Ok(chunk), state))
-            }
-            Some(Err(error)) => {
-                let error = state
-                    .finalize(StreamTermination::Transport(error))
-                    .await
-                    .expect_err("transport failure");
-                Some((Err(std::io::Error::other(error.to_string())), state))
-            }
-            None => match state.finalize(StreamTermination::Complete).await {
-                Ok(()) => None,
-                Err(error) => Some((Err(std::io::Error::other(error.to_string())), state)),
-            },
-        }
-    })
-}
-
-enum StreamTermination {
-    Complete,
-    BeforeRelease(GatewayError),
-    Transport(ProviderError),
-    ClientCancelled,
-    /// The shutdown drain limit passed before the stream finished.
-    ServerShutdown,
-}
-
-impl LoggingBodyStreamState {
-    fn finalize(
-        &mut self,
-        termination: StreamTermination,
-    ) -> impl Future<Output = Result<(), GatewayError>> + use<> {
-        let finalization = self.take_finalization().expect("stream finalized once");
-        // Dropping the join handle detaches, rather than cancels, this bounded
-        // persistence task. No body-owned future can interrupt billing or logging.
-        let task = self
-            .shutdown
-            .tasks()
-            .spawn(traced_finalize_stream(finalization, termination));
-        async move {
-            task.await.map_err(|error| {
-                GatewayError::Internal(format!("stream finalization task failed: {error}"))
-            })?
-        }
-    }
-}
-
-/// [`finalize_stream`] in a `gateway.stream.finalize` span under the request span.
-/// The request span is stored because a dropped body has no current span.
-fn traced_finalize_stream(
-    state: StreamFinalization,
-    termination: StreamTermination,
-) -> impl Future<Output = Result<(), GatewayError>> + use<> {
-    // Register synchronously, even on Drop, so an immediate retry waits for
-    // this charge. Ledger settlement must never charge the token limit again.
-    let charge = charge_rate_limit_tokens(
-        &state.service,
-        &state.accounting_context(false),
-        &gateway_service::request_logging::usage_summary_from_value(state.collector.usage()),
-    );
-    let span = tracing::info_span!(
-        parent: &state.request_span,
-        "gateway.stream.finalize",
-        request_id = %state.request_log_context.request_id,
-        gateway.stream.termination_reason = tracing::field::Empty,
-        error.type = tracing::field::Empty,
-        otel.status_code = tracing::field::Empty,
-    );
-    finalize_stream(state, termination, charge).instrument(span)
-}
-
-async fn finalize_stream(
-    mut state: StreamFinalization,
-    termination: StreamTermination,
-    charge: Option<tokio::task::JoinHandle<()>>,
-) -> Result<(), GatewayError> {
-    state.collector.finish();
-    let cancelled = matches!(termination, StreamTermination::ClientCancelled);
-    let shut_down = matches!(
-        termination,
-        StreamTermination::ServerShutdown
-            | StreamTermination::BeforeRelease(GatewayError::ServerShutdown)
-    );
-    let before_release = matches!(termination, StreamTermination::BeforeRelease(_));
-    let (transport, transport_outcome) = match termination {
-        StreamTermination::BeforeRelease(error) => {
-            state.collector.suppress_payload();
-            (Some(error), None)
-        }
-        StreamTermination::Transport(error) => {
-            let detail = error.to_string();
-            let retryable = error.is_retryable();
-            (Some(GatewayError::from(error)), Some((detail, retryable)))
-        }
-        StreamTermination::Complete
-        | StreamTermination::ClientCancelled
-        | StreamTermination::ServerShutdown => (None, None),
-    };
-    let mut failure = if cancelled {
-        Some(gateway_service::StreamFailureSummary {
-            status_code: 499,
-            error_code: "client_cancelled".to_string(),
-        })
-    } else if shut_down {
-        Some(gateway_service::StreamFailureSummary {
-            status_code: 503,
-            error_code: SERVER_SHUTDOWN.to_string(),
-        })
-    } else if let Some(error) = &transport {
-        Some(gateway_service::StreamFailureSummary {
-            status_code: error.http_status_code().into(),
-            error_code: error.error_code().to_string(),
-        })
-    } else {
-        state.collector.failure().cloned()
-    };
-    let completion_error = (state.requires_message_stop
-        && !state.saw_terminal_event
-        && failure.is_none())
-    .then(|| {
-        GatewayError::Provider(ProviderError::Transport(
-            "upstream Anthropic stream ended prematurely before message_stop event".to_string(),
-        ))
-    });
-    if let Some(error) = &completion_error {
-        failure = Some(gateway_service::StreamFailureSummary {
-            status_code: error.http_status_code().into(),
-            error_code: error.error_code().to_string(),
-        });
-    }
-    // An adapter may report a clean transport EOF after a partial answer.
-    // Do not publish affinity or estimate a charge without a protocol terminal.
-    if !state.saw_terminal_event && failure.is_none() {
-        failure = Some(gateway_service::StreamFailureSummary {
-            status_code: 502,
-            error_code: "upstream_premature_eof".to_string(),
-        });
-    }
-    let stream_termination = if cancelled {
-        "client_cancelled"
-    } else if shut_down {
-        SERVER_SHUTDOWN
-    } else if before_release {
-        "before_release_error"
-    } else if transport.is_some() {
-        "stream_transport_error"
-    } else if failure.is_some() {
-        "stream_error_event"
-    } else {
-        "complete"
-    };
-    state.stream_trace.finish(
-        stream_termination,
-        failure.as_ref().map(|_| stream_termination),
-    );
-    if let Some(charge) = charge
-        && let Err(error) = charge.await
-    {
-        tracing::warn!(%error, "stream token charge task failed");
-    }
-    #[cfg(test)]
-    pause_stream_finalization(&mut state.test_gate, false).await;
-    if failure.is_none() || state.collector.usage().is_some() {
-        let context = state.accounting_context(failure.is_none());
-        let evidence = if failure.is_none() {
-            gateway_service::service::UsageEvidence::Final(context.usage_estimate)
-        } else if state.collector.has_final_usage() {
-            gateway_service::service::UsageEvidence::Confirmed
-        } else {
-            gateway_service::service::UsageEvidence::Partial
-        };
-        record_usage(
-            &state.service,
-            &state.metrics,
-            context,
-            state.collector.usage().cloned(),
-            evidence,
-        )
-        .await;
-    }
-    if let Some(audit) = state.audit.take() {
-        // Let inspection classify a complete but malformed capture. A
-        // disconnected or truncated body is not a completed inspection.
-        let parse_error = state.saw_terminal_event
-            && failure
-                .as_ref()
-                .is_some_and(|f| f.error_code == "stream_parse_error");
-        audit.finish(failure.is_none() || parse_error).await;
-    }
-    #[cfg(test)]
-    pause_stream_finalization(&mut state.test_gate, true).await;
-    let routing_error = if failure.is_none() {
-        match &state.routing_receipt {
-            Some(receipt) => receipt
-                .complete(
-                    state.service.store().as_ref(),
-                    if state.saw_terminal_event {
-                        state.collector.response_id()
-                    } else {
-                        None
-                    },
-                )
-                .await
-                .err(),
-            None => None,
-        }
-    } else {
-        None
-    };
-    if let Some(error) = &routing_error {
-        tracing::error!(request_id = %state.request_log_context.request_id,
-            error_code = %error.error_code(), "failed to persist successful route binding");
-        let span = Span::current();
-        span.record("error.type", "routing_state_error");
-        span.record("otel.status_code", "ERROR");
-        failure = Some(gateway_service::StreamFailureSummary {
-            status_code: error.http_status_code().into(),
-            error_code: error.error_code().to_string(),
-        });
-    }
-    let termination_reason = if routing_error.is_some() {
-        "routing_state_error"
-    } else {
-        stream_termination
-    };
-    Span::current().record("gateway.stream.termination_reason", termination_reason);
-    tracing::info!(
-        request_id = %state.request_log_context.request_id,
-        provider_key = %state.provider_key,
-        termination_reason,
-        "inference stream terminated"
-    );
-    let tool_cardinality = RequestToolCardinality {
-        invoked_tool_count: Some(state.collector.invoked_tool_count()),
-        ..state.request_log_context.tool_cardinality
-    };
-    let mut attempt = match failure.as_ref() {
-        Some(failure) => stream_failure_attempt(
-            &state.request_log_context,
-            &state.route,
-            state.attempt_started_at,
-            failure,
-        ),
-        None => success_attempt(
-            &state.request_log_context,
-            &state.route,
-            true,
-            state.attempt_started_at,
-        ),
-    };
-    if let Some((detail, retryable)) = transport_outcome {
-        attempt.error_detail = Some(detail);
-        attempt.retryable = retryable;
-    }
-    let (status_code, outcome) = match failure.as_ref() {
-        Some(_) if transport.is_some() => {
-            let error = transport.as_ref().expect("transport failure");
-            (i64::from(error.http_status_code()), error.error_type())
-        }
-        Some(_) if shut_down => (503, SERVER_SHUTDOWN),
-        Some(failure) => (failure.status_code, "upstream_error"),
-        None => (200, "success"),
-    };
-    best_effort_log_stream_result(
-        &state.service,
-        &state.auth,
-        &state.request_log_context,
-        gateway_service::StreamLogResultInput {
-            provider_key: state.provider_key.clone(),
-            icon_metadata: state.icon_metadata.clone(),
-            latency_ms: latency_ms_since(state.started_at),
-            collector: state.collector,
-            failure,
-            attempts: vec![attempt],
-        },
-    )
-    .await;
-    if !cancelled {
-        let labels = ChatMetricLabels {
-            requested_model: &state.requested_model_key,
-            resolved_model: &state.resolved_model_key,
-            provider_key: &state.provider_key,
-            stream: true,
-        };
-        state.metrics.record_chat_request(&ChatRequestMetric {
-            labels: labels.clone(),
-            status_code,
-            outcome,
-            latency_seconds: latency_seconds_since(state.started_at),
-        });
-        state.metrics.record_tool_cardinality(
-            &labels,
-            state.request_log_context.operation,
-            &tool_cardinality,
-        );
-    }
-    if shut_down {
-        return Err(GatewayError::ServerShutdown);
-    }
-    match transport.or(routing_error).or(completion_error) {
-        Some(error) => Err(error),
-        None => Ok(()),
-    }
-}
-
 /// Error code, request-log error code and stream termination reason for a
 /// request the shutdown cutoff ended.
 pub(super) const SERVER_SHUTDOWN: &str = "server_shutdown";
-
-impl StreamFinalization {
-    fn accounting_context(&self, successful: bool) -> UsageAccountingContext<'_> {
-        UsageAccountingContext {
-            auth: &self.auth,
-            rate_limit_team: self.rate_limit_team,
-            model: &self.execution_model,
-            route: &self.route,
-            request_id: &self.request_log_context.request_id,
-            labels: self.metric_labels(),
-            operation: self.request_log_context.operation,
-            service_tiers: service_tier_outcome(
-                &self.request_log_context,
-                self.collector.served_service_tier(),
-            ),
-            usage_estimate: if successful {
-                self.request_log_context
-                    .usage_estimate(Some(self.collector.output_text_bytes()))
-            } else {
-                gateway_service::UsageEstimateInput::default()
-            },
-        }
-    }
-}
 
 #[allow(clippy::too_many_arguments)]
 async fn best_effort_log_non_stream_success(
@@ -2340,7 +1775,7 @@ mod tests {
                     icon_metadata,
                     started_at: Instant::now(),
                     attempt_started_at: gateway_service::offset_now(),
-                    saw_terminal_event: false,
+                    usage_signal: None,
                     requires_message_stop: false,
                     audit: None,
                     collector: self.service.new_stream_response_collector(),
@@ -2366,6 +1801,100 @@ mod tests {
                     .owner_service_account_id
                     .expect("service account owner")
             )
+        }
+    }
+
+    #[tokio::test]
+    async fn terminal_frame_does_not_wait_for_tracked_audit_storage() {
+        let harness = StreamTestHarness::new().await;
+        let (_dir, mut app) = crate::http::test_support::app_state().await;
+        app.shutdown = harness.shutdown.clone();
+        let policy = &mut Arc::make_mut(&mut app.guardrail_config).default;
+        policy.enabled = true;
+        policy.mode = gateway_guardrails::PolicyMode::Audit;
+        let context = super::InferenceGuardContext {
+            enabled: true,
+            route_key: "fast".into(),
+            request_id: "audit-blocked".into(),
+            associated_prompt: None,
+            stream_buffer_bytes: 4096,
+        };
+        let super::StreamGuard::Audit(mut audit) = super::stream_guard(&app, &context).unwrap()
+        else {
+            panic!("live audit required")
+        };
+        let (entered, waiting) = tokio::sync::oneshot::channel();
+        let (resume, blocked) = tokio::sync::oneshot::channel();
+        audit.persistence_gate = Some((entered, blocked));
+        let upstream: ProviderStream = Box::pin(stream::iter([Ok(Bytes::from_static(
+            b"data: not-json\n\ndata: [DONE]\n\n",
+        ))]));
+        let (_, state) = harness.logging_state("audit-blocked", upstream);
+        state.finalization.lock().unwrap().as_mut().unwrap().audit = Some(audit);
+        let terminal = tokio::spawn(async move {
+            let mut body = Box::pin(wrap_stream_with_request_logging(state));
+            body.next().await.unwrap().unwrap()
+        });
+        tokio::time::timeout(Duration::from_secs(5), waiting)
+            .await
+            .unwrap()
+            .unwrap();
+        let chunk = tokio::time::timeout(Duration::from_secs(5), terminal)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(chunk.ends_with(b"data: [DONE]\n\n"));
+        assert!(!app.shutdown.tasks().is_empty());
+        resume.send(()).unwrap();
+        assert!(app.shutdown.finish_tasks().await);
+    }
+
+    #[tokio::test]
+    async fn only_adapter_confirmed_failure_counts_can_use_exact_rates() {
+        for confirmed in [false, true] {
+            let harness = StreamTestHarness::new().await;
+            let upstream: ProviderStream = Box::pin(stream::iter([Ok(Bytes::from_static(
+                b"data: {\"error\":{\"code\":\"provider_error\"},\"usage_final\":true,\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1}}\n\n",
+            ))]));
+            let (_, state) = harness.logging_state("provider-counts", upstream);
+            {
+                let mut owner = state.finalization.lock().unwrap();
+                let finalizer = owner.as_mut().unwrap();
+                let signal = gateway_core::StreamUsageSignal::default();
+                if confirmed {
+                    signal.confirm();
+                }
+                finalizer.usage_signal = Some(signal);
+                finalizer.route.pricing_override = Some(gateway_core::RoutePricingOverride {
+                    input_cost_per_million_tokens: gateway_core::Money4::from_scaled(10_000),
+                    output_cost_per_million_tokens: gateway_core::Money4::from_scaled(20_000),
+                    cache_read_cost_per_million_tokens: None,
+                    cache_write_cost_per_million_tokens: None,
+                    cache_write_1h_cost_per_million_tokens: None,
+                    image_output_cost_per_million_tokens: None,
+                    service_tiers: Vec::new(),
+                });
+            }
+            let _ = wrap_stream_with_request_logging(state)
+                .collect::<Vec<_>>()
+                .await;
+            let row = harness
+                .store
+                .get_usage_ledger_by_request_and_scope(
+                    "provider-counts",
+                    &harness.ownership_scope_key(),
+                )
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                row.computed_cost_usd,
+                gateway_core::Money9::from_nanos(if confirmed { 4_000 } else { 0 })
+            );
+            assert_eq!(
+                row.unpriced_reason.as_deref(),
+                (!confirmed).then_some("incomplete_stream_usage")
+            );
         }
     }
 
@@ -2686,7 +2215,7 @@ mod tests {
         let upstream: ProviderStream = Box::pin(stream::iter(frames).chain(stream::pending()));
         let (context, mut state) = harness.logging_state(&request_id, upstream);
         if protocol == "translated_messages" {
-            let provider = state.before_projection();
+            let provider = state.before_projection().unwrap();
             state.upstream = Some(super::anthropic_messages_stream_from_openai(
                 provider,
                 "fast".to_string(),
@@ -2907,6 +2436,72 @@ mod tests {
                 .await;
             }
         }
+    }
+
+    #[tokio::test]
+    async fn a_late_choice_reopens_completion_before_premature_eof() {
+        let harness = StreamTestHarness::new().await;
+        let upstream: ProviderStream = Box::pin(stream::iter([
+            Ok(Bytes::from_static(
+                b"data: {\"choices\":[{\"index\":0,\"finish_reason\":\"stop\"}]}\n\n",
+            )),
+            Ok(Bytes::from_static(
+                b"data: {\"choices\":[{\"index\":1,\"delta\":{\"content\":\"unfinished\"}}]}\n\n",
+            )),
+        ]));
+        let (context, state) = harness.logging_state("late-choice", upstream);
+        let _ = wrap_stream_with_request_logging(state)
+            .collect::<Vec<_>>()
+            .await;
+        let detail = harness
+            .service
+            .get_request_log_detail(context.request_log_id)
+            .await
+            .unwrap();
+        assert_eq!(detail.log.status_code, Some(502));
+        assert_eq!(
+            detail.log.error_code.as_deref(),
+            Some("upstream_premature_eof")
+        );
+        assert!(
+            harness
+                .store
+                .get_usage_ledger_by_request_and_scope(
+                    "late-choice",
+                    &harness.ownership_scope_key()
+                )
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn poisoned_stream_owner_never_releases_unobserved_bytes_or_charges_a_guess() {
+        let harness = StreamTestHarness::new().await;
+        let upstream: ProviderStream =
+            Box::pin(stream::iter([Ok(Bytes::from_static(b"data: [DONE]\n\n"))]));
+        let (_, state) = harness.logging_state("poisoned-owner", upstream);
+        let owner = state.finalization.clone();
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _lock = owner.lock().unwrap();
+            panic!("interrupted observation");
+        }));
+        let mut body = Box::pin(wrap_stream_with_request_logging(state));
+        assert!(body.next().await.unwrap().is_err());
+        drop(body);
+        assert_eq!(harness.metrics.test_snapshot().requests, 0);
+        assert!(
+            harness
+                .store
+                .get_usage_ledger_by_request_and_scope(
+                    "poisoned-owner",
+                    &harness.ownership_scope_key()
+                )
+                .await
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[tokio::test]

@@ -5,7 +5,7 @@ use gateway_core::{
     BatchCapabilities, CoreChatRequest, CoreEmbeddingsRequest, CoreResponsesRequest, ModelRoute,
     ProviderBatchRequest, ProviderBatchResult, ProviderBatchState, ProviderCapabilities,
     ProviderClient, ProviderError, ProviderRequestContext, ProviderStream, ServiceTier,
-    ServiceTierApi,
+    ServiceTierApi, StreamUsageSignal,
 };
 use serde_json::Value;
 use time::OffsetDateTime;
@@ -435,6 +435,16 @@ impl ProviderClient for VertexProvider {
         request: &CoreChatRequest,
         context: &ProviderRequestContext,
     ) -> Result<ProviderStream, ProviderError> {
+        self.metered_chat_stream(request, context, StreamUsageSignal::default())
+            .await
+    }
+
+    async fn metered_chat_stream(
+        &self,
+        request: &CoreChatRequest,
+        context: &ProviderRequestContext,
+        usage: StreamUsageSignal,
+    ) -> Result<ProviderStream, ProviderError> {
         let (family, publisher, model_id) = parse_upstream_model(&context.upstream_model)?;
         let (endpoint, body) = match family {
             PublisherFamily::Google => (
@@ -476,7 +486,9 @@ impl ProviderClient for VertexProvider {
         let upstream = response.bytes_stream();
 
         Ok(match family {
-            PublisherFamily::Google => normalize_google_stream(upstream, stream_id, created, model),
+            PublisherFamily::Google => {
+                normalize_google_stream(upstream, stream_id, created, model, usage)
+            }
             PublisherFamily::Anthropic => normalize_anthropic_stream(
                 upstream,
                 stream_id,

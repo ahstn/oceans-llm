@@ -10,6 +10,28 @@ use super::{RequestLogPayloadPolicy, redact_json_value_with_policy};
 const MAX_REDACTION_WORK: usize = 4 * 1024 * 1024;
 const MAX_REDACTION_DEPTH: usize = 64;
 
+// Numeric token bytes and IDs, and provider-native replay, can rebuild output away
+// from the field that holds it, without a string to check.
+const OUTPUT_COPY_FIELDS: [&str; 7] = [
+    "native_content",
+    "native_event",
+    "logprobs",
+    "top_logprobs",
+    "bytes",
+    "token_ids",
+    "tokens",
+];
+// Encoded audio, signatures, encrypted reasoning and metadata have no reliable
+// fragment identity or encoding, so a scanner cannot check them.
+const OPAQUE_FIELDS: [&str; 6] = [
+    "thought_signature",
+    "signature",
+    "encrypted_content",
+    "audio",
+    "provider_metadata",
+    "metadata",
+];
+
 #[derive(Default)]
 struct Channel {
     text: String,
@@ -18,8 +40,13 @@ struct Channel {
 }
 
 /// Redact logical fields, not individual SSE fragments. Mask the entire channel
-/// when a scanner changes it: distributing replacement bytes back into fragments
+/// when a check changes it: distributing replacement bytes back into fragments
 /// could split a replacement or leave part of a secret behind.
+///
+/// Structural checks parse the stored text itself, so they apply whether or not
+/// the stream completed. Only a secret scanner can miss a value that a limit or
+/// failure cut short, or one held in an opaque copy. Without a scanner, output
+/// and its copies are kept unless a copy could rebuild a masked tool argument.
 ///
 /// Returns false when bookkeeping would exceed its budget; the caller must
 /// discard the entire capture rather than retain a partially redacted prefix.
@@ -32,10 +59,15 @@ pub(crate) fn redact_stream_events(
     if !within_redaction_budget(events) {
         return false;
     }
+    let scanning = policy.has_secret_redactor();
+    if scanning {
+        events
+            .iter_mut()
+            .for_each(|event| omit_output_copies(event, true));
+    }
     let items = response_item_indices(events);
     let mut channels = BTreeMap::<String, Channel>::new();
-    for (event_index, event) in events.iter_mut().enumerate() {
-        omit_unscannable_output(event);
+    for (event_index, event) in events.iter().enumerate() {
         collect_event_channels(event, event_index, &items, &mut channels);
     }
     let delta_locations: BTreeSet<_> = channels
@@ -48,9 +80,11 @@ pub(crate) fn redact_stream_events(
     // A final snapshot may complete a field whose deltas contain only its prefix.
     // If either representation is unsafe, omit both within that logical owner.
     let mut masked_owners = BTreeSet::new();
+    let mut masked_output = false;
     for channel in channels.values() {
-        if !complete || channel_needs_masking(channel, policy) {
+        if (scanning && !complete) || channel_needs_masking(channel, policy) {
             let (index, pointer) = &channel.locations[0];
+            masked_output |= !is_output_copy(pointer);
             masked_owners.insert(channel_owner(&events[*index], *index, pointer, &items));
         }
     }
@@ -63,6 +97,11 @@ pub(crate) fn redact_stream_events(
                 }
             }
         }
+    }
+    if !scanning && masked_output {
+        events
+            .iter_mut()
+            .for_each(|event| omit_output_copies(event, false));
     }
     true
 }
@@ -163,9 +202,14 @@ fn channel_owner(
     } else if segments.iter().any(|key| {
         matches!(
             *key,
-            "reasoning" | "reasoning_content" | "reasoning_details" | "thinking" | "summary"
+            "reasoning"
+                | "reasoning_content"
+                | "reasoning_text"
+                | "reasoning_details"
+                | "thinking"
+                | "summary"
         )
-    }) || kind.contains("reasoning")
+    }) || typed_as_reasoning(event, pointer)
     {
         "reasoning"
     } else {
@@ -237,6 +281,19 @@ fn channel_owner(
         return format!("block:{index}:{field}");
     }
     format!("event:{event_index}:{pointer}")
+}
+
+/// Whether the event, or an object that contains the field, is typed as reasoning.
+/// Item, part and response snapshots name a reasoning item or its `reasoning_text`
+/// part only by type, while its deltas name it by event kind.
+fn typed_as_reasoning(event: &Value, pointer: &str) -> bool {
+    pointer.match_indices('/').any(|(end, _)| {
+        event
+            .pointer(&pointer[..end])
+            .and_then(|node| node.get("type"))
+            .and_then(Value::as_str)
+            .is_some_and(|kind| kind.contains("reasoning"))
+    })
 }
 
 fn channel_needs_masking(channel: &Channel, policy: &RequestLogPayloadPolicy) -> bool {
@@ -441,6 +498,7 @@ fn collect_snapshot_strings(
                         | "refusal"
                         | "reasoning"
                         | "reasoning_content"
+                        | "reasoning_text"
                         | "thinking"
                         | "arguments"
                         | "partial_json"
@@ -494,40 +552,36 @@ fn escape_pointer(value: &str) -> String {
     value.replace('~', "~0").replace('/', "~1")
 }
 
-fn omit_unscannable_output(value: &mut Value) {
+fn is_output_copy(pointer: &str) -> bool {
+    pointer
+        .split('/')
+        .any(|segment| OUTPUT_COPY_FIELDS.contains(&segment))
+}
+
+/// Drop copies that can rebuild masked output. With a scanner, also drop opaque
+/// fields it cannot read.
+fn omit_output_copies(value: &mut Value, scanning: bool) {
     match value {
         Value::Object(fields) => {
-            if matches!(
-                fields.get("type").and_then(Value::as_str),
-                Some("reasoning.encrypted" | "redacted_thinking")
-            ) {
+            if scanning
+                && matches!(
+                    fields.get("type").and_then(Value::as_str),
+                    Some("reasoning.encrypted" | "redacted_thinking")
+                )
+            {
                 fields.remove("data");
             }
-            // Numeric token bytes/IDs and encoded audio can reconstruct masked
-            // output without exposing a string to scan. Metadata and native replay
-            // have no reliable fragment identity or encoding; do not retain them.
-            for key in [
-                "native_content",
-                "native_event",
-                "thought_signature",
-                "signature",
-                "encrypted_content",
-                "logprobs",
-                "top_logprobs",
-                "bytes",
-                "token_ids",
-                "tokens",
-                "audio",
-                "provider_metadata",
-                "metadata",
-            ] {
-                fields.remove(key);
+            let opaque: &[&str] = if scanning { &OPAQUE_FIELDS } else { &[] };
+            for key in OUTPUT_COPY_FIELDS.iter().chain(opaque) {
+                fields.remove(*key);
             }
             for value in fields.values_mut() {
-                omit_unscannable_output(value);
+                omit_output_copies(value, scanning);
             }
         }
-        Value::Array(values) => values.iter_mut().for_each(omit_unscannable_output),
+        Value::Array(values) => values
+            .iter_mut()
+            .for_each(|value| omit_output_copies(value, scanning)),
         _ => {}
     }
 }

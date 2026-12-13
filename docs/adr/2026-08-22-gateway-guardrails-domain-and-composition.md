@@ -71,3 +71,9 @@ This supersedes the requirement above to buffer every guarded model stream. Disa
 Live audit checks observe a bounded copy at finalisation and cannot change or retract released bytes. Overflow records one failure and drops the copy without stopping delivery. Cancellation, shutdown or stream failure leaves an incomplete audit. Buffered audit retains its fail-open behaviour on inspection failure, so it cannot guarantee masking in that case. Direct MCP behaviour and redaction opt-in defaults are unchanged.
 
 A pre-release deny releases no rejected prefix. Rejected output is excluded from request-log transcripts and session analysis, while provider usage remains available for accounting. See [Gateway guardrails](https://oceans-llm.com/operations/gateway-guardrails/#model-streams) for the current contract. The earlier decisions remain above as history.
+
+### Capacity and completion
+
+Live inspection runs in a task that shutdown waits for. It releases its slot before saving decisions. Slow decision writes must not hold a live stream's last frame or crowd out other inspections. The gateway still waits for accounting, routing and request logs at completion.
+
+Separate pools limit live audit copies and pre-release buffers to 32 each per process. This bounds concurrent captures, not total memory. A full audit pool records an incomplete inspection and keeps streaming. A full pre-release pool returns 503 before provider dispatch. This trades peak concurrency for a fixed limit without bypassing an output check.

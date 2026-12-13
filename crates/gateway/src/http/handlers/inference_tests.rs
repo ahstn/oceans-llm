@@ -782,6 +782,7 @@ async fn malformed_complete_stream_records_unparseable_audit_not_disconnect() {
         .unwrap_or_else(|error| panic!("{}", error.0));
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
     assert!(body.starts_with(b"data: not-json"));
+    assert!(state.shutdown.finish_tasks().await);
     assert_eq!(
         request_detail(&state).await.log.error_code.as_deref(),
         Some("stream_parse_error")
