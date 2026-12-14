@@ -21,7 +21,7 @@
     "@readme/httpsnippet": "11.6.0",
     "@resvg/resvg-js": "2.6.2",
     "@scalar/openapi-parser": "0.29.35",
-    "astro": "7.5.0",
+    "astro": "7.5.1",
     "clsx": "2.1.1",
     "openapi-sampler": "1.7.11",
     "satori": "0.64.3",
