@@ -270,6 +270,8 @@ impl PostgresStore {
             .map(|id| parse_uuid(id))
             .collect::<Result<std::collections::HashSet<_>, _>>()?;
 
+        let mut live_route_ids = std::collections::HashSet::new();
+
         // Insert model rows first with a null alias target so config order does not
         // matter for self-referential alias foreign keys.
         for model in models {
@@ -318,13 +320,19 @@ impl PostgresStore {
             // Batch history retains the exact route used for each submitted
             // job. Disable all existing routes first, then remove only routes
             // that have no batch reference. Configured routes are restored by
-            // the upsert below, including routes configured as disabled.
-            sqlx::query("UPDATE model_routes SET enabled = 0, updated_at = $1 WHERE model_id = $2")
-                .bind(now_unix)
-                .bind(model_id.to_string())
-                .execute(&self.pool)
-                .await
-                .map_err(to_query_error)?;
+            // the upsert below, including routes configured as disabled. The
+            // routes live until now are the only rows a renamed route may reuse.
+            let live_rows: Vec<String> = sqlx::query_scalar(
+                "UPDATE model_routes SET enabled = 0, updated_at = $1 WHERE model_id = $2 AND enabled <> 0 RETURNING id",
+            )
+            .bind(now_unix)
+            .bind(model_id.to_string())
+            .fetch_all(&self.pool)
+            .await
+            .map_err(to_query_error)?;
+            for id in live_rows {
+                live_route_ids.insert(parse_uuid(&id)?);
+            }
             sqlx::query(
                 "DELETE FROM model_routes WHERE model_id = $1 AND NOT EXISTS (SELECT 1 FROM batch_jobs WHERE batch_jobs.route_id = model_routes.id)",
             )
@@ -393,12 +401,14 @@ impl PostgresStore {
         let mut survivors_by_model =
             std::collections::HashMap::<String, crate::seed::RouteSurvivors>::new();
         for (id, model_id, provider_key, upstream_model, priority, service_tier) in survivor_rows {
+            let id = parse_uuid(&id)?;
             survivors_by_model.entry(model_id).or_default().insert(
-                parse_uuid(&id)?,
+                id,
                 provider_key,
                 upstream_model,
                 i64::from(priority),
                 service_tier,
+                live_route_ids.contains(&id),
             );
         }
 

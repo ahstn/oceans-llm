@@ -280,6 +280,8 @@ impl LibsqlStore {
             }
         }
 
+        let mut live_route_ids = std::collections::HashSet::new();
+
         // Insert model rows first with a null alias target so config order does not
         // matter for self-referential alias foreign keys.
         for model in models {
@@ -330,14 +332,20 @@ impl LibsqlStore {
             // Batch history retains the exact route used for each submitted
             // job. Disable all existing routes first, then remove only routes
             // that have no batch reference. Configured routes are restored by
-            // the upsert below, including routes configured as disabled.
-            self.connection
-                .execute(
-                    "UPDATE model_routes SET enabled = 0, updated_at = ?1 WHERE model_id = ?2",
+            // the upsert below, including routes configured as disabled. The
+            // routes live until now are the only rows a renamed route may reuse.
+            let mut live_rows = self
+                .connection
+                .query(
+                    "UPDATE model_routes SET enabled = 0, updated_at = ?1 WHERE model_id = ?2 AND enabled <> 0 RETURNING id",
                     libsql::params![now_unix, model_id.to_string()],
                 )
                 .await
                 .map_err(to_query_error)?;
+            while let Some(row) = live_rows.next().await.map_err(to_query_error)? {
+                let id: String = row.get(0).map_err(to_query_error)?;
+                live_route_ids.insert(parse_uuid(&id)?);
+            }
             self.connection
                 .execute(
                     "DELETE FROM model_routes WHERE model_id = ?1 AND NOT EXISTS (SELECT 1 FROM batch_jobs WHERE batch_jobs.route_id = model_routes.id)",
@@ -427,12 +435,14 @@ impl LibsqlStore {
                 let upstream_model: String = row.get(3).map_err(to_query_error)?;
                 let priority: i64 = row.get(4).map_err(to_query_error)?;
                 let service_tier: Option<String> = row.get(5).map_err(to_query_error)?;
+                let id = parse_uuid(&id)?;
                 survivors_by_model.entry(model_id).or_default().insert(
-                    parse_uuid(&id)?,
+                    id,
                     provider_key,
                     upstream_model,
                     priority,
                     service_tier,
+                    live_route_ids.contains(&id),
                 );
             }
         }

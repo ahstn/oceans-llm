@@ -583,6 +583,32 @@ pub(crate) mod tests {
                 .any(|row| row.id == route.id && !row.enabled && row.service_tier.is_none()),
             "the batch-referenced row keeps its tier, disabled"
         );
+        // The parked row is history: another route later configured at its priority takes a
+        // fresh row instead of overwriting the one the batch is priced from.
+        let parked = routes
+            .iter()
+            .find(|row| row.id == route.id)
+            .expect("parked row")
+            .priority;
+        let mut added = models[0].routes[0].clone();
+        added.route_key = Some("added".to_string());
+        added.service_tier = None;
+        added.priority = parked;
+        models[0].routes.push(added);
+        seed(models.clone())
+            .await
+            .expect("reseed with a route at the parked priority");
+        let routes = store
+            .list_routes_for_model(model.id)
+            .await
+            .expect("routes after adding a route");
+        let history = routes
+            .iter()
+            .find(|row| row.id == route.id)
+            .expect("batch-referenced row");
+        assert!(!history.enabled && history.service_tier.is_none());
+        assert_eq!(routes.iter().filter(|row| row.enabled).count(), 2);
+        models[0].routes.pop();
         models[0].routes[0].service_tier = None;
         seed(models.clone())
             .await

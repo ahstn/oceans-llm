@@ -25,8 +25,8 @@ use crate::GatewayStore;
 /// A route row's slot in the `(model, provider, upstream, priority)` unique key, within one model.
 type RouteSlot = (String, String, i64);
 
-/// Batch-referenced route rows of one model that survived the reseed delete, by id and by slot
-/// and forced service tier.
+/// Batch-referenced route rows of one model that survived the reseed delete, by id, and the ones
+/// a renamed route may reuse by slot and forced service tier.
 #[derive(Default)]
 pub(crate) struct RouteSurvivors {
     by_key: std::collections::HashMap<(RouteSlot, Option<String>), Uuid>,
@@ -43,10 +43,13 @@ impl RouteSurvivors {
         upstream_model: String,
         priority: i64,
         service_tier: Option<String>,
+        renamable: bool,
     ) {
         let slot = (provider_key, upstream_model, priority);
         let key = (slot.clone(), service_tier);
-        self.by_key.insert(key.clone(), id);
+        if renamable {
+            self.by_key.insert(key.clone(), id);
+        }
         self.by_id.insert(id, key);
         self.all.push((id, slot));
     }
@@ -111,9 +114,12 @@ impl RouteSurvivors {
     /// run in two passes so the result does not depend on route order: first every route whose
     /// own id survived keeps it, even when its priority changed; then each remaining route may
     /// reuse a survivor with the same `(provider, upstream, priority)` and service tier, which
-    /// covers a renamed route. A tier change gives a route a new id, like a new target, so it
-    /// never takes over a row with another tier: the upsert would overwrite that row's tier and
-    /// pricing, which batches without a pricing snapshot are priced from. A route whose own id
+    /// covers a renamed route. Only rows that were live routes when this seed started are
+    /// renamable: a row parked or left behind by an earlier seed is history, and its slot may
+    /// later be taken by an unrelated route. A tier change gives a route a new id, like a new
+    /// target, so it never takes over a row with another tier. Either way the upsert would
+    /// overwrite that row's tier and pricing, which batches without a pricing snapshot are
+    /// priced from. A route whose own id
     /// already had a row before this seed (`established`) was not renamed, so it keeps its own id
     /// rather than taking another row. Each survivor is claimed once, so two configured routes
     /// never share a row.
@@ -1224,7 +1230,14 @@ mod route_survivor_tests {
     fn parks_above_the_group_when_below_would_leave_the_i32_range() {
         let route = Uuid::from_u128(1);
         let mut survivors = RouteSurvivors::default();
-        survivors.insert(route, "openai".to_string(), "gpt".to_string(), 10, None);
+        survivors.insert(
+            route,
+            "openai".to_string(),
+            "gpt".to_string(),
+            10,
+            None,
+            true,
+        );
 
         // The route moves to i32::MIN, so it must be parked before its upsert, but nothing fits
         // below the group.
@@ -1246,7 +1259,14 @@ mod route_survivor_tests {
         let renamed = Uuid::from_u128(2);
         let claim = |tier: Option<&str>| {
             let mut survivors = RouteSurvivors::default();
-            survivors.insert(survivor, "openai".to_string(), "gpt".to_string(), 10, None);
+            survivors.insert(
+                survivor,
+                "openai".to_string(),
+                "gpt".to_string(),
+                10,
+                None,
+                true,
+            );
             let targets = vec![(renamed, key(10), tier.map(str::to_string))];
             let claimed = survivors
                 .claim_all(&targets, &std::collections::HashSet::new())
@@ -1261,6 +1281,32 @@ mod route_survivor_tests {
         // A forced tier makes it another route: it takes a fresh row, and the survivor keeps its
         // tier and pricing but moves off the slot the fresh row needs.
         assert_eq!(claim(Some("flex")), (renamed, vec![(survivor, 9)]));
+    }
+
+    #[test]
+    fn a_history_row_is_never_reused_by_another_route() {
+        let history = Uuid::from_u128(1);
+        let added = Uuid::from_u128(2);
+        let mut survivors = RouteSurvivors::default();
+        // Parked or left behind by an earlier seed, so it was not live when this seed started.
+        survivors.insert(
+            history,
+            "openai".to_string(),
+            "gpt".to_string(),
+            9,
+            None,
+            false,
+        );
+
+        let targets = vec![(added, key(9), None)];
+        let claimed = survivors
+            .claim_all(&targets, &std::collections::HashSet::new())
+            .into_iter()
+            .zip(targets.into_iter().map(|(_, key, _)| key))
+            .collect::<Vec<_>>();
+
+        assert_eq!(claimed[0].0, added);
+        assert_eq!(survivors.parking_plan(&claimed), vec![(history, 8)]);
     }
 }
 
