@@ -36,7 +36,7 @@
     "pack": "bun pm pack --destination dist"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.76.2",
+    "@effect/tsgo": "0.77.1",
     "@opencode/cli": "2.5.1",
     "@opencode/client": "2.5.1",
     "@opencode/plugin": "2.5.1",
