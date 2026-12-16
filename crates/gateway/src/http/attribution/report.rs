@@ -1,7 +1,10 @@
 //! `GET /api/v1/admin/attribution/report`: commits, merged PRs and the gateway requests behind
 //! them. Platform admins see everyone; other users see the rows they own or authored.
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use axum::{
     Json,
@@ -16,9 +19,9 @@ use gateway_service::attribution::{
     AttributionChangeActivity, AttributionModelActivity, AttributionPullRequestActivity,
     AttributionReport, AttributionReportCoverage, AttributionReportTotals, AttributionUserActivity,
     RequestTally, build_attribution_harness_report, build_attribution_report,
-    build_attribution_summary,
+    build_attribution_report_with_previous,
 };
-use gateway_store::{AnyStore, GatewayStore};
+use gateway_store::AnyStore;
 use serde::{Deserialize, Serialize};
 use time::{Duration, OffsetDateTime, Time, UtcOffset};
 use utoipa::{IntoParams, ToSchema};
@@ -36,6 +39,7 @@ use crate::http::{
     admin_auth::require_authenticated_session,
     admin_contract::{Envelope, envelope, format_timestamp},
     error::AppError,
+    observability::load_cached_admin_view,
     state::AppState,
 };
 
@@ -289,7 +293,7 @@ pub async fn get_attribution_report(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(query): Query<AttributionReportRequestQuery>,
-) -> Result<Json<Envelope<AttributionReportView>>, AppError> {
+) -> Result<Json<Envelope<Arc<AttributionReportView>>>, AppError> {
     let current_user = require_authenticated_session(&state, &headers).await?;
     let window_days = parse_window_days(query.days)?;
     let shape = query.shape.unwrap_or_default();
@@ -297,7 +301,52 @@ pub async fn get_attribution_report(
     let compare = shape == AttributionReportShape::Full && query.compare.unwrap_or(false);
     let user_id = report_user(&current_user, query.user_id.as_deref())?;
     let repository = query.repository.filter(|repository| !repository.is_empty());
+    let shape_key = match shape {
+        AttributionReportShape::Full => "full",
+        AttributionReportShape::Harness => "harness",
+    };
     let (window_start, window_end) = report_window(window_days, OffsetDateTime::now_utc());
+    let cache_key = format!(
+        "{window_days}:{}:{shape_key}:{compare}:{}:{}",
+        window_end.unix_timestamp(),
+        user_id.map(|id| id.to_string()).unwrap_or_default(),
+        repository.as_deref().unwrap_or(""),
+    );
+    let loader_state = state.clone();
+    let view = load_cached_admin_view(
+        &state,
+        &state.attribution_report_cache,
+        cache_key,
+        "attribution_report",
+        move || {
+            build_attribution_report_view(
+                loader_state,
+                window_days,
+                window_start,
+                window_end,
+                shape,
+                compare,
+                user_id,
+                repository,
+            )
+        },
+    )
+    .await?;
+
+    Ok(Json(envelope(view)))
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn build_attribution_report_view(
+    state: AppState,
+    window_days: u16,
+    window_start: OffsetDateTime,
+    window_end: OffsetDateTime,
+    shape: AttributionReportShape,
+    compare: bool,
+    user_id: Option<Uuid>,
+    repository: Option<String>,
+) -> Result<Arc<AttributionReportView>, AppError> {
     let report_query = AttributionReportQuery {
         from: window_start,
         to: last_included(window_end),
@@ -305,34 +354,31 @@ pub async fn get_attribution_report(
         repository: repository.clone(),
         limit: ATTRIBUTION_MAX_REPORT_ROWS,
     };
-    let (previous_start, previous_end) = previous_window(window_start, window_end);
-    let previous_query = AttributionReportQuery {
-        from: previous_start,
-        to: previous_end,
-        ..report_query.clone()
-    };
-    let previous_report = async {
-        if compare {
-            build_attribution_summary(state.store.as_ref(), &previous_query)
-                .await
-                .map(Some)
-        } else {
-            Ok(None)
-        }
-    };
-    let (report, previous) = tokio::try_join!(
-        async {
-            match shape {
-                AttributionReportShape::Full => {
-                    build_attribution_report(state.store.as_ref(), &report_query).await
-                }
-                AttributionReportShape::Harness => {
-                    build_attribution_harness_report(state.store.as_ref(), &report_query).await
-                }
+    let (report, previous) = if compare {
+        let (previous_start, previous_end) = previous_window(window_start, window_end);
+        let previous_query = AttributionReportQuery {
+            from: previous_start,
+            to: previous_end,
+            ..report_query.clone()
+        };
+        let (report, summary, coverage) = build_attribution_report_with_previous(
+            state.store.as_ref(),
+            &report_query,
+            &previous_query,
+        )
+        .await?;
+        (report, Some((summary, coverage)))
+    } else {
+        let report = match shape {
+            AttributionReportShape::Full => {
+                build_attribution_report(state.store.as_ref(), &report_query).await?
             }
-        },
-        previous_report,
-    )?;
+            AttributionReportShape::Harness => {
+                build_attribution_harness_report(state.store.as_ref(), &report_query).await?
+            }
+        };
+        (report, None)
+    };
     let names = Names::load(&state.store, &report).await?;
     let (previous_summary, previous_truncated) = match previous {
         Some((summary, coverage)) => (
@@ -357,7 +403,7 @@ pub async fn get_attribution_report(
         harness_models,
         pull_request_lifecycle,
     } = report;
-    Ok(Json(envelope(AttributionReportView {
+    Ok(Arc::new(AttributionReportView {
         window_days,
         window_start: format_timestamp(window_start),
         window_end: format_timestamp(window_end),
@@ -385,7 +431,7 @@ pub async fn get_attribution_report(
         summary: summary.into(),
         previous_summary,
         previous_truncated,
-    })))
+    }))
 }
 
 fn parse_window_days(days: Option<u16>) -> Result<u16, AppError> {
@@ -448,7 +494,7 @@ struct Names {
 }
 
 impl Names {
-    /// Two directory reads rather than one per id: a report can name up to 1,000 users.
+    /// Targeted batched lookups for only the user and service-account ids named in the report.
     async fn load(store: &AnyStore, report: &AttributionReport) -> Result<Self, AppError> {
         let mut user_ids: HashSet<Uuid> = report.users.iter().map(|user| user.user_id).collect();
         let mut service_account_ids = HashSet::new();
@@ -460,25 +506,22 @@ impl Names {
             user_ids.extend(activity.commit.owner.owner_user_id);
             service_account_ids.extend(activity.commit.owner.owner_service_account_id);
         }
-        let mut names = Self::default();
-        if !user_ids.is_empty() {
-            names.users = store
-                .list_identity_users()
-                .await?
+        let user_id_list: Vec<Uuid> = user_ids.into_iter().collect();
+        let service_account_id_list: Vec<Uuid> = service_account_ids.into_iter().collect();
+        let (users, service_accounts) = tokio::try_join!(
+            store.list_users_by_ids(&user_id_list),
+            store.list_service_accounts_by_ids(&service_account_id_list),
+        )?;
+        Ok(Self {
+            users: users
                 .into_iter()
-                .filter(|identity| user_ids.contains(&identity.user.user_id))
-                .map(|identity| (identity.user.user_id, identity.user.name))
-                .collect();
-        }
-        if !service_account_ids.is_empty() {
-            names.service_accounts = GatewayStore::list_service_accounts(store)
-                .await?
+                .map(|user| (user.user_id, user.name))
+                .collect(),
+            service_accounts: service_accounts
                 .into_iter()
-                .filter(|account| service_account_ids.contains(&account.service_account_id))
                 .map(|account| (account.service_account_id, account.service_account_name))
-                .collect();
-        }
-        Ok(names)
+                .collect(),
+        })
     }
 
     fn user(&self, user_id: Uuid) -> AttributionUserRefView {

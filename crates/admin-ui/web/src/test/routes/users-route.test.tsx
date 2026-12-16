@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { IdentityUsersPayload } from '@/types/api'
-import { UsersPage } from '@/routes/identity/users'
+import { UsersPage } from '@/routes/identity/-users/page'
 import { sanitizeOnboardingUpdateForm } from '@/routes/identity/-user-form'
 
 // Hoisted with the mocks: the route module reads it as it loads.
@@ -24,7 +24,10 @@ const saveProviderCredentialMock = vi.fn()
 const removeProviderCredentialMock = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/identity/users') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useRouter: () => routerMock,
 }))
 
@@ -361,7 +364,7 @@ describe('UsersPage', () => {
       },
     })
 
-    const { UsersPage } = await import('@/routes/identity/users')
+    const { UsersPage } = await import('@/routes/identity/-users/page')
 
     const { rerender } = render(<UsersPage />)
 

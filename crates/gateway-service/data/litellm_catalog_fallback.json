@@ -1,9 +1,9 @@
 {
   "metadata": {
     "source": "vendored_litellm",
-    "etag": "\"5210955656eb727bcb7a0839ead18b544bb8dbd9b2148fff8eaa7a02a9d5ff47\"",
-    "fetched_at": "2026-11-22T10:24:58.629483Z",
-    "checksum": "421f1e943585e8dc71faa07c0974b87c7485b9c6d48a89305f6e1496963ccf89"
+    "etag": "\"af59f0603ba8886e5fd6bce97839b3a8606cdf595659ce00c6ed5fbac2a5458c\"",
+    "fetched_at": "2026-12-07T09:47:25.215721612Z",
+    "checksum": "45c964b16d9eb72338bdd5c05907be988ae4eff45213dc1db67f9c77f17d42b7"
   },
   "providers": {
     "amazon-bedrock": {
@@ -242,11 +242,17 @@
             "input": "0.3000",
             "output": "2.5000",
             "cache_read": "0.0750",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "service_tiers": {
+              "flex": {
+                "input": "0.1500",
+                "output": "1.2500",
+                "cache_read": "0.0375",
+                "cache_write": null
+              },
               "priority": {
                 "input": "0.5250",
                 "output": "4.3750",
@@ -330,11 +336,17 @@
             "input": "1.2500",
             "output": "10.0000",
             "cache_read": "0.3125",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "service_tiers": {
+              "flex": {
+                "input": "0.6250",
+                "output": "5.0000",
+                "cache_read": null,
+                "cache_write": null
+              },
               "priority": {
                 "input": "2.1875",
                 "output": "17.5000",
@@ -454,7 +466,7 @@
             "input": "0.0600",
             "output": "0.2400",
             "cache_read": "0.0150",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null
@@ -494,7 +506,7 @@
             "input": "0.0350",
             "output": "0.1400",
             "cache_read": "0.0088",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null
@@ -530,11 +542,17 @@
             "input": "2.5000",
             "output": "12.5000",
             "cache_read": "0.6250",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "service_tiers": {
+              "flex": {
+                "input": "1.2500",
+                "output": "6.2500",
+                "cache_read": "0.3125",
+                "cache_write": null
+              },
               "priority": {
                 "input": "4.3750",
                 "output": "21.8750",
@@ -578,7 +596,7 @@
             "input": "0.8000",
             "output": "3.2000",
             "cache_read": "0.2000",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
@@ -10913,10 +10931,24 @@
             "input": "0.3960",
             "output": "3.3110",
             "cache_read": "0.0990",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
-            "output_image": null
+            "output_image": null,
+            "service_tiers": {
+              "flex": {
+                "input": "0.1980",
+                "output": "1.6555",
+                "cache_read": "0.0495",
+                "cache_write": null
+              },
+              "priority": {
+                "input": "0.6930",
+                "output": "5.7943",
+                "cache_read": "0.1733",
+                "cache_write": null
+              }
+            }
           },
           "limit": {
             "context": null,
@@ -10953,7 +10985,7 @@
             "input": "1.3750",
             "output": "11.0000",
             "cache_read": "0.3438",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null
@@ -10993,7 +11025,7 @@
             "input": "0.0630",
             "output": "0.2520",
             "cache_read": "0.0158",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null
@@ -11033,7 +11065,7 @@
             "input": "0.0370",
             "output": "0.1480",
             "cache_read": "0.0093",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null
@@ -11069,7 +11101,7 @@
             "input": "0.8400",
             "output": "3.3600",
             "cache_read": "0.2100",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
@@ -11078,6 +11110,12 @@
                 "input": "0.4200",
                 "output": "1.6800",
                 "cache_read": "0.1050",
+                "cache_write": null
+              },
+              "priority": {
+                "input": "1.4700",
+                "output": "5.8800",
+                "cache_read": "0.3675",
                 "cache_write": null
               }
             }
@@ -12727,7 +12765,21 @@
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
-            "output_image": null
+            "output_image": null,
+            "service_tiers": {
+              "flex": {
+                "input": "0.2900",
+                "output": "0.8400",
+                "cache_read": null,
+                "cache_write": null
+              },
+              "priority": {
+                "input": "1.0150",
+                "output": "2.9400",
+                "cache_read": null,
+                "cache_write": null
+              }
+            }
           },
           "limit": {
             "context": null,
@@ -21851,10 +21903,24 @@
             "input": "0.4290",
             "output": "3.5970",
             "cache_read": "0.1073",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
-            "output_image": null
+            "output_image": null,
+            "service_tiers": {
+              "flex": {
+                "input": "0.2145",
+                "output": "1.7985",
+                "cache_read": "0.0536",
+                "cache_write": null
+              },
+              "priority": {
+                "input": "0.7508",
+                "output": "6.2948",
+                "cache_read": "0.1877",
+                "cache_write": null
+              }
+            }
           },
           "limit": {
             "context": null,
@@ -21891,7 +21957,7 @@
             "input": "1.3750",
             "output": "11.0000",
             "cache_read": "0.3438",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null
@@ -21931,7 +21997,7 @@
             "input": "0.0780",
             "output": "0.3120",
             "cache_read": "0.0195",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null
@@ -21971,7 +22037,7 @@
             "input": "0.0460",
             "output": "0.1840",
             "cache_read": "0.0115",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null
@@ -22007,7 +22073,7 @@
             "input": "1.0500",
             "output": "4.2000",
             "cache_read": "0.2625",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
@@ -22016,6 +22082,12 @@
                 "input": "0.5250",
                 "output": "2.1000",
                 "cache_read": "0.1313",
+                "cache_write": null
+              },
+              "priority": {
+                "input": "1.8375",
+                "output": "7.3500",
+                "cache_read": "0.4594",
                 "cache_write": null
               }
             }
@@ -23105,6 +23177,12 @@
                 "output": "1.1100",
                 "cache_read": null,
                 "cache_write": null
+              },
+              "priority": {
+                "input": "1.2950",
+                "output": "3.8850",
+                "cache_read": null,
+                "cache_write": null
               }
             }
           },
@@ -23346,6 +23424,44 @@
             ]
           }
         },
+        "global.amazon.ergo-1.0": {
+          "id": "global.amazon.ergo-1.0",
+          "display_name": "global.amazon.ergo-1.0",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "1.0000",
+            "output": "3.0000",
+            "cache_read": "0.0300",
+            "cache_write": "1.2500",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": null,
+            "input": 868928,
+            "output": 131072
+          },
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "global.amazon.nova-2-lite-v1:0": {
           "id": "global.amazon.nova-2-lite-v1:0",
           "display_name": "global.amazon.nova-2-lite-v1:0",
@@ -23365,11 +23481,17 @@
             "input": "0.3000",
             "output": "2.5000",
             "cache_read": "0.0750",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "service_tiers": {
+              "flex": {
+                "input": "0.1500",
+                "output": "1.2500",
+                "cache_read": "0.0375",
+                "cache_write": null
+              },
               "priority": {
                 "input": "0.5250",
                 "output": "4.3750",
@@ -24535,20 +24657,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "4.0000",
-            "output": "20.0000",
-            "cache_read": "0.4000",
-            "cache_write": "5.0000",
+            "input": "5.0000",
+            "output": "30.0000",
+            "cache_read": "0.5000",
+            "cache_write": "6.2500",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "8.0000",
-                "output": "30.0000",
-                "cache_read": "0.8000",
-                "cache_write": "10.0000"
+                "input": "10.0000",
+                "output": "45.0000",
+                "cache_read": "1.0000",
+                "cache_write": "12.5000"
               }
             ]
           },
@@ -24676,6 +24798,60 @@
                 ]
               }
             }
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "global.openai.gpt-6-cyber": {
+          "id": "global.openai.gpt-6-cyber",
+          "display_name": "global.openai.gpt-6-cyber",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "20.0000",
+            "output": "100.0000",
+            "cache_read": "2.0000",
+            "cache_write": "25.0000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "40.0000",
+                "output": "150.0000",
+                "cache_read": "4.0000",
+                "cache_write": "50.0000"
+              }
+            ]
           },
           "limit": {
             "context": null,
@@ -25086,6 +25262,114 @@
                 "output": "30.0000",
                 "cache_read": "0.8000",
                 "cache_write": "10.0000"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "global.openai.gpt-daybreak-blue-6-luna": {
+          "id": "global.openai.gpt-daybreak-blue-6-luna",
+          "display_name": "global.openai.gpt-daybreak-blue-6-luna",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.1000",
+            "output": "0.5000",
+            "cache_read": "0.0100",
+            "cache_write": "0.1250",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "0.2000",
+                "output": "0.7500",
+                "cache_read": "0.0200",
+                "cache_write": "0.2500"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "global.openai.gpt-daybreak-blue-6-sol": {
+          "id": "global.openai.gpt-daybreak-blue-6-sol",
+          "display_name": "global.openai.gpt-daybreak-blue-6-sol",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.0000",
+            "output": "10.0000",
+            "cache_read": "0.2000",
+            "cache_write": "2.5000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "4.0000",
+                "output": "15.0000",
+                "cache_read": "0.4000",
+                "cache_write": "5.0000"
               }
             ]
           },
@@ -26167,7 +26451,7 @@
             "input": "0.3960",
             "output": "3.3110",
             "cache_read": "0.0990",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
@@ -27963,6 +28247,12 @@
             "output_audio": null,
             "output_image": null,
             "service_tiers": {
+              "flex": {
+                "input": "0.3000",
+                "output": "1.2500",
+                "cache_read": null,
+                "cache_write": null
+              },
               "priority": {
                 "input": "1.0500",
                 "output": "4.3800",
@@ -28638,20 +28928,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "4.4000",
-            "output": "22.0000",
-            "cache_read": "0.4400",
-            "cache_write": "5.5000",
+            "input": "5.5000",
+            "output": "33.0000",
+            "cache_read": "0.5500",
+            "cache_write": "6.8750",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "8.8000",
-                "output": "33.0000",
-                "cache_read": "0.8800",
-                "cache_write": "11.0000"
+                "input": "11.0000",
+                "output": "49.5000",
+                "cache_read": "1.1000",
+                "cache_write": "13.7500"
               }
             ]
           },
@@ -28779,6 +29069,60 @@
                 ]
               }
             }
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "openai.gpt-6-cyber": {
+          "id": "openai.gpt-6-cyber",
+          "display_name": "openai.gpt-6-cyber",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "22.0000",
+            "output": "110.0000",
+            "cache_read": "2.2000",
+            "cache_write": "27.5000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "44.0000",
+                "output": "165.0000",
+                "cache_read": "4.4000",
+                "cache_write": "55.0000"
+              }
+            ]
           },
           "limit": {
             "context": null,
@@ -29165,6 +29509,114 @@
                 "output": "33.0000",
                 "cache_read": "0.8800",
                 "cache_write": "11.0000"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "openai.gpt-daybreak-blue-6-luna": {
+          "id": "openai.gpt-daybreak-blue-6-luna",
+          "display_name": "openai.gpt-daybreak-blue-6-luna",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.1100",
+            "output": "0.5500",
+            "cache_read": "0.0110",
+            "cache_write": "0.1375",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "0.2200",
+                "output": "0.8250",
+                "cache_read": "0.0220",
+                "cache_write": "0.2750"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "openai.gpt-daybreak-blue-6-sol": {
+          "id": "openai.gpt-daybreak-blue-6-sol",
+          "display_name": "openai.gpt-daybreak-blue-6-sol",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.2000",
+            "output": "11.0000",
+            "cache_read": "0.2200",
+            "cache_write": "2.7500",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "4.4000",
+                "output": "16.5000",
+                "cache_read": "0.4400",
+                "cache_write": "5.5000"
               }
             ]
           },
@@ -29604,6 +30056,12 @@
                 "output": "0.4400",
                 "cache_read": null,
                 "cache_write": null
+              },
+              "priority": {
+                "input": "0.3850",
+                "output": "1.5400",
+                "cache_read": null,
+                "cache_write": null
               }
             }
           },
@@ -29805,6 +30263,12 @@
             "output_audio": null,
             "output_image": null,
             "service_tiers": {
+              "flex": {
+                "input": "0.0750",
+                "output": "0.3000",
+                "cache_read": null,
+                "cache_write": null
+              },
               "priority": {
                 "input": "0.2625",
                 "output": "1.0500",
@@ -29903,7 +30367,21 @@
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
-            "output_image": null
+            "output_image": null,
+            "service_tiers": {
+              "flex": {
+                "input": "0.2250",
+                "output": "0.9000",
+                "cache_read": null,
+                "cache_write": null
+              },
+              "priority": {
+                "input": "0.7875",
+                "output": "3.1500",
+                "cache_read": null,
+                "cache_write": null
+              }
+            }
           },
           "limit": {
             "context": null,
@@ -29985,7 +30463,7 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.1500",
+            "input": "0.1400",
             "output": "1.2000",
             "cache_read": null,
             "cache_write": null,
@@ -30101,6 +30579,12 @@
             "output_audio": null,
             "output_image": null,
             "service_tiers": {
+              "flex": {
+                "input": "0.2600",
+                "output": "1.3300",
+                "cache_read": null,
+                "cache_write": null
+              },
               "priority": {
                 "input": "0.9300",
                 "output": "4.6600",
@@ -33450,9 +33934,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "3.3000",
-            "output": "19.8000",
-            "cache_read": "0.3300",
+            "input": "3.3750",
+            "output": "20.2500",
+            "cache_read": "0.3375",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -33540,20 +34024,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.2640",
-            "output": "1.5840",
-            "cache_read": "0.0264",
-            "cache_write": "0.3300",
+            "input": "0.2700",
+            "output": "1.6200",
+            "cache_read": "0.0270",
+            "cache_write": "0.3375",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "0.5280",
-                "output": "2.3760",
-                "cache_read": "0.0528",
-                "cache_write": "0.6600"
+                "input": "0.5400",
+                "output": "2.4300",
+                "cache_read": "0.0540",
+                "cache_write": "0.6750"
               }
             ]
           },
@@ -33594,20 +34078,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.6400",
-            "output": "15.8400",
-            "cache_read": "0.2640",
-            "cache_write": "3.3000",
+            "input": "2.7000",
+            "output": "16.2000",
+            "cache_read": "0.2700",
+            "cache_write": "3.3750",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "5.2800",
-                "output": "23.7600",
-                "cache_read": "0.5280",
-                "cache_write": "6.6000"
+                "input": "5.4000",
+                "output": "24.3000",
+                "cache_read": "0.5400",
+                "cache_write": "6.7500"
               }
             ]
           },
@@ -34589,9 +35073,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "3.3000",
-            "output": "19.8000",
-            "cache_read": "0.3300",
+            "input": "3.3750",
+            "output": "20.2500",
+            "cache_read": "0.3375",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -34634,20 +35118,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.2640",
-            "output": "1.5840",
-            "cache_read": "0.0264",
-            "cache_write": "0.3300",
+            "input": "0.2700",
+            "output": "1.6200",
+            "cache_read": "0.0270",
+            "cache_write": "0.3375",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "0.5280",
-                "output": "2.3760",
-                "cache_read": "0.0528",
-                "cache_write": "0.6600"
+                "input": "0.5400",
+                "output": "2.4300",
+                "cache_read": "0.0540",
+                "cache_write": "0.6750"
               }
             ],
             "service_tiers": {
@@ -34720,20 +35204,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.6400",
-            "output": "15.8400",
-            "cache_read": "0.2640",
-            "cache_write": "3.3000",
+            "input": "2.7000",
+            "output": "16.2000",
+            "cache_read": "0.2700",
+            "cache_write": "3.3750",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "5.2800",
-                "output": "23.7600",
-                "cache_read": "0.5280",
-                "cache_write": "6.6000"
+                "input": "5.4000",
+                "output": "24.3000",
+                "cache_read": "0.5400",
+                "cache_write": "6.7500"
               }
             ],
             "service_tiers": {
@@ -35529,7 +36013,21 @@
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
-            "output_image": null
+            "output_image": null,
+            "service_tiers": {
+              "flex": {
+                "input": "0.1200",
+                "output": "0.3600",
+                "cache_read": null,
+                "cache_write": null
+              },
+              "priority": {
+                "input": "0.4200",
+                "output": "1.2600",
+                "cache_read": null,
+                "cache_write": null
+              }
+            }
           },
           "limit": {
             "context": null,
@@ -35568,7 +36066,21 @@
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
-            "output_image": null
+            "output_image": null,
+            "service_tiers": {
+              "flex": {
+                "input": "0.0360",
+                "output": "0.1440",
+                "cache_read": null,
+                "cache_write": null
+              },
+              "priority": {
+                "input": "0.1320",
+                "output": "0.5040",
+                "cache_read": null,
+                "cache_write": null
+              }
+            }
           },
           "limit": {
             "context": null,
@@ -35606,7 +36118,21 @@
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
-            "output_image": null
+            "output_image": null,
+            "service_tiers": {
+              "flex": {
+                "input": "0.0360",
+                "output": "0.1440",
+                "cache_read": null,
+                "cache_write": null
+              },
+              "priority": {
+                "input": "0.1320",
+                "output": "0.4800",
+                "cache_read": null,
+                "cache_write": null
+              }
+            }
           },
           "limit": {
             "context": null,
@@ -35644,7 +36170,21 @@
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
-            "output_image": null
+            "output_image": null,
+            "service_tiers": {
+              "flex": {
+                "input": "0.0900",
+                "output": "0.3900",
+                "cache_read": null,
+                "cache_write": null
+              },
+              "priority": {
+                "input": "0.3150",
+                "output": "1.3650",
+                "cache_read": null,
+                "cache_write": null
+              }
+            }
           },
           "limit": {
             "context": null,
@@ -35682,10 +36222,55 @@
           },
           "cost": {
             "conditions": {},
-            "input": "3.3000",
-            "output": "19.8000",
-            "cache_read": "0.3300",
+            "input": "3.3750",
+            "output": "20.2500",
+            "cache_read": "0.3375",
             "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "us-gov.openai.gpt-5.6-cyber": {
+          "id": "us-gov.openai.gpt-5.6-cyber",
+          "display_name": "us-gov.openai.gpt-5.6-cyber",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "16.8750",
+            "output": "101.2500",
+            "cache_read": "1.6875",
+            "cache_write": "21.0938",
             "input_audio": null,
             "output_audio": null,
             "output_image": null
@@ -35727,20 +36312,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "0.2640",
-            "output": "1.5840",
-            "cache_read": "0.0264",
-            "cache_write": "0.3300",
+            "input": "0.2700",
+            "output": "1.6200",
+            "cache_read": "0.0270",
+            "cache_write": "0.3375",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "0.5280",
-                "output": "2.3760",
-                "cache_read": "0.0528",
-                "cache_write": "0.6600"
+                "input": "0.5400",
+                "output": "2.4300",
+                "cache_read": "0.0540",
+                "cache_write": "0.6750"
               }
             ]
           },
@@ -35781,20 +36366,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.6400",
-            "output": "15.8400",
-            "cache_read": "0.2640",
-            "cache_write": "3.3000",
+            "input": "2.7000",
+            "output": "16.2000",
+            "cache_read": "0.2700",
+            "cache_write": "3.3750",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "5.2800",
-                "output": "23.7600",
-                "cache_read": "0.5280",
-                "cache_write": "6.6000"
+                "input": "5.4000",
+                "output": "24.3000",
+                "cache_read": "0.5400",
+                "cache_write": "6.7500"
               }
             ]
           },
@@ -35841,7 +36426,21 @@
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
-            "output_image": null
+            "output_image": null,
+            "service_tiers": {
+              "flex": {
+                "input": "0.0900",
+                "output": "0.3600",
+                "cache_read": null,
+                "cache_write": null
+              },
+              "priority": {
+                "input": "0.3150",
+                "output": "1.2600",
+                "cache_read": null,
+                "cache_write": null
+              }
+            }
           },
           "limit": {
             "context": null,
@@ -35885,7 +36484,21 @@
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
-            "output_image": null
+            "output_image": null,
+            "service_tiers": {
+              "flex": {
+                "input": "0.0420",
+                "output": "0.1800",
+                "cache_read": null,
+                "cache_write": null
+              },
+              "priority": {
+                "input": "0.1470",
+                "output": "0.6300",
+                "cache_read": null,
+                "cache_write": null
+              }
+            }
           },
           "limit": {
             "context": null,
@@ -35929,7 +36542,21 @@
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
-            "output_image": null
+            "output_image": null,
+            "service_tiers": {
+              "flex": {
+                "input": "1.3200",
+                "output": "3.9600",
+                "cache_read": "0.3300",
+                "cache_write": null
+              },
+              "priority": {
+                "input": "4.6200",
+                "output": "13.8600",
+                "cache_read": "1.1550",
+                "cache_write": null
+              }
+            }
           },
           "limit": {
             "context": null,
@@ -36005,6 +36632,44 @@
             ]
           }
         },
+        "us.amazon.ergo-1.0": {
+          "id": "us.amazon.ergo-1.0",
+          "display_name": "us.amazon.ergo-1.0",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "1.1000",
+            "output": "3.3000",
+            "cache_read": "0.0330",
+            "cache_write": "1.3750",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": null,
+            "input": 868928,
+            "output": 131072
+          },
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "us.amazon.nova-2-lite-v1:0": {
           "id": "us.amazon.nova-2-lite-v1:0",
           "display_name": "us.amazon.nova-2-lite-v1:0",
@@ -36024,7 +36689,7 @@
             "input": "0.3300",
             "output": "2.7500",
             "cache_read": "0.0825",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
@@ -36078,11 +36743,17 @@
             "input": "1.3750",
             "output": "11.0000",
             "cache_read": "0.3438",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "service_tiers": {
+              "flex": {
+                "input": "0.6875",
+                "output": "5.5000",
+                "cache_read": null,
+                "cache_write": null
+              },
               "priority": {
                 "input": "2.4063",
                 "output": "19.2500",
@@ -36168,7 +36839,7 @@
             "input": "0.0600",
             "output": "0.2400",
             "cache_read": "0.0150",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null
@@ -36208,7 +36879,7 @@
             "input": "0.0350",
             "output": "0.1400",
             "cache_read": "0.0088",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null
@@ -36244,7 +36915,7 @@
             "input": "0.8000",
             "output": "3.2000",
             "cache_read": "0.2000",
-            "cache_write": null,
+            "cache_write": "0.0000",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
@@ -38274,20 +38945,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "4.4000",
-            "output": "22.0000",
-            "cache_read": "0.4400",
-            "cache_write": "5.5000",
+            "input": "5.5000",
+            "output": "33.0000",
+            "cache_read": "0.5500",
+            "cache_write": "6.8750",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "8.8000",
-                "output": "33.0000",
-                "cache_read": "0.8800",
-                "cache_write": "11.0000"
+                "input": "11.0000",
+                "output": "49.5000",
+                "cache_read": "1.1000",
+                "cache_write": "13.7500"
               }
             ]
           },
@@ -38415,6 +39086,60 @@
                 ]
               }
             }
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "us.openai.gpt-6-cyber": {
+          "id": "us.openai.gpt-6-cyber",
+          "display_name": "us.openai.gpt-6-cyber",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "22.0000",
+            "output": "110.0000",
+            "cache_read": "2.2000",
+            "cache_write": "27.5000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "44.0000",
+                "output": "165.0000",
+                "cache_read": "4.4000",
+                "cache_write": "55.0000"
+              }
+            ]
           },
           "limit": {
             "context": null,
@@ -38825,6 +39550,114 @@
                 "output": "33.0000",
                 "cache_read": "0.8800",
                 "cache_write": "11.0000"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "us.openai.gpt-daybreak-blue-6-luna": {
+          "id": "us.openai.gpt-daybreak-blue-6-luna",
+          "display_name": "us.openai.gpt-daybreak-blue-6-luna",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.1100",
+            "output": "0.5500",
+            "cache_read": "0.0110",
+            "cache_write": "0.1375",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "0.2200",
+                "output": "0.8250",
+                "cache_read": "0.0220",
+                "cache_write": "0.2750"
+              }
+            ]
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "us.openai.gpt-daybreak-blue-6-sol": {
+          "id": "us.openai.gpt-daybreak-blue-6-sol",
+          "display_name": "us.openai.gpt-daybreak-blue-6-sol",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": null,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.2000",
+            "output": "11.0000",
+            "cache_read": "0.2200",
+            "cache_write": "2.7500",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "4.4000",
+                "output": "16.5000",
+                "cache_read": "0.4400",
+                "cache_write": "5.5000"
               }
             ]
           },
@@ -40200,7 +41033,7 @@
           },
           "limit": {
             "context": null,
-            "input": 200000,
+            "input": 936000,
             "output": 64000
           },
           "modalities": {
@@ -40245,7 +41078,7 @@
           },
           "limit": {
             "context": null,
-            "input": 200000,
+            "input": 936000,
             "output": 64000
           },
           "modalities": {
@@ -40290,8 +41123,8 @@
           },
           "limit": {
             "context": null,
-            "input": 200000,
-            "output": 64000
+            "input": 1000000,
+            "output": 128000
           },
           "modalities": {
             "input": [
@@ -40423,8 +41256,8 @@
           },
           "limit": {
             "context": null,
-            "input": 128000,
-            "output": 16000
+            "input": 936000,
+            "output": 128000
           },
           "modalities": {
             "input": [
@@ -40592,7 +41425,7 @@
           },
           "limit": {
             "context": null,
-            "input": 200000,
+            "input": 936000,
             "output": 64000
           },
           "modalities": {
@@ -40637,7 +41470,7 @@
           },
           "limit": {
             "context": null,
-            "input": 200000,
+            "input": 1000000,
             "output": 128000
           },
           "modalities": {
@@ -40761,7 +41594,7 @@
           },
           "limit": {
             "context": null,
-            "input": 200000,
+            "input": 936000,
             "output": 64000
           },
           "modalities": {
@@ -40806,7 +41639,7 @@
           },
           "limit": {
             "context": null,
-            "input": 200000,
+            "input": 936000,
             "output": 128000
           },
           "modalities": {
@@ -40930,7 +41763,7 @@
           },
           "limit": {
             "context": null,
-            "input": 200000,
+            "input": 983040,
             "output": 65536
           },
           "modalities": {
@@ -40965,9 +41798,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.0000",
-            "output": "10.0000",
-            "cache_read": "0.1000",
+            "input": "4.0000",
+            "output": "20.0000",
+            "cache_read": "0.2000",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -40975,7 +41808,7 @@
           },
           "limit": {
             "context": null,
-            "input": 200000,
+            "input": 983040,
             "output": 65536
           },
           "modalities": {
@@ -41010,9 +41843,9 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.0000",
-            "output": "10.0000",
-            "cache_read": "0.1000",
+            "input": "4.0000",
+            "output": "20.0000",
+            "cache_read": "0.2000",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -41965,7 +42798,7 @@
           },
           "limit": {
             "context": null,
-            "input": 200000,
+            "input": 922000,
             "output": 128000
           },
           "modalities": {
@@ -42019,7 +42852,7 @@
           },
           "limit": {
             "context": null,
-            "input": 272000,
+            "input": 922000,
             "output": 128000
           },
           "modalities": {
@@ -42127,7 +42960,7 @@
           },
           "limit": {
             "context": null,
-            "input": 922000,
+            "input": 1050000,
             "output": 128000
           },
           "modalities": {
@@ -42181,7 +43014,7 @@
           },
           "limit": {
             "context": null,
-            "input": 922000,
+            "input": 872000,
             "output": 128000
           },
           "modalities": {
@@ -42235,7 +43068,7 @@
           },
           "limit": {
             "context": null,
-            "input": 922000,
+            "input": 872000,
             "output": 128000
           },
           "modalities": {
@@ -42952,7 +43785,7 @@
           },
           "limit": {
             "context": null,
-            "input": 128000,
+            "input": 922000,
             "output": 128000
           },
           "modalities": {
@@ -42997,7 +43830,7 @@
           },
           "limit": {
             "context": null,
-            "input": 128000,
+            "input": 922000,
             "output": 128000
           },
           "modalities": {
@@ -43657,6 +44490,45 @@
             ]
           }
         },
+        "deepseek-ai/deepseek-v4.1-flash-1017-maas": {
+          "id": "deepseek-ai/deepseek-v4.1-flash-1017-maas",
+          "display_name": "deepseek-ai/deepseek-v4.1-flash-1017-maas",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": []
+          },
+          "cost": {
+            "conditions": {},
+            "input": "0.3000",
+            "output": "1.2000",
+            "cache_read": "0.0060",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null
+          },
+          "limit": {
+            "context": null,
+            "input": 1048576,
+            "output": 393216
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "deepseek-ai/deepseek-v4.1-flash-maas": {
           "id": "deepseek-ai/deepseek-v4.1-flash-maas",
           "display_name": "deepseek-ai/deepseek-v4.1-flash-maas",
@@ -43684,7 +44556,7 @@
           "limit": {
             "context": null,
             "input": 1048576,
-            "output": 1048576
+            "output": 393216
           },
           "modalities": {
             "input": [
@@ -43714,7 +44586,7 @@
             "conditions": {},
             "input": "0.1500",
             "output": "0.6000",
-            "cache_read": null,
+            "cache_read": "0.0375",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -43750,7 +44622,7 @@
             "conditions": {},
             "input": "0.0750",
             "output": "0.3000",
-            "cache_read": null,
+            "cache_read": "0.0188",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
@@ -44853,7 +45725,7 @@
           },
           "cost": {
             "conditions": {},
-            "input": null,
+            "input": "2.0000",
             "output": "12.0000",
             "cache_read": null,
             "cache_write": null,
@@ -44885,7 +45757,13 @@
             "attachment": null,
             "temperature": null,
             "knowledge": null,
-            "reasoning_options": []
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": false,
+              "responses": false,
+              "embeddings": false,
+              "images": false
+            }
           },
           "cost": {
             "conditions": {},
@@ -44903,7 +45781,9 @@
             "output": null
           },
           "modalities": {
-            "input": [],
+            "input": [
+              "audio"
+            ],
             "output": [
               "text"
             ]
@@ -45396,18 +46276,18 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.0000",
-            "output": "10.0000",
-            "cache_read": "0.1000",
+            "input": "4.0000",
+            "output": "20.0000",
+            "cache_read": "0.2000",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "service_tiers": {
               "priority": {
-                "input": "3.6000",
-                "output": "18.0000",
-                "cache_read": "0.1800",
+                "input": "7.2000",
+                "output": "36.0000",
+                "cache_read": "0.3600",
                 "cache_write": null
               }
             }
@@ -45506,18 +46386,18 @@
           },
           "cost": {
             "conditions": {},
-            "input": "2.0000",
-            "output": "10.0000",
-            "cache_read": "0.1000",
+            "input": "4.0000",
+            "output": "20.0000",
+            "cache_read": "0.2000",
             "cache_write": null,
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "service_tiers": {
               "priority": {
-                "input": "3.6000",
-                "output": "18.0000",
-                "cache_read": "0.1800",
+                "input": "7.2000",
+                "output": "36.0000",
+                "cache_read": "0.3600",
                 "cache_write": null
               }
             }
@@ -45652,6 +46532,61 @@
         "gemini-4-neon": {
           "id": "gemini-4-neon",
           "display_name": "gemini-4-neon",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": true,
+              "responses": false,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "3.0000",
+            "output": "15.0000",
+            "cache_read": "0.1500",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "service_tiers": {
+              "priority": {
+                "input": "5.4000",
+                "output": "27.0000",
+                "cache_read": "0.2700",
+                "cache_write": null
+              }
+            }
+          },
+          "limit": {
+            "context": null,
+            "input": 1048576,
+            "output": 1048576
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image",
+              "audio",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "gemini-4-neon-cyber-permissive": {
+          "id": "gemini-4-neon-cyber-permissive",
+          "display_name": "gemini-4-neon-cyber-permissive",
           "release_date": "",
           "last_updated": "",
           "metadata": {
@@ -49746,16 +50681,7 @@
             "cache_write_1h": "10.0000",
             "input_audio": null,
             "output_audio": null,
-            "output_image": null,
-            "service_tiers": {
-              "priority": {
-                "input": "10.0000",
-                "output": "50.0000",
-                "cache_read": "1.0000",
-                "cache_write": "12.5000",
-                "cache_write_1h": "20.0000"
-              }
-            }
+            "output_image": null
           },
           "limit": {
             "context": null,
@@ -50135,7 +51061,7 @@
           },
           "limit": {
             "context": null,
-            "input": 400000,
+            "input": 272000,
             "output": 128000
           },
           "modalities": {
@@ -50302,20 +51228,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "4.0000",
-            "output": "20.0000",
-            "cache_read": "0.4000",
-            "cache_write": "5.0000",
+            "input": "5.0000",
+            "output": "30.0000",
+            "cache_read": "0.5000",
+            "cache_write": "6.2500",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "8.0000",
-                "output": "30.0000",
-                "cache_read": "0.8000",
-                "cache_write": "10.0000"
+                "input": "10.0000",
+                "output": "45.0000",
+                "cache_read": "1.0000",
+                "cache_write": "12.5000"
               }
             ]
           },
@@ -54646,50 +55572,50 @@
           },
           "cost": {
             "conditions": {},
-            "input": "4.0000",
-            "output": "20.0000",
-            "cache_read": "0.4000",
-            "cache_write": "5.0000",
+            "input": "5.0000",
+            "output": "30.0000",
+            "cache_read": "0.5000",
+            "cache_write": "6.2500",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "8.0000",
-                "output": "30.0000",
-                "cache_read": "0.8000",
-                "cache_write": "10.0000"
+                "input": "10.0000",
+                "output": "45.0000",
+                "cache_read": "1.0000",
+                "cache_write": "12.5000"
               }
             ],
             "service_tiers": {
               "flex": {
-                "input": "2.0000",
-                "output": "10.0000",
-                "cache_read": "0.2000",
-                "cache_write": "2.5000",
+                "input": "2.5000",
+                "output": "15.0000",
+                "cache_read": "0.2500",
+                "cache_write": "3.1250",
                 "context_tiers": [
                   {
                     "above_input_tokens": 272000,
-                    "input": "4.0000",
-                    "output": "15.0000",
-                    "cache_read": "0.4000",
-                    "cache_write": "5.0000"
+                    "input": "5.0000",
+                    "output": "22.5000",
+                    "cache_read": "0.5000",
+                    "cache_write": "6.2500"
                   }
                 ]
               },
               "priority": {
-                "input": "8.0000",
-                "output": "40.0000",
-                "cache_read": "0.8000",
-                "cache_write": "10.0000",
+                "input": "10.0000",
+                "output": "60.0000",
+                "cache_read": "1.0000",
+                "cache_write": "12.5000",
                 "context_tiers": [
                   {
                     "above_input_tokens": 272000,
-                    "input": "16.0000",
-                    "output": "60.0000",
-                    "cache_read": "1.6000",
-                    "cache_write": "20.0000"
+                    "input": "20.0000",
+                    "output": "90.0000",
+                    "cache_read": "2.0000",
+                    "cache_write": "25.0000"
                   }
                 ]
               }
@@ -54872,50 +55798,50 @@
           },
           "cost": {
             "conditions": {},
-            "input": "4.0000",
-            "output": "20.0000",
-            "cache_read": "0.4000",
-            "cache_write": "5.0000",
+            "input": "5.0000",
+            "output": "30.0000",
+            "cache_read": "0.5000",
+            "cache_write": "6.2500",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "8.0000",
-                "output": "30.0000",
-                "cache_read": "0.8000",
-                "cache_write": "10.0000"
+                "input": "10.0000",
+                "output": "45.0000",
+                "cache_read": "1.0000",
+                "cache_write": "12.5000"
               }
             ],
             "service_tiers": {
               "flex": {
-                "input": "2.0000",
-                "output": "10.0000",
-                "cache_read": "0.2000",
-                "cache_write": "2.5000",
+                "input": "2.5000",
+                "output": "15.0000",
+                "cache_read": "0.2500",
+                "cache_write": "3.1250",
                 "context_tiers": [
                   {
                     "above_input_tokens": 272000,
-                    "input": "4.0000",
-                    "output": "15.0000",
-                    "cache_read": "0.4000",
-                    "cache_write": "5.0000"
+                    "input": "5.0000",
+                    "output": "22.5000",
+                    "cache_read": "0.5000",
+                    "cache_write": "6.2500"
                   }
                 ]
               },
               "priority": {
-                "input": "8.0000",
-                "output": "40.0000",
-                "cache_read": "0.8000",
-                "cache_write": "10.0000",
+                "input": "10.0000",
+                "output": "60.0000",
+                "cache_read": "1.0000",
+                "cache_write": "12.5000",
                 "context_tiers": [
                   {
                     "above_input_tokens": 272000,
-                    "input": "16.0000",
-                    "output": "60.0000",
-                    "cache_read": "1.6000",
-                    "cache_write": "20.0000"
+                    "input": "20.0000",
+                    "output": "90.0000",
+                    "cache_read": "2.0000",
+                    "cache_write": "25.0000"
                   }
                 ]
               }
@@ -55123,6 +56049,77 @@
             ]
           }
         },
+        "gpt-6-astra-healthcare": {
+          "id": "gpt-6-astra-healthcare",
+          "display_name": "gpt-6-astra-healthcare",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": false,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "10.0000",
+            "output": "50.0000",
+            "cache_read": "1.0000",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "20.0000",
+                "output": "75.0000",
+                "cache_read": "2.0000",
+                "cache_write": null
+              }
+            ],
+            "service_tiers": {
+              "priority": {
+                "input": "20.0000",
+                "output": "100.0000",
+                "cache_read": "2.0000",
+                "cache_write": null,
+                "context_tiers": [
+                  {
+                    "above_input_tokens": 272000,
+                    "input": "40.0000",
+                    "output": "150.0000",
+                    "cache_read": "4.0000",
+                    "cache_write": null
+                  }
+                ]
+              }
+            }
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "gpt-6-astra-law": {
           "id": "gpt-6-astra-law",
           "display_name": "gpt-6-astra-law",
@@ -55212,7 +56209,7 @@
                 "input": "40.0000",
                 "output": "150.0000",
                 "cache_read": "4.0000",
-                "cache_write": null
+                "cache_write": "50.0000"
               }
             ]
           },
@@ -55553,6 +56550,77 @@
             ]
           }
         },
+        "gpt-6.1-sol-healthcare": {
+          "id": "gpt-6.1-sol-healthcare",
+          "display_name": "gpt-6.1-sol-healthcare",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": false,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.0000",
+            "output": "10.0000",
+            "cache_read": "0.1000",
+            "cache_write": null,
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "4.0000",
+                "output": "15.0000",
+                "cache_read": "0.2000",
+                "cache_write": null
+              }
+            ],
+            "service_tiers": {
+              "priority": {
+                "input": "4.0000",
+                "output": "20.0000",
+                "cache_read": "0.2000",
+                "cache_write": null,
+                "context_tiers": [
+                  {
+                    "above_input_tokens": 272000,
+                    "input": "8.0000",
+                    "output": "30.0000",
+                    "cache_read": "0.4000",
+                    "cache_write": null
+                  }
+                ]
+              }
+            }
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "gpt-6.1-terra": {
           "id": "gpt-6.1-terra",
           "display_name": "gpt-6.1-terra",
@@ -55725,6 +56793,77 @@
             ]
           }
         },
+        "gpt-6.2-astra-healthcare": {
+          "id": "gpt-6.2-astra-healthcare",
+          "display_name": "gpt-6.2-astra-healthcare",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": false,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "8.0000",
+            "output": "40.0000",
+            "cache_read": "0.4000",
+            "cache_write": "10.0000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "16.0000",
+                "output": "60.0000",
+                "cache_read": "0.8000",
+                "cache_write": "20.0000"
+              }
+            ],
+            "service_tiers": {
+              "priority": {
+                "input": "16.0000",
+                "output": "80.0000",
+                "cache_read": "0.8000",
+                "cache_write": null,
+                "context_tiers": [
+                  {
+                    "above_input_tokens": 272000,
+                    "input": "32.0000",
+                    "output": "120.0000",
+                    "cache_read": "1.6000",
+                    "cache_write": null
+                  }
+                ]
+              }
+            }
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
         "gpt-6.2-astra-law": {
           "id": "gpt-6.2-astra-law",
           "display_name": "gpt-6.2-astra-law",
@@ -55845,6 +56984,77 @@
                     "output": "45.0000",
                     "cache_read": "0.6000",
                     "cache_write": "15.0000"
+                  }
+                ]
+              }
+            }
+          },
+          "limit": {
+            "context": null,
+            "input": 922000,
+            "output": 128000
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "gpt-6.2-sol-healthcare": {
+          "id": "gpt-6.2-sol-healthcare",
+          "display_name": "gpt-6.2-sol-healthcare",
+          "release_date": "",
+          "last_updated": "",
+          "metadata": {
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "attachment": null,
+            "temperature": null,
+            "knowledge": null,
+            "reasoning_options": [],
+            "api_endpoints": {
+              "chat_completions": false,
+              "responses": true,
+              "embeddings": false,
+              "images": false
+            }
+          },
+          "cost": {
+            "conditions": {},
+            "input": "2.0000",
+            "output": "10.0000",
+            "cache_read": "0.1000",
+            "cache_write": "2.5000",
+            "input_audio": null,
+            "output_audio": null,
+            "output_image": null,
+            "tiers": [
+              {
+                "above_input_tokens": 272000,
+                "input": "4.0000",
+                "output": "15.0000",
+                "cache_read": "0.2000",
+                "cache_write": "5.0000"
+              }
+            ],
+            "service_tiers": {
+              "priority": {
+                "input": "4.0000",
+                "output": "20.0000",
+                "cache_read": "0.2000",
+                "cache_write": null,
+                "context_tiers": [
+                  {
+                    "above_input_tokens": 272000,
+                    "input": "8.0000",
+                    "output": "30.0000",
+                    "cache_read": "0.4000",
+                    "cache_write": null
                   }
                 ]
               }
@@ -56163,20 +57373,20 @@
           },
           "cost": {
             "conditions": {},
-            "input": "4.0000",
-            "output": "20.0000",
-            "cache_read": "0.4000",
-            "cache_write": "5.0000",
+            "input": "5.0000",
+            "output": "30.0000",
+            "cache_read": "0.5000",
+            "cache_write": "6.2500",
             "input_audio": null,
             "output_audio": null,
             "output_image": null,
             "tiers": [
               {
                 "above_input_tokens": 272000,
-                "input": "8.0000",
-                "output": "30.0000",
-                "cache_read": "0.8000",
-                "cache_write": "10.0000"
+                "input": "10.0000",
+                "output": "45.0000",
+                "cache_read": "1.0000",
+                "cache_write": "12.5000"
               }
             ]
           },

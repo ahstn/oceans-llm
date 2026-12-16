@@ -1,7 +1,8 @@
 import type { ComponentProps, ComponentType, ReactNode } from 'react'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { McpWorkspacePage } from '@/routes/mcp/index'
+import { McpWorkspacePage } from '@/routes/mcp/-page'
+import '@/routes/mcp/index'
 import '@/routes/mcp/toolsets'
 
 type Search = Record<string, unknown>
@@ -38,6 +39,7 @@ vi.mock('@tanstack/react-router', () => ({
     routeOptions.set(path, options)
     return path === '/mcp/toolsets' ? toolsetsRoute : workspaceRoute
   },
+  getRouteApi: (id: string) => (id === '/mcp/toolsets' ? toolsetsRoute : workspaceRoute),
   redirect: (options: unknown) => redirectMock(options),
   useRouter: () => ({ navigate: navigateMock }),
   Link: ({

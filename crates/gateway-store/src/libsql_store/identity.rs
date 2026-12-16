@@ -216,6 +216,85 @@ impl LibsqlStore {
         decode_service_account_record(&row).map(Some)
     }
 
+    pub async fn list_users_by_ids(
+        &self,
+        user_ids: &[Uuid],
+    ) -> Result<Vec<UserRecord>, StoreError> {
+        if user_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut output = Vec::with_capacity(user_ids.len());
+        for chunk in user_ids.chunks(500) {
+            let placeholders = (1..=chunk.len())
+                .map(|index| format!("?{index}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let params: Vec<libsql::Value> = chunk
+                .iter()
+                .map(|id| libsql::Value::Text(id.to_string()))
+                .collect();
+            let mut rows = self
+                .connection
+                .query(
+                    &format!(
+                        r#"
+                        SELECT user_id, name, email, email_normalized, global_role, auth_mode, status,
+                               must_change_password, request_logging_enabled, model_access_mode, tags_json,
+                               created_at, updated_at
+                        FROM users
+                        WHERE user_id IN ({placeholders})
+                        "#
+                    ),
+                    libsql::params_from_iter(params),
+                )
+                .await
+                .map_err(to_query_error)?;
+            while let Some(row) = rows.next().await.map_err(to_query_error)? {
+                output.push(decode_user_record(&row)?);
+            }
+        }
+        Ok(output)
+    }
+
+    pub async fn list_service_accounts_by_ids(
+        &self,
+        service_account_ids: &[Uuid],
+    ) -> Result<Vec<ServiceAccountRecord>, StoreError> {
+        if service_account_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut output = Vec::with_capacity(service_account_ids.len());
+        for chunk in service_account_ids.chunks(500) {
+            let placeholders = (1..=chunk.len())
+                .map(|index| format!("?{index}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let params: Vec<libsql::Value> = chunk
+                .iter()
+                .map(|id| libsql::Value::Text(id.to_string()))
+                .collect();
+            let mut rows = self
+                .connection
+                .query(
+                    &format!(
+                        r#"
+                        SELECT service_account_id, team_id, service_account_key, service_account_name,
+                               status, model_access_mode, metadata_json, tags_json, created_at, updated_at, disabled_at
+                        FROM service_accounts
+                        WHERE service_account_id IN ({placeholders})
+                        "#
+                    ),
+                    libsql::params_from_iter(params),
+                )
+                .await
+                .map_err(to_query_error)?;
+            while let Some(row) = rows.next().await.map_err(to_query_error)? {
+                output.push(decode_service_account_record(&row)?);
+            }
+        }
+        Ok(output)
+    }
+
     pub async fn list_active_service_accounts(
         &self,
     ) -> Result<Vec<ServiceAccountRecord>, StoreError> {

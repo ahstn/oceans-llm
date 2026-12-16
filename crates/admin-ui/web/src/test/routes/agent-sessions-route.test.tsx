@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { AgentSessionsPage } from '@/routes/observability/agent-sessions'
+import { AgentSessionsPage } from '@/routes/observability/-agent-sessions-page'
 import type { AgentSessionDetailView, AgentSessionSummaryView } from '@/types/api'
 
 const {
@@ -25,7 +25,10 @@ const {
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/agent-sessions') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   Link: ({
     children,
     to,
@@ -683,7 +686,7 @@ describe('AgentSessionsPage', () => {
       name: 'Open request req_1 in request logs',
     })
     expect(requestLink).toHaveAttribute('href', '/observability/request-logs?request_id=req_1')
-    expect(within(requestLink).getByText('Succeeded')).toBeInTheDocument()
+    expect(within(requestLink).getByText('Succeeded')).toHaveAttribute('data-variant', 'success')
     expect(within(requestLink).getByText('High confidence')).toBeInTheDocument()
     expect(within(requestLink).getByText('42.0 s')).toBeInTheDocument()
     expect(within(requestLink).getByText('2 attempts')).toBeInTheDocument()

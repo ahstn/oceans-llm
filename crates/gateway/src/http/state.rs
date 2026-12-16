@@ -10,9 +10,11 @@ use gateway_store::AnyStore;
 
 use crate::http::{
     admin_contract::{HarnessUsageView, LeaderboardView, SpendReportView},
+    attribution::report::AttributionReportView,
     client_ip::TrustedProxies,
     handlers::{CountTokensLimiter, McpTelemetrySnapshot},
     mcp_client_oauth::OauthStreamWatcher,
+    profile::ProfileUsageHistory,
     response_cache::ResponseCache,
     traffic::TrafficCounters,
 };
@@ -64,6 +66,8 @@ pub struct AppState {
     pub leaderboard_cache: Arc<ResponseCache<String, LeaderboardView>>,
     pub harness_usage_cache: Arc<ResponseCache<String, HarnessUsageView>>,
     pub spend_report_cache: Arc<ResponseCache<String, SpendReportView>>,
+    pub attribution_report_cache: Arc<ResponseCache<String, Arc<AttributionReportView>>>,
+    pub profile_usage_cache: Arc<ResponseCache<String, ProfileUsageHistory>>,
     pub count_tokens_limiter: Arc<CountTokensLimiter>,
     /// Each credential's MCP tool set for inference request telemetry, by
     /// API key or OAuth grant id, kept briefly so requests skip re-resolving it.

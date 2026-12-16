@@ -272,6 +272,11 @@ pub(crate) fn list_request_facts(
     let hashes = binds.push(AttributionBind::TextList(session_hashes.to_vec()));
     let until = binds.push(millis(until)?);
     let limit = binds.push(int(i64::from(ATTRIBUTION_MAX_REQUEST_FACTS)));
+    if dialect == Dialect::Postgres {
+        return Ok(Some(
+            binds.finish(postgres_request_facts_sql(&hashes, &until, &limit)),
+        ));
+    }
     // Codex execution_id can be a turn id. Only an exact same-owner note hash attests that
     // execution as a journal identity. Consult all stored notes, not this lookup's hash or
     // time subset, so report windows and chunks make the same identity decision.
@@ -286,54 +291,163 @@ pub(crate) fn list_request_facts(
          THEN u.computed_cost_nanos END, \
          u.pricing_status \
          FROM (\
-             SELECT s.ownership_scope_key, m.session_hash, r.request_id, r.occurred_at, \
+             SELECT r.ownership_scope_key, r.session_hash, r.request_id, r.occurred_at, \
                     r.request_log_id \
-             FROM attribution_request_sessions m \
-             JOIN agent_session_requests r ON r.request_id = m.request_id \
-             JOIN agent_sessions s ON s.agent_session_id = r.agent_session_id \
-                 AND s.ownership_scope_key = m.ownership_scope_key \
-             WHERE {explicit_hashes} AND r.occurred_at <= {until} \
+             FROM (\
+                 SELECT s.ownership_scope_key, m.session_hash, r.request_id, r.occurred_at, \
+                        r.request_log_id \
+                 FROM attribution_request_sessions m \
+                 JOIN agent_session_requests r ON r.request_id = m.request_id \
+                 JOIN agent_sessions s ON s.agent_session_id = r.agent_session_id \
+                     AND s.ownership_scope_key = m.ownership_scope_key \
+                 WHERE {explicit_hashes} AND r.occurred_at <= {until} \
+                UNION ALL \
+                SELECT m.ownership_scope_key, m.session_hash, q.request_id, q.occurred_at * 1000, \
+                       q.request_log_id \
+                FROM attribution_request_sessions m \
+                JOIN request_logs q ON q.request_id = m.request_id \
+                    AND ((m.owner_service_account_id IS NOT NULL \
+                            AND q.service_account_id = m.owner_service_account_id) \
+                        OR (m.owner_service_account_id IS NULL AND m.owner_user_id IS NOT NULL \
+                            AND q.service_account_id IS NULL AND q.user_id = m.owner_user_id)) \
+                WHERE {explicit_hashes} AND q.occurred_at * 1000 <= {until} \
+                    AND NOT EXISTS (SELECT 1 FROM agent_session_requests a \
+                        JOIN agent_sessions s ON s.agent_session_id = a.agent_session_id \
+                        WHERE a.request_id = m.request_id \
+                            AND s.ownership_scope_key = m.ownership_scope_key) \
+                 UNION ALL \
+                 SELECT s.ownership_scope_key, r.execution_id, r.request_id, r.occurred_at, \
+                        r.request_log_id \
+                 FROM agent_session_requests r \
+                 JOIN agent_sessions s ON s.agent_session_id = r.agent_session_id \
+                 WHERE s.harness_key = 'codex' AND {execution_hashes} \
+                     AND {execution_attested} AND r.occurred_at <= {until} \
+                     AND NOT EXISTS (SELECT 1 FROM attribution_request_sessions m \
+                         WHERE m.ownership_scope_key = s.ownership_scope_key \
+                             AND m.request_id = r.request_id) \
+                 UNION ALL \
+                 SELECT s.ownership_scope_key, r.normalized_session_id, r.request_id, r.occurred_at, \
+                        r.request_log_id \
+                 FROM agent_session_requests r \
+                 JOIN agent_sessions s ON s.agent_session_id = r.agent_session_id \
+                 WHERE {native_hashes} AND r.occurred_at <= {until} \
+                     AND (s.harness_key <> 'codex' OR NOT {execution_attested}) \
+                     AND NOT EXISTS (SELECT 1 FROM attribution_request_sessions m \
+                         WHERE m.ownership_scope_key = s.ownership_scope_key \
+                             AND m.request_id = r.request_id)\
+             ) r \
+             ORDER BY r.occurred_at, r.request_id LIMIT {limit}\
+         ) r \
+         LEFT JOIN usage_cost_events u \
+         ON u.request_id = r.request_id AND u.ownership_scope_key = r.ownership_scope_key \
+         LEFT JOIN request_logs l ON l.request_log_id = r.request_log_id \
+         ORDER BY r.occurred_at, r.request_id",
+        explicit_hashes = dialect.any_of("m.session_hash", &hashes),
+        execution_hashes = dialect.any_of("r.execution_id", &hashes),
+        native_hashes = dialect.any_of("r.normalized_session_id", &hashes)
+    ))))
+}
+
+/// Postgres-specific request fact query that materializes hash/attestation lookups once and
+/// applies `ORDER BY ... LIMIT` before the outer `LEFT JOIN`s against `usage_cost_events` and
+/// `request_logs`, preventing full-table Merge/Hash joins at multi-million-row scale.
+fn postgres_request_facts_sql(hashes: &str, until: &str, limit: &str) -> String {
+    format!(
+        "WITH input_hashes AS ( \
+            SELECT DISTINCT unnest({hashes}::text[]) AS session_hash \
+         ), \
+         explicit_matches AS MATERIALIZED ( \
+            SELECT m.ownership_scope_key, m.owner_user_id, m.owner_service_account_id, \
+                   m.request_id, m.session_hash \
+            FROM attribution_request_sessions m \
+            JOIN input_hashes ih ON ih.session_hash = m.session_hash \
+         ), \
+         attested_execs AS MATERIALIZED ( \
+            SELECT DISTINCT c.ownership_scope_key, h.session_hash \
+            FROM attribution_commit_session_hashes h \
+            JOIN attribution_commits c ON c.attribution_commit_id = h.attribution_commit_id \
+            WHERE h.session_hash IN ( \
+                SELECT session_hash FROM input_hashes \
+                UNION \
+                SELECT DISTINCT r.execution_id \
+                FROM agent_session_requests r \
+                JOIN input_hashes ih ON ih.session_hash = r.normalized_session_id \
+                WHERE r.execution_id IS NOT NULL \
+                  AND r.occurred_at <= {until} \
+            ) \
+         ), \
+         raw_facts AS ( \
+            SELECT s.ownership_scope_key, m.session_hash, r.request_id, r.occurred_at, \
+                   r.request_log_id \
+            FROM explicit_matches m \
+            JOIN agent_session_requests r ON r.request_id = m.request_id \
+            JOIN agent_sessions s ON s.agent_session_id = r.agent_session_id \
+                AND s.ownership_scope_key = m.ownership_scope_key \
+            WHERE r.occurred_at <= {until} \
             UNION ALL \
             SELECT m.ownership_scope_key, m.session_hash, q.request_id, q.occurred_at * 1000, \
                    q.request_log_id \
-            FROM attribution_request_sessions m \
+            FROM explicit_matches m \
             JOIN request_logs q ON q.request_id = m.request_id \
                 AND ((m.owner_service_account_id IS NOT NULL \
                         AND q.service_account_id = m.owner_service_account_id) \
                     OR (m.owner_service_account_id IS NULL AND m.owner_user_id IS NOT NULL \
                         AND q.service_account_id IS NULL AND q.user_id = m.owner_user_id)) \
-            WHERE {explicit_hashes} AND q.occurred_at * 1000 <= {until} \
-                AND NOT EXISTS (SELECT 1 FROM agent_session_requests a \
+            WHERE q.occurred_at <= FLOOR(({until})::numeric / 1000)::bigint \
+                AND NOT EXISTS ( \
+                    SELECT 1 FROM agent_session_requests a \
                     JOIN agent_sessions s ON s.agent_session_id = a.agent_session_id \
                     WHERE a.request_id = m.request_id \
-                        AND s.ownership_scope_key = m.ownership_scope_key) \
-             UNION ALL \
-             SELECT s.ownership_scope_key, r.execution_id, r.request_id, r.occurred_at, \
-                    r.request_log_id \
-             FROM agent_session_requests r \
-             JOIN agent_sessions s ON s.agent_session_id = r.agent_session_id \
-             WHERE s.harness_key = 'codex' AND {execution_hashes} \
-                 AND {execution_attested} AND r.occurred_at <= {until} \
-                 AND NOT EXISTS (SELECT 1 FROM attribution_request_sessions m \
-                     WHERE m.ownership_scope_key = s.ownership_scope_key \
-                         AND m.request_id = r.request_id) \
-             UNION ALL \
-             SELECT s.ownership_scope_key, r.normalized_session_id, r.request_id, r.occurred_at, \
-                    r.request_log_id \
-             FROM agent_session_requests r \
-             JOIN agent_sessions s ON s.agent_session_id = r.agent_session_id \
-             WHERE {native_hashes} AND r.occurred_at <= {until} \
-                 AND (s.harness_key <> 'codex' OR NOT {execution_attested}) \
-                 AND NOT EXISTS (SELECT 1 FROM attribution_request_sessions m \
-                     WHERE m.ownership_scope_key = s.ownership_scope_key \
-                         AND m.request_id = r.request_id)\
-         ) r \
+                      AND s.ownership_scope_key = m.ownership_scope_key \
+                ) \
+            UNION ALL \
+            SELECT s.ownership_scope_key, r.execution_id AS session_hash, r.request_id, \
+                   r.occurred_at, r.request_log_id \
+            FROM agent_session_requests r \
+            JOIN input_hashes ih ON ih.session_hash = r.execution_id \
+            JOIN agent_sessions s ON s.agent_session_id = r.agent_session_id \
+            JOIN attested_execs ae ON ae.ownership_scope_key = s.ownership_scope_key \
+                AND ae.session_hash = r.execution_id \
+            WHERE s.harness_key = 'codex' \
+              AND r.occurred_at <= {until} \
+              AND NOT EXISTS ( \
+                  SELECT 1 FROM attribution_request_sessions m \
+                  WHERE m.ownership_scope_key = s.ownership_scope_key \
+                    AND m.request_id = r.request_id \
+              ) \
+            UNION ALL \
+            SELECT s.ownership_scope_key, r.normalized_session_id AS session_hash, \
+                   r.request_id, r.occurred_at, r.request_log_id \
+            FROM agent_session_requests r \
+            JOIN input_hashes ih ON ih.session_hash = r.normalized_session_id \
+            JOIN agent_sessions s ON s.agent_session_id = r.agent_session_id \
+            LEFT JOIN attested_execs ae ON s.harness_key = 'codex' \
+                AND ae.ownership_scope_key = s.ownership_scope_key \
+                AND ae.session_hash = r.execution_id \
+            WHERE r.occurred_at <= {until} \
+              AND ae.session_hash IS NULL \
+              AND NOT EXISTS ( \
+                  SELECT 1 FROM attribution_request_sessions m \
+                  WHERE m.ownership_scope_key = s.ownership_scope_key \
+                    AND m.request_id = r.request_id \
+              ) \
+         ), \
+         top_facts AS MATERIALIZED ( \
+            SELECT ownership_scope_key, session_hash, request_id, occurred_at, request_log_id \
+            FROM raw_facts \
+            ORDER BY occurred_at, request_id \
+            LIMIT {limit} \
+         ) \
+         SELECT r.ownership_scope_key, r.session_hash, r.request_id, r.occurred_at, \
+                COALESCE(l.resolved_model_key, l.model_key), \
+                CASE WHEN u.pricing_status IN ('priced', 'legacy_estimated') \
+                     THEN u.computed_cost_nanos END, \
+                u.pricing_status \
+         FROM top_facts r \
          LEFT JOIN usage_cost_events u \
-         ON u.request_id = r.request_id AND u.ownership_scope_key = r.ownership_scope_key \
+             ON u.request_id = r.request_id \
+            AND u.ownership_scope_key = r.ownership_scope_key \
          LEFT JOIN request_logs l ON l.request_log_id = r.request_log_id \
-         ORDER BY r.occurred_at, r.request_id LIMIT {limit}",
-        explicit_hashes = dialect.any_of("m.session_hash", &hashes),
-        execution_hashes = dialect.any_of("r.execution_id", &hashes),
-        native_hashes = dialect.any_of("r.normalized_session_id", &hashes)
-    ))))
+         ORDER BY r.occurred_at, r.request_id"
+    )
 }

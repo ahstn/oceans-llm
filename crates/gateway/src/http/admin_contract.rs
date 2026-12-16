@@ -1564,6 +1564,10 @@ pub struct RequestLogPageView {
     pub page: u32,
     pub page_size: u32,
     pub total: u64,
+    /// True when `total` is a lower-bound cap (e.g. `10,000+`) rather than an exact count.
+    pub total_capped: bool,
+    /// True when at least one additional matching row exists beyond the current page.
+    pub has_more: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]

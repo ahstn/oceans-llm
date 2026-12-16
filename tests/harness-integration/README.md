@@ -18,10 +18,10 @@ The suite generates tests only for `run` cells and opt-in `blocked` cells, and p
 
 | Harness | Setup | `gpt-6-luna` | `claude-haiku-5.5` | `gemini-4-hydrogen` |
 | --- | --- | --- | --- | --- |
-| OpenCode 2.3.0 | Packed `@ahstn/opencode-oceans` plugin with `litellm` discovery | `responses` | `messages` | `chat_completions` |
-| Pi 0.87.1 | Generated `models.json` | `chat_completions` | `messages` | `chat_completions` |
-| OMP 18.20.0 | `models.yml` with `litellm` discovery | `responses` | `messages` | `chat_completions` |
-| Claude Code 2.1.323 | Generated `settings.json` | Not applicable | `messages` | Not applicable |
+| OpenCode 2.5.1 | Packed `@ahstn/opencode-oceans` plugin with `litellm` discovery | `responses` | `messages` | `chat_completions` |
+| Pi 1.9.0 | Generated `models.json` | `chat_completions` | `messages` | `chat_completions` |
+| OMP 19.4.11 | `models.yml` with `litellm` discovery | `responses` | `messages` | `chat_completions` |
+| Claude Code 2.1.341 | Generated `settings.json` | Not applicable | `messages` | Not applicable |
 
 Claude Code supports only Claude models through a gateway, so its other cells are not applicable.
 
@@ -55,7 +55,7 @@ Every shell command goes through an Oceans guardrail check (`POST /api/v1/guardr
 
 ### OpenCode
 
-The suite pins the native OpenCode V2 CLI and Promise client SDK to `2.3.0`. Matrix runs load the packed Oceans plugin, which finds the gateway in `gateways.yml` with `litellm` discovery. The generated-snippet run asks Oceans for the OpenCode config that the admin UI shows (`POST /api/v1/admin/models/client-configs`) and runs OpenCode with that config. Both add only harness settings: the `x-oceans-tags` request tag, a step limit, permissions, the guardrail plugin, and the Oceans MCP server for MCP runs.
+The suite pins the native OpenCode V2 CLI and Promise client SDK to `2.5.1`. Matrix runs load the packed Oceans plugin, which finds the gateway in `gateways.yml` with `litellm` discovery. The generated-snippet run asks Oceans for the OpenCode config that the admin UI shows (`POST /api/v1/admin/models/client-configs`) and runs OpenCode with that config. Both add only harness settings: the `x-oceans-tags` request tag, a step limit, permissions, the guardrail plugin, and the Oceans MCP server for MCP runs.
 
 In managed mode, the gateway starts with `GATEWAY_CLIENT_CONFIG_BASE_URL` set to its local URL, so generated configs point at it. In external mode, generated configs use the deployment's own client-config base URL.
 
@@ -65,7 +65,7 @@ The guardrail plugin is a V2 plugin. It checks each `shell` tool call with Ocean
 
 ### Pi
 
-Pi runs with the `models.json` that Oceans generates for the model. The adapter adds only the request tag header. The generated `apiKey` names an environment variable, and the adapter supplies the key in that variable. A Pi extension checks and confines `bash`, and keeps `read`, `write` and `edit` in the workspace. MCP runs also load `pi-mcp-adapter` with a workspace `.mcp.json`.
+Pi runs with the `models.json` that Oceans generates for the model. The adapter adds only the request tag header. The generated `apiKey` names an environment variable, and the adapter supplies the key in that variable. A Pi extension checks and confines `bash`, and keeps `read`, `write` and `edit` in the workspace. MCP runs also load `pi-mcp-adapter` with `mcp-adapter.json` in the isolated Pi agent directory. In JSON mode the adapter skips unapproved project servers.
 
 ### OMP
 

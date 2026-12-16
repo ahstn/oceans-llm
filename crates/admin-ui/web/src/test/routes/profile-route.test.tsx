@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AuthSessionView } from '@/types/api'
-import { ProfileOverviewPage } from '@/routes/profile/index'
+import { ProfileOverviewPage } from '@/routes/profile/-page'
 import { apiKey, profileView } from '@/test/profile-fixtures'
 
 // Hoisted with the mocks: the route module reads it as it loads.
@@ -19,7 +19,10 @@ class ResizeObserverMock {
 }
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/profile/') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   Link: ({
     to,
     search,

@@ -16,7 +16,7 @@ import {
   normalizeBudgetAmount,
 } from '@/routes/spend-controls/-budget-model'
 import { USER_PAGE_SIZE } from '@/routes/spend-controls/-user-list'
-import { SpendControlsPage } from '@/routes/spend-controls'
+import { SpendControlsPage } from '@/routes/spend-controls/-page'
 import type { AuthSessionView, SpendBudgetUserView, SpendBudgetsView } from '@/types/api'
 import { platformAdminSession, regularUserSession } from '@/test/auth-session'
 
@@ -30,7 +30,10 @@ const { routeMock, saveBudgetMock, increaseBudgetMock, toastErrorMock, getModelO
   }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/spend-controls') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useRouter: () => ({
     invalidate: vi.fn(async () => {}),
   }),

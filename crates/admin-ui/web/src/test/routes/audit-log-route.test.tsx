@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AuditLogPage } from '@/routes/observability/audit-log'
+import { AuditLogPage } from '@/routes/observability/-audit-log-page'
 
 const navigateMock = vi.fn()
 // Hoisted with the mocks: the route module reads it as it loads.
@@ -11,7 +11,10 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/audit-log') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useRouter: () => ({ navigate: navigateMock }),
 }))
 
@@ -79,11 +82,11 @@ describe('AuditLogPage', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Audit Log' })).toBeInTheDocument()
-    expect(screen.getByText('tickets')).toBeInTheDocument()
-    expect(screen.getByText('Updated')).toBeInTheDocument()
-    expect(screen.getByText('admin@example.test')).toBeInTheDocument()
-    expect(screen.getByText('203.0.113.9')).toBeInTheDocument()
-    expect(screen.getByText('MCP server')).toBeInTheDocument()
+    expect(grid().getByText('tickets')).toBeInTheDocument()
+    expect(grid().getByText('Updated')).toBeInTheDocument()
+    expect(grid().getByText('admin@example.test')).toBeInTheDocument()
+    expect(grid().getByText('203.0.113.9')).toBeInTheDocument()
+    expect(grid().getByText('MCP server')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /save|delete|revoke/i })).not.toBeInTheDocument()
   })
 
@@ -106,7 +109,7 @@ describe('AuditLogPage', () => {
   it('filters by actor from a row without opening the detail sheet', async () => {
     renderPage()
 
-    fireEvent.click(screen.getByRole('button', { name: 'admin@example.test' }))
+    fireEvent.click(grid().getByRole('button', { name: 'admin@example.test' }))
 
     await waitFor(() => {
       expect(navigateMock).toHaveBeenCalledWith({
@@ -150,7 +153,7 @@ describe('AuditLogPage', () => {
   it('opens a contained detail sheet with before and after summaries', async () => {
     renderPage()
 
-    fireEvent.click(screen.getByText('tickets'))
+    fireEvent.click(grid().getByText('tickets'))
 
     const sheet = await screen.findByTestId('audit-entry-sheet')
     expect(within(sheet).getByText('Browser/1.0')).toBeInTheDocument()
@@ -175,7 +178,7 @@ describe('AuditLogPage', () => {
     routeMock.useLoaderData.mockReturnValue(loaderData({ items: [keyEntry] }))
     renderPage()
 
-    fireEvent.click(screen.getByText('tickets'))
+    fireEvent.click(grid().getByText('tickets'))
 
     const sheet = await screen.findByTestId('audit-entry-sheet')
     expect(within(sheet).getByText('API key')).toBeInTheDocument()
@@ -186,7 +189,7 @@ describe('AuditLogPage', () => {
     getAuditLogEntry.mockRejectedValue(new Error('audit log entry `7` not found'))
     renderPage()
 
-    fireEvent.click(screen.getByText('tickets'))
+    fireEvent.click(grid().getByText('tickets'))
 
     const sheet = await screen.findByTestId('audit-entry-sheet')
     expect(await within(sheet).findByText(/not found/)).toBeInTheDocument()
@@ -198,4 +201,25 @@ describe('AuditLogPage', () => {
 
     expect(screen.getByText('No audit entries')).toBeInTheDocument()
   })
+
+  it('lists one card per entry below md, each opening the entry', async () => {
+    renderPage()
+
+    const cards = within(screen.getByTestId('audit-log-cards'))
+    expect(screen.getByTestId('audit-log-cards')).toHaveClass('md:hidden')
+    expect(screen.getByTestId('audit-log-grid')).toHaveClass('hidden', 'md:block')
+    expect(cards.getByText('tickets')).toBeInTheDocument()
+    expect(cards.getByText('Updated')).toBeInTheDocument()
+    // A long action badge wraps under the target type instead of overlapping the timestamp.
+    expect(cards.getByText('Updated').parentElement).toHaveClass('flex-wrap')
+    expect(cards.getByText('Updated').parentElement?.parentElement).toHaveClass('flex-wrap')
+
+    fireEvent.click(cards.getAllByRole('button', { name: 'View details' })[0])
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
 })
+
+/** The desktop grid; the mobile cards repeat each entry's text below `md`. */
+function grid() {
+  return within(screen.getByTestId('audit-log-grid'))
+}

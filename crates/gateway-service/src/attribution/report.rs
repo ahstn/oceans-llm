@@ -271,6 +271,145 @@ where
     Ok((report.summary(), report.coverage))
 }
 
+/// Builds the current full report alongside the previous-window comparison summary, sharing
+/// `Q-AT4` commit-time and `Q-AT5` request-fact lookups for hashes common to both windows.
+pub async fn build_attribution_report_with_previous<S>(
+    store: &S,
+    current: &AttributionReportQuery,
+    previous: &AttributionReportQuery,
+) -> Result<
+    (
+        AttributionReport,
+        AttributionPeriodSummary,
+        AttributionReportCoverage,
+    ),
+    StoreError,
+>
+where
+    S: AttributionRepository + Sync,
+{
+    let current_lookback = AttributionReportQuery {
+        from: current.from - LOOKBACK,
+        ..current.clone()
+    };
+    let previous_lookback = AttributionReportQuery {
+        from: previous.from - LOOKBACK,
+        ..previous.clone()
+    };
+    let (
+        current_commits,
+        current_prs,
+        current_loaded_sessions,
+        previous_commits,
+        previous_prs,
+        previous_loaded_sessions,
+    ) = tokio::try_join!(
+        store.list_attribution_commits(&current_lookback),
+        store.list_attribution_pull_requests(current),
+        store.list_attribution_agent_sessions(&current_lookback),
+        store.list_attribution_commits(&previous_lookback),
+        store.list_attribution_pull_requests(previous),
+        store.list_attribution_agent_sessions(&previous_lookback),
+    )?;
+
+    let (current_sessions, current_sessions_truncated) =
+        filter_loaded_sessions(current_loaded_sessions, current);
+    let (previous_sessions, previous_sessions_truncated) =
+        filter_loaded_sessions(previous_loaded_sessions, previous);
+
+    let current_hashes = session_hashes(&current_commits, &current_sessions);
+    let previous_hashes = session_hashes(&previous_commits, &previous_sessions);
+    let current_hash_set: HashSet<&str> = current_hashes.iter().map(String::as_str).collect();
+    let previous_hash_set: HashSet<&str> = previous_hashes.iter().map(String::as_str).collect();
+    let previous_only_hashes: Vec<String> = previous_hashes
+        .iter()
+        .filter(|hash| !current_hash_set.contains(hash.as_str()))
+        .cloned()
+        .collect();
+
+    let (
+        current_times,
+        (current_facts, current_facts_truncated),
+        previous_only_times,
+        (previous_only_facts, previous_only_truncated),
+    ) = tokio::try_join!(
+        load_commit_times(store, &current_hashes, current.to),
+        load_request_facts(store, &current_hashes, current.to),
+        load_commit_times(store, &previous_only_hashes, previous.to),
+        load_request_facts(store, &previous_only_hashes, previous.to),
+    )?;
+
+    // Reuse commit times and request facts for hashes present in both windows unless either read
+    // was truncated or the combined previous-window facts exceed the cap, in which case fall back
+    // to loading all previous hashes together so truncation matches a standalone summary.
+    let mut previous_times: Vec<AttributionSessionCommitTime> = current_times
+        .iter()
+        .filter(|time| {
+            time.committed_at <= previous.to
+                && previous_hash_set.contains(time.session_hash.as_str())
+        })
+        .cloned()
+        .collect();
+    previous_times.extend(previous_only_times);
+
+    let (previous_facts, previous_facts_truncated) =
+        if current_facts_truncated || previous_only_truncated {
+            load_request_facts(store, &previous_hashes, previous.to).await?
+        } else {
+            let mut combined: Vec<AttributionRequestFact> = current_facts
+                .iter()
+                .filter(|fact| {
+                    fact.occurred_at <= previous.to
+                        && previous_hash_set.contains(fact.session_hash.as_str())
+                })
+                .cloned()
+                .collect();
+            combined.extend(previous_only_facts);
+            if combined.len() >= MAX_REPORT_REQUEST_FACTS {
+                load_request_facts(store, &previous_hashes, previous.to).await?
+            } else {
+                combined.sort_by(|a, b| {
+                    a.occurred_at
+                        .cmp(&b.occurred_at)
+                        .then(a.request_id.cmp(&b.request_id))
+                });
+                (combined, false)
+            }
+        };
+
+    let (current_report, previous_report) = tokio::try_join!(
+        finish_report(
+            store,
+            current,
+            Shape::Full,
+            current_commits,
+            current_prs,
+            current_sessions,
+            current_sessions_truncated,
+            current_times,
+            current_facts,
+            current_facts_truncated,
+        ),
+        finish_report(
+            store,
+            previous,
+            Shape::Summary,
+            previous_commits,
+            previous_prs,
+            previous_sessions,
+            previous_sessions_truncated,
+            previous_times,
+            previous_facts,
+            previous_facts_truncated,
+        ),
+    )?;
+    Ok((
+        current_report,
+        previous_report.summary(),
+        previous_report.coverage,
+    ))
+}
+
 /// How much of the report to aggregate. Every shape reads the same rows, since each depends on
 /// the request allocation; the smaller ones skip the rollups their caller never reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -282,6 +421,24 @@ enum Shape {
     Summary,
     /// What the Agent Harnesses page reads: totals, coverage, session outcomes and harness rows.
     Harness,
+}
+
+fn filter_loaded_sessions(
+    loaded_sessions: Vec<AttributionAgentSessionRecord>,
+    query: &AttributionReportQuery,
+) -> (Vec<AttributionAgentSessionRecord>, bool) {
+    let limit = usize::try_from(query.limit).unwrap_or(usize::MAX);
+    // Sessions come most recently observed first, so a cap reached only by sessions last
+    // observed before the window left out no session the window reports.
+    let agent_sessions_truncated = loaded_sessions.len() >= limit
+        && loaded_sessions
+            .last()
+            .is_some_and(|session| session.last_observed_at >= query.from);
+    let agent_sessions = loaded_sessions
+        .into_iter()
+        .filter(|session| overlaps(query, session))
+        .collect::<Vec<_>>();
+    (agent_sessions, agent_sessions_truncated)
 }
 
 async fn build_report<S>(
@@ -301,24 +458,48 @@ where
         store.list_attribution_pull_requests(query),
         store.list_attribution_agent_sessions(&lookback_query),
     )?;
-    let limit = usize::try_from(query.limit).unwrap_or(usize::MAX);
-    // Sessions come most recently observed first, so a cap reached only by sessions last
-    // observed before the window left out no session the window reports.
-    let agent_sessions_truncated = loaded_sessions.len() >= limit
-        && loaded_sessions
-            .last()
-            .is_some_and(|session| session.last_observed_at >= query.from);
-    let agent_sessions = loaded_sessions
-        .into_iter()
-        .filter(|session| overlaps(query, session))
-        .collect::<Vec<_>>();
+    let (agent_sessions, agent_sessions_truncated) = filter_loaded_sessions(loaded_sessions, query);
     let hashes = session_hashes(&commits, &agent_sessions);
-    let windows = commit_windows(load_commit_times(store, &hashes, query.to).await?);
-    let (facts, request_facts_truncated) = load_request_facts(store, &hashes, query.to).await?;
+    let (commit_times, (facts, request_facts_truncated)) = tokio::try_join!(
+        load_commit_times(store, &hashes, query.to),
+        load_request_facts(store, &hashes, query.to),
+    )?;
+    finish_report(
+        store,
+        query,
+        shape,
+        commits,
+        pull_requests,
+        agent_sessions,
+        agent_sessions_truncated,
+        commit_times,
+        facts,
+        request_facts_truncated,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn finish_report<S>(
+    store: &S,
+    query: &AttributionReportQuery,
+    shape: Shape,
+    commits: Vec<AttributionCommitRecord>,
+    mut pull_requests: Vec<AttributionPullRequestRecord>,
+    agent_sessions: Vec<AttributionAgentSessionRecord>,
+    agent_sessions_truncated: bool,
+    commit_times: Vec<AttributionSessionCommitTime>,
+    facts: Vec<AttributionRequestFact>,
+    request_facts_truncated: bool,
+) -> Result<AttributionReport, StoreError>
+where
+    S: AttributionRepository + Sync,
+{
+    let limit = usize::try_from(query.limit).unwrap_or(usize::MAX);
+    let windows = commit_windows(commit_times);
     // The cap counts every owner's copy, so saturation is judged before copies are merged.
     let pull_requests_truncated = pull_requests.len() >= limit;
-    let mut pull_requests = pull_requests;
-    if lifecycle::needs_revert_lookback(&pull_requests, query) {
+    if shape != Shape::Harness && lifecycle::needs_revert_lookback(&pull_requests, query) {
         // Only to resolve links: a capped read here leaves a revert's target unknown, not a
         // window figure short.
         let before = AttributionReportQuery {

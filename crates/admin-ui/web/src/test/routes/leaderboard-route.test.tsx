@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { cloneElement, type ReactElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ObservabilityLeaderboardPage } from '@/routes/observability/leaderboard'
+import { ObservabilityLeaderboardPage } from '@/routes/observability/-leaderboard-page'
 
 const refreshObservabilityLeaderboardMock = vi.fn()
 
@@ -11,7 +11,10 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/leaderboard') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
 }))
 
 vi.mock('recharts', () => ({

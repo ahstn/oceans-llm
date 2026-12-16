@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { AttributionPage } from '@/routes/observability/attribution'
+import { AttributionPage } from '@/routes/observability/-attribution/page'
 import { ATTRIBUTION_DOCS_URL } from '@/routes/observability/-attribution/shared'
 import type { AttributionReportView } from '@/types/api'
 
@@ -17,7 +17,10 @@ const navigateMock = vi.fn()
 const invalidateMock = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/attribution') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   useRouter: () => ({ navigate: navigateMock, invalidate: invalidateMock }),
   // Tabs are links; the test reads which one is current, not where it goes.
   Link: ({
@@ -370,6 +373,8 @@ function tabNav() {
 describe('AttributionPage', () => {
   it('opens on Impact with the headline figures against the previous window', async () => {
     renderPage(attributionReport())
+    // The tab is a real lazy import. Wait for its module and React commit before reading KPIs.
+    await act(() => vi.dynamicImportSettled())
 
     expect(screen.getByRole('heading', { level: 1, name: 'Attribution' })).toBeInTheDocument()
     expect(tabNav().getByRole('link', { name: 'Impact' })).toHaveAttribute('aria-current', 'page')
@@ -383,6 +388,12 @@ describe('AttributionPage', () => {
     const aliceRow = users.getByRole('row', { name: /Alice Doe/ })
     expect(within(aliceRow).getByText('$12.34')).toBeInTheDocument()
     expect(within(aliceRow).getByText('2 hooked')).toBeInTheDocument()
+    // The table fits its card at 1440 px and scrolls inside the card when narrower.
+    expect(screen.getByTestId('user-activity-scroll')).toHaveClass('overflow-x-auto')
+    expect(screen.getByTestId('user-activity-table')).toHaveClass(
+      'min-w-[60rem]',
+      '[&_th]:whitespace-normal',
+    )
     // Durability is not collected yet, so its counterweight carries the pill.
     expect(document.querySelectorAll('[data-readiness="new"]').length).toBeGreaterThan(0)
   })
@@ -621,6 +632,7 @@ describe('AttributionPage', () => {
       tab: 'my_work',
       user_id: alice.id,
     })
+    await act(() => vi.dynamicImportSettled())
 
     expect(await screen.findByText('Your AI share')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Clear user filter/ })).not.toBeInTheDocument()

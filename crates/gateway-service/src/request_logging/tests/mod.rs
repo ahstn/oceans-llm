@@ -107,6 +107,8 @@ impl RequestLogRepository for InMemoryRepo {
             items: logs,
             page: 1,
             page_size: 50,
+            total_capped: false,
+            has_more: false,
         })
     }
 

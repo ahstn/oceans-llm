@@ -1,6 +1,6 @@
 {
   "name": "@ahstn/opencode-oceans",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Discover Oceans and LiteLLM gateway models in OpenCode",
   "homepage": "https://github.com/ahstn/oceans-llm/tree/main/packages/opencode-oceans",
   "bugs": "https://github.com/ahstn/oceans-llm/issues",
@@ -36,20 +36,20 @@
     "pack": "bun pm pack --destination dist"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.69.0",
-    "@opencode/cli": "2.3.0",
-    "@opencode/client": "2.3.0",
-    "@opencode/plugin": "2.3.0",
-    "@types/node": "26.6.6",
-    "bun-types": "1.4.4",
+    "@effect/tsgo": "0.76.2",
+    "@opencode/cli": "2.5.1",
+    "@opencode/client": "2.5.1",
+    "@opencode/plugin": "2.5.1",
+    "@types/node": "26.6.12",
+    "bun-types": "1.4.5",
     "effect": "4.1.0",
-    "oxfmt": "0.78.0",
-    "oxlint": "1.93.0",
-    "oxlint-tsgolint": "7.0.2007",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2"
   },
   "peerDependencies": {
-    "@opencode/plugin": "2.3.0",
+    "@opencode/plugin": "2.5.1",
     "effect": "4.1.0"
   },
   "engines": {

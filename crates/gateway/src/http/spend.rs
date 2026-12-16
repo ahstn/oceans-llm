@@ -65,12 +65,13 @@ pub async fn get_spend_report(
         owner_kind.map(ApiKeyOwnerKind::as_str).unwrap_or("all"),
         owner_user_id.map(|id| id.to_string()).unwrap_or_default(),
     );
+    let loader_state = state.clone();
     let view = load_cached_admin_view(
         &state,
         &state.spend_report_cache,
         cache_key,
         "spend_report",
-        || build_spend_report(&state, window_days, owner_kind, owner_user_id),
+        move || build_spend_report(loader_state, window_days, owner_kind, owner_user_id),
     )
     .await?;
 
@@ -78,7 +79,7 @@ pub async fn get_spend_report(
 }
 
 async fn build_spend_report(
-    state: &AppState,
+    state: AppState,
     window_days: u16,
     owner_kind: Option<ApiKeyOwnerKind>,
     owner_user_id: Option<Uuid>,

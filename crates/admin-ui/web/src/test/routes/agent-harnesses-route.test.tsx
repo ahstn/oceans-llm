@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-libra
 import { cloneElement, type ReactElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { AgentHarnessesPage } from '@/routes/observability/agent-harnesses'
+import { AgentHarnessesPage } from '@/routes/observability/-agent-harnesses/page'
 import { getAttribution } from '@/server/admin-data.functions'
 
 const refreshObservabilityHarnessUsageMock = vi.fn()
@@ -13,7 +13,10 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/agent-harnesses') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
 }))
 
 vi.mock('recharts', () => ({
@@ -242,14 +245,14 @@ describe('AgentHarnessesPage', () => {
       },
     })
 
-    const { AgentHarnessesPage } = await import('@/routes/observability/agent-harnesses')
-
     const view = render(<AgentHarnessesPage />)
     const scope = within(view.container)
+    // The chart is lazy: wait for it to replace its skeleton.
+    const axis = await scope.findByTestId('x-axis')
 
     // 12-hour buckets: only the midnight buckets get a tick, so no day repeats.
     expect(
-      within(scope.getByTestId('x-axis'))
+      within(axis)
         .getAllByText(/./)
         .map((tick) => tick.textContent),
     ).toEqual(['Mar 2', 'Mar 3'])

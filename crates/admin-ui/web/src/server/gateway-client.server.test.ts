@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   forwardRequestHeadersFromRequest,
+  mergeAbortSignals,
   resolveBrowserGatewayOriginFromRequest,
   resolveGatewayOriginFromRequest,
 } from '@/server/gateway-client.server'
@@ -150,5 +151,44 @@ describe('forwardRequestHeadersFromRequest', () => {
     expect(headers.get('cookie')).toBe('ogw_session=test')
     expect(headers.get('x-forwarded-origin')).toBe('http://localhost:3001')
     expect(headers.get('x-forwarded-host')).toBe('localhost:3001')
+  })
+})
+
+describe('mergeAbortSignals', () => {
+  it('honors both Request.signal from openapi-fetch and the active request signal', () => {
+    const caller = new AbortController()
+    const activeRequest = new AbortController()
+    const request = new Request('http://127.0.0.1:8080/api/v1/admin/models', {
+      signal: caller.signal,
+    })
+
+    const combined = mergeAbortSignals(request, undefined, activeRequest.signal)
+    expect(combined).toBeDefined()
+    expect(combined?.aborted).toBe(false)
+
+    caller.abort('caller-timeout')
+    expect(combined?.aborted).toBe(true)
+    expect(combined?.reason).toBe('caller-timeout')
+  })
+
+  it('aborts when the active request cancels even when the caller passed a Request.signal', () => {
+    const caller = new AbortController()
+    const activeRequest = new AbortController()
+    const request = new Request('http://127.0.0.1:8080/api/v1/admin/models', {
+      signal: caller.signal,
+    })
+
+    const combined = mergeAbortSignals(request, undefined, activeRequest.signal)
+    expect(combined?.aborted).toBe(false)
+
+    activeRequest.abort('navigation-cancelled')
+    expect(combined?.aborted).toBe(true)
+    expect(combined?.reason).toBe('navigation-cancelled')
+  })
+
+  it('preserves caller signal outside an active request context', () => {
+    const caller = new AbortController()
+    const combined = mergeAbortSignals('http://127.0.0.1:8080/health', caller.signal, undefined)
+    expect(combined).toBe(caller.signal)
   })
 })

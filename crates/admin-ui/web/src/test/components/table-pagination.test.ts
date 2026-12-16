@@ -22,6 +22,13 @@ describe('pageSlots', () => {
       expect(pageSlots(page, 40)).toContain(page)
     }
   })
+
+  it('omits a false last-page button when the total is capped', () => {
+    expect(pageSlots(1, 100, true)).toEqual([1, 2, 3, 4, 5, 6, 'ellipsis-end'])
+    expect(pageSlots(4, 100, true)).toEqual([1, 2, 3, 4, 5, 6, 'ellipsis-end'])
+    expect(pageSlots(5, 100, true)).toEqual([1, 'ellipsis-start', 4, 5, 6, 'ellipsis-end'])
+    expect(pageSlots(101, 101, true)).toEqual([1, 'ellipsis-start', 100, 101, 102, 'ellipsis-end'])
+  })
 })
 
 describe('pageBeyondLast', () => {
@@ -35,5 +42,10 @@ describe('pageBeyondLast', () => {
   it('sends any later page of an empty list to page 1', () => {
     expect(pageBeyondLast(3, 50, 0)).toBe(1)
     expect(pageBeyondLast(1, 50, 0)).toBeNull()
+  })
+
+  it('does not redirect when the total is a lower-bound cap', () => {
+    expect(pageBeyondLast(101, 100, 10_000, true)).toBeNull()
+    expect(pageBeyondLast(150, 100, 15_000, true)).toBeNull()
   })
 })

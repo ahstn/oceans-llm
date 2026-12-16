@@ -151,6 +151,7 @@ interface RequestLogToolbarProps {
   filters: RequestLogFilterValues
   shownCount: number
   totalCount: number
+  totalCapped?: boolean
   isPending: boolean
   /** Merges `patch` into the current URL search; keys set to `undefined` are removed. */
   onApply: (patch: RequestLogFilterPatch, options?: { replace?: boolean }) => void
@@ -166,6 +167,7 @@ export function RequestLogToolbar({
   filters,
   shownCount,
   totalCount,
+  totalCapped = false,
   isPending,
   onApply,
 }: RequestLogToolbarProps) {
@@ -271,7 +273,7 @@ export function RequestLogToolbar({
           <span className="text-muted-foreground text-sm tabular-nums" role="status">
             {isPending
               ? 'Loading…'
-              : `Showing ${formatCount(shownCount)} of ${formatCount(totalCount)}`}
+              : `Showing ${formatCount(shownCount)} of ${formatCount(totalCount)}${totalCapped ? '+' : ''}`}
           </span>
           <FilterFieldMenu visibleFields={visibleFields} onSelect={addField}>
             <Button type="button" variant="outline" size="sm" className="gap-2">

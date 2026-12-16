@@ -274,6 +274,7 @@ Where motion appears:
 - **Page entrance** (`animate-page-in`): the page content fades up 4px once when the route changes, and once on the auth screens.
 - **Overlays:** menus and popovers fade and scale in at 100ms. Dialogs fade and scale in at `--duration-base`; sheets slide in at `--duration-slow`.
 - **Navigation:** sidebar rows fade their colour changes.
+- **Page loads:** while a navigation loads, a 2px lilac bar (`NavigationProgress`) sweeps along the bottom edge of the app header. It fades in after 150ms, so quick navigations never show it. A load still running after 1s swaps the page for `RoutePendingSkeleton`, a page header and table card in `Skeleton` blocks, held for at least 500ms. Under reduced motion the bar stays still at full width.
 - **Progress bars** glide to their new value.
 - **Charts** draw in over 600ms, set once in `src/lib/chart-motion.ts`.
 
@@ -413,7 +414,7 @@ Attribution charts give a few series fixed meanings, so they read the same on ev
 
 The theme ships beyond the admin UI from the same tokens:
 
-- **shadcn registry.** The root `registry.json` holds one `registry:theme` item, `oceans-theme`, generated from `globals.css` by `scripts/build-shadcn-theme.mjs`. Install it with `npx shadcn@latest add ahstn/oceans-llm/oceans-theme`, or from the built item at `https://oceans-llm.com/r/oceans-theme.json`. It writes the colour tokens to `.dark` and radius and motion to `:root`. It mirrors the app's `@theme inline` block (colour mappings, the radius scale, the type and tracking extras, shadows and easings) and adds the `--color-*` aliases that components read with `var()`. It also adds the entrance keyframes, the `type-*` utilities and the reduced-motion rule. Run `mise run shadcn-theme` after changing tokens; `mise run lint` fails while `registry.json`, `docs/public/r` or the docs site's dark theme is out of date.
+- **shadcn registry.** The root `registry.json` holds one `registry:theme` item, `oceans-theme`, generated from `globals.css` by `scripts/build-shadcn-theme.mjs`. Install it with `npx shadcn@latest add ahstn/oceans-llm/oceans-theme`, or from the built item at `https://oceans-llm.com/r/oceans-theme.json`. It writes the colour tokens to `.dark` and radius and motion to `:root`. It mirrors the app's `@theme inline` block (colour mappings, the radius scale, the type and tracking extras, shadows and easings) and adds the `--color-*` aliases that components read with `var()`. It also adds the keyframes behind the `animate-*` tokens, the `type-*` utilities and the reduced-motion rule. Run `mise run shadcn-theme` after changing tokens; `mise run lint` fails while `registry.json`, `docs/public/r` or the docs site's dark theme is out of date.
 - **Docs site.** `docs/src/styles/globals.css` maps the same roles onto the Nimbus `--nb-*` tokens: Reef surfaces and lilac links in dark mode (the default), Tokyo Night Day equivalents in light mode, and Shiki's `tokyo-night` theme for dark code blocks (set in `docs/astro.config.ts`). The `[data-mode="dark"]` values that repeat an admin token are checked by `mise run shadcn-theme-check`.
 - **Claude Design.** The "Oceans Gateway Admin" design system in Claude Design mirrors these tokens for mockups and decks. The repo stays the source of truth; re-sync it when tokens change.
 

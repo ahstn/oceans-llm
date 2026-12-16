@@ -6,7 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { regularUserSession } from '@/test/auth-session'
 import type { RequestLogView } from '@/types/api'
 import { costParam } from '@/routes/observability/-request-log-filter-options'
-import { RequestLogsPage } from '@/routes/observability/request-logs'
+import { RequestLogsPage } from '@/routes/observability/-request-logs-page'
 
 const getObservabilityRequestLogDetailMock = vi.fn()
 const getModelOptionsMock = vi.fn()
@@ -20,7 +20,10 @@ const routeMock = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => routeMock,
+  getRouteApi: (id: string) => {
+    if (id !== '/observability/request-logs') throw new Error(`Unexpected route ${id}`)
+    return routeMock
+  },
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
   useRouter: () => ({
     navigate: navigateMock,
@@ -284,7 +287,7 @@ describe('RequestLogsPage table', () => {
     expect(screen.getAllByText('Unknown')).toHaveLength(1)
   })
 
-  it('prefers nanos in the list and detail sheet for tiny request charges', async () => {
+  it('lists tiny request charges at four decimals and keeps nanos in the tooltip and detail', async () => {
     const tinyItem: RequestLogView = {
       ...items[0],
       cost_usd_10000: 0,
@@ -296,8 +299,10 @@ describe('RequestLogsPage table', () => {
     })
 
     renderPage()
-    expect(screen.getAllByText('$0.0000028')).toHaveLength(2)
+    // DESIGN.md: one precision per column, four decimals for a single request.
+    expect(screen.getAllByText('<$0.0001')).toHaveLength(2)
     expect(screen.queryByText('$0.0000')).not.toBeInTheDocument()
+    expect(screen.getByTitle('$0.0000028')).toHaveTextContent('<$0.0001')
     fireEvent.click(screen.getAllByRole('button', { name: 'Inspect' })[0])
 
     const metrics = within(await screen.findByTestId('request-log-key-metrics'))
@@ -406,8 +411,8 @@ describe('RequestLogsPage detail', () => {
     expect(facts.getByText('opencode/1.2.3')).toBeInTheDocument()
     expect(facts.getByText('Stream')).toBeInTheDocument()
     expect(facts.getByText('No')).toBeInTheDocument()
-    expect(facts.getByText('service:checkout')).toBeInTheDocument()
-    expect(facts.getByText('feature:guest_checkout')).toBeInTheDocument()
+    expect(facts.getByTitle('service:checkout')).toHaveTextContent('servicecheckout')
+    expect(facts.getByTitle('feature:guest_checkout')).toBeInTheDocument()
     // Identifiers truncate on one line, with the full value on hover, instead of breaking.
     expect(facts.getByTitle('reqlog_1')).toHaveClass('truncate')
     expect(facts.getByRole('button', { name: 'Copy request log ID' })).toBeInTheDocument()
@@ -498,18 +503,19 @@ describe('RequestLogsPage detail', () => {
     expect(overhead.getByText('3,105')).toBeInTheDocument()
     expect(overhead.getByText(/2\.36% of a 131,072-token context window/)).toBeInTheDocument()
     expect(overhead.getByText('local_tokenizer')).toBeInTheDocument()
+    expect(overhead.getByText('High')).toBeInTheDocument()
 
     const attempts = within(body.getByTestId('request-log-attempts'))
     expect(attempts.getByText('Provider attempts')).toBeInTheDocument()
     expect(attempts.getByText('#1')).toBeInTheDocument()
-    expect(attempts.getByText('success')).toBeInTheDocument()
-    expect(attempts.getByText('terminal')).toBeInTheDocument()
-    expect(attempts.getByText('final response')).toBeInTheDocument()
+    expect(attempts.getByText('Success')).toBeInTheDocument()
+    expect(attempts.getByText('Terminal')).toBeInTheDocument()
+    expect(attempts.getByText('Final response')).toBeInTheDocument()
 
     const payloads = () => body.getByTestId('request-log-payloads')
     expect(payloads()).toHaveTextContent('"prompt": "ping"')
     expect(payloads()).toHaveTextContent('"output": "pong"')
-    expect(within(payloads()).getAllByText('full')).toHaveLength(2)
+    expect(within(payloads()).getAllByText('Full')).toHaveLength(2)
 
     fireEvent.click(body.getByRole('radio', { name: 'Request' }))
     expect(payloads()).toHaveTextContent('"prompt": "ping"')

@@ -22,6 +22,7 @@ use crate::http::{
     },
     api_keys::ApiKeyModelGrantModeView,
     error::AppError,
+    observability::load_cached_admin_view,
     spend::{budget_source_to_view, budget_to_settings_view},
     spend_budget_increases::budget_increase_to_view,
     state::AppState,
@@ -56,7 +57,7 @@ pub struct MyProfileBudgetView {
 }
 
 /// Usage for one UTC day. `day` is an ISO date (`YYYY-MM-DD`).
-#[derive(Debug, Default, Serialize, ToSchema)]
+#[derive(Debug, Default, Clone, Serialize, ToSchema)]
 pub struct MyProfileDayView {
     pub day: String,
     pub request_count: i64,
@@ -91,7 +92,7 @@ pub struct MyProfileApiKeyView {
     pub last_used_at: Option<String>,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct MyProfileModelDayView {
     pub day: String,
     /// Empty on `is_other` rows.
@@ -102,13 +103,22 @@ pub struct MyProfileModelDayView {
     pub total_tokens: i64,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct MyProfileHarnessDayView {
     pub day: String,
     pub harness_key: String,
     pub harness_label: String,
     pub request_count: i64,
     pub total_tokens: i64,
+}
+
+/// Cached 365-day usage history for a signed-in user's profile; personal API keys and active
+/// budget spend are always fetched live so mutations appear immediately.
+#[derive(Debug, Clone)]
+pub struct ProfileUsageHistory {
+    pub days: Vec<MyProfileDayView>,
+    pub model_days: Vec<MyProfileModelDayView>,
+    pub harness_days: Vec<MyProfileHarnessDayView>,
 }
 
 #[utoipa::path(
@@ -130,36 +140,66 @@ pub async fn get_my_profile(
     let user_id = current_user.user_id;
     let now = OffsetDateTime::now_utc();
     let (window_start, window_end) = profile_window_bounds_utc(now);
-    let owner = Some(ApiKeyOwnerKind::User);
 
-    let store = state.store.as_ref();
-    let usage = async {
-        tokio::try_join!(
-            store.list_usage_daily_aggregates(window_start, window_end, owner, Some(user_id)),
-            store.list_usage_model_token_daily_aggregates(
-                window_start,
-                window_end,
-                owner,
-                Some(user_id)
-            ),
-            store.list_user_harness_daily_usage(window_start, window_end, user_id),
-            load_budget(&state, user_id, now),
-        )
-        .map_err(GatewayError::from)
+    let cache_key = format!("{user_id}:{}", window_start.unix_timestamp());
+    let history_state = state.clone();
+    let history_fut = load_cached_admin_view(
+        &state,
+        &state.profile_usage_cache,
+        cache_key,
+        "profile_usage",
+        move || build_profile_usage_history(history_state, user_id, window_start, window_end),
+    );
+    let budget_fut = async {
+        load_budget(&state, user_id, now)
+            .await
+            .map_err(|error| AppError(GatewayError::from(error)))
     };
     let api_keys = AdminApiKeyService::new(state.store.clone());
-    let ((daily, model_daily, harness_daily, budget), keys) =
-        tokio::try_join!(usage, api_keys.list_personal_api_keys(user_id))?;
+    let keys_fut = async {
+        api_keys
+            .list_personal_api_keys(user_id)
+            .await
+            .map_err(AppError)
+    };
+    let (history, budget, keys) = tokio::try_join!(history_fut, budget_fut, keys_fut)?;
 
     Ok(Json(envelope(MyProfileView {
         window_start: format_timestamp(window_start),
         window_end: format_timestamp(window_end),
         budget,
         api_keys: keys.iter().map(profile_api_key_view).collect(),
+        days: history.days,
+        model_days: history.model_days,
+        harness_days: history.harness_days,
+    })))
+}
+
+async fn build_profile_usage_history(
+    state: AppState,
+    user_id: Uuid,
+    window_start: OffsetDateTime,
+    window_end: OffsetDateTime,
+) -> Result<ProfileUsageHistory, AppError> {
+    let owner = Some(ApiKeyOwnerKind::User);
+    let store = state.store.as_ref();
+    let (daily, model_daily, harness_daily) = tokio::try_join!(
+        store.list_usage_daily_aggregates(window_start, window_end, owner, Some(user_id)),
+        store.list_usage_model_token_daily_aggregates(
+            window_start,
+            window_end,
+            owner,
+            Some(user_id)
+        ),
+        store.list_user_harness_daily_usage(window_start, window_end, user_id),
+    )
+    .map_err(|error| AppError(GatewayError::from(error)))?;
+
+    Ok(ProfileUsageHistory {
         days: build_day_views(&daily, &model_daily),
         model_days: model_day_views(&model_daily, window_end),
         harness_days: harness_daily.iter().map(harness_day_view).collect(),
-    })))
+    })
 }
 
 async fn load_budget(

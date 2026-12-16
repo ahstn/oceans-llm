@@ -86,7 +86,8 @@
           "ease-standard": "cubic-bezier(0.2, 0, 0, 1)",
           "ease-emphasized": "cubic-bezier(0.22, 1, 0.36, 1)",
           "ease-exit": "cubic-bezier(0.4, 0, 1, 1)",
-          "animate-page-in": "page-in var(--duration-base) cubic-bezier(0.22, 1, 0.36, 1) both"
+          "animate-page-in": "page-in var(--duration-base) cubic-bezier(0.22, 1, 0.36, 1) both",
+          "animate-progress-sweep": "progress-sweep 1.2s cubic-bezier(0.2, 0, 0, 1) infinite"
         },
         "light": {
           "panel-glow": "radial-gradient(900px 300px at 50% -60px, rgb(1 111 159 / 0.24), transparent)",
@@ -153,6 +154,14 @@
           "from": {
             "opacity": "0",
             "transform": "translateY(4px)"
+          }
+        },
+        "@keyframes progress-sweep": {
+          "from": {
+            "transform": "translateX(-100%)"
+          },
+          "to": {
+            "transform": "translateX(300%)"
           }
         },
         "@layer base": {

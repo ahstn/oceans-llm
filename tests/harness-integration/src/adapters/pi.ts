@@ -116,7 +116,7 @@ export class PiAdapter implements HarnessAdapter {
       extensions.push("--extension", MCP_EXTENSION);
       files.push(
         writeFile(
-          join(workspace, ".mcp.json"),
+          join(agentDir, "mcp-adapter.json"),
           JSON.stringify({
             mcpServers: {
               oceans: {

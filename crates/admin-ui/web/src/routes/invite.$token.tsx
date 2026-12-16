@@ -3,7 +3,7 @@ import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { AuthLayout } from '@/components/layout/auth-layout'
+import { AuthLayout, AuthLayoutPending } from '@/components/layout/auth-layout'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -13,6 +13,7 @@ import type { InvitationStateView } from '@/types/api'
 export const Route = createFileRoute('/invite/$token')({
   loader: ({ params }) => getInviteState({ data: { token: params.token } }),
   component: InvitePage,
+  pendingComponent: AuthLayoutPending,
 })
 
 function InvitePage() {

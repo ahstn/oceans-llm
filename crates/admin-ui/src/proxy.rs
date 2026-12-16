@@ -70,10 +70,9 @@ pub fn mount_admin_ui(router: Router, config: AdminUiConfig) -> Router {
     };
 
     let state = ProxyState::new(&config);
-    // The UI server sends its hashed JS and CSS bundles uncompressed, and the entry chunk alone
-    // is over a megabyte. Only this route compresses: an encoder buffers its output, which
-    // would hold back the streamed SSR pages and server function responses on other paths.
-    // Level 5 keeps per-request CPU low; browsers cache these immutable files for a year.
+    // Built JS and CSS pass through with their negotiated encoding. Keep compression as a
+    // fallback for identity responses, including assets from a Vite development server.
+    // Only asset routes use the encoder so it cannot delay SSR or server-function responses.
     let mut admin_ui_router = Router::new()
         .route(
             &assets_path,

@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { ModelsPage } from '@/routes/models'
+import { ModelsPage } from '@/routes/-models-page'
+import '@/routes/models'
 import type { ModelPageView } from '@/types/api'
 
 type ClientConfigSetup = ModelPageView['items'][number]['client_configurations'][number]['setup']
@@ -127,6 +128,10 @@ vi.mock('@tanstack/react-router', () => {
     createFileRoute: () => (config: typeof routeConfig) => {
       routeConfig.loader = config.loader
       routeConfig.validateSearch = config.validateSearch
+      return routeMock
+    },
+    getRouteApi: (id: string) => {
+      if (id !== '/models') throw new Error(`Unexpected route ${id}`)
       return routeMock
     },
     useLocation: () => currentMockLocation(),
@@ -766,7 +771,9 @@ describe('ModelsPage table content', () => {
     expect(within(dialog).getByRole('heading', { name: 'Benchmarks' })).toBeInTheDocument()
     expect(within(dialog).getByText('Artificial Analysis Intelligence Index')).toBeInTheDocument()
     expect(within(dialog).getByText('39')).toBeInTheDocument()
-    expect(within(dialog).getByText(/Matched from upstream model · Updated/)).toBeInTheDocument()
+    expect(
+      within(dialog).getByText('Matched from upstream model · Updated 24 Sep 2026'),
+    ).toBeInTheDocument()
     expect(
       within(dialog).getByRole('link', { name: 'google/gemini-2.0-flash on OpenRouter' }),
     ).toHaveAttribute('href', 'https://openrouter.ai/google/gemini-2.0-flash')

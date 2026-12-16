@@ -22,6 +22,10 @@ import { cn } from '@/lib/utils'
 
 interface TablePaginationProps {
   total: number
+  /** True when `total` is a lower-bound cap (e.g. `10,000+`) rather than an exact total. */
+  totalCapped?: boolean
+  /** True when at least one more matching row exists beyond the current page. */
+  hasMore?: boolean
   page: number
   pageSize: number
   pageSizes: readonly number[]
@@ -38,6 +42,8 @@ interface TablePaginationProps {
  */
 export function TablePagination({
   total,
+  totalCapped = false,
+  hasMore,
   page,
   pageSize,
   pageSizes,
@@ -46,7 +52,13 @@ export function TablePagination({
   className,
 }: TablePaginationProps) {
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
-  const currentPage = Math.min(Math.max(page, 1), pageCount)
+  const currentPage = totalCapped ? Math.max(page, 1) : Math.min(Math.max(page, 1), pageCount)
+  const canGoNext = totalCapped ? (hasMore ?? true) : currentPage < pageCount
+  const maxClickablePage = totalCapped
+    ? canGoNext
+      ? Math.max(pageCount, currentPage + 1)
+      : currentPage
+    : pageCount
   const first = total === 0 ? 0 : (currentPage - 1) * pageSize + 1
   const last = Math.min(currentPage * pageSize, total)
 
@@ -55,7 +67,7 @@ export function TablePagination({
   function go(nextPage: number) {
     return (event: MouseEvent<HTMLAnchorElement>) => {
       event.preventDefault()
-      if (nextPage !== page && nextPage >= 1 && nextPage <= pageCount) {
+      if (nextPage !== page && nextPage >= 1 && nextPage <= maxClickablePage) {
         onPageChange(nextPage, pageSize)
       }
     }
@@ -73,6 +85,7 @@ export function TablePagination({
     >
       <span className="text-muted-foreground tabular-nums">
         {formatCount(first)}–{formatCount(last)} of {formatCount(total)}
+        {totalCapped ? '+' : ''}
       </span>
       <div className="flex flex-wrap items-center gap-3">
         <Pagination className="mx-0 w-auto">
@@ -86,7 +99,7 @@ export function TablePagination({
                 onClick={go(currentPage - 1)}
               />
             </PaginationItem>
-            {pageSlots(currentPage, pageCount).map((slot) =>
+            {pageSlots(currentPage, pageCount, totalCapped).map((slot) =>
               typeof slot === 'number' ? (
                 <PaginationItem key={slot}>
                   <PaginationLink
@@ -108,9 +121,9 @@ export function TablePagination({
             <PaginationItem>
               <PaginationNext
                 href="#"
-                aria-disabled={currentPage >= pageCount}
-                tabIndex={currentPage >= pageCount ? -1 : undefined}
-                className={cn(currentPage >= pageCount && 'pointer-events-none opacity-50')}
+                aria-disabled={!canGoNext}
+                tabIndex={!canGoNext ? -1 : undefined}
+                className={cn(!canGoNext && 'pointer-events-none opacity-50')}
                 onClick={go(currentPage + 1)}
               />
             </PaginationItem>

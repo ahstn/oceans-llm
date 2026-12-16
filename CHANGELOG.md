@@ -6,6 +6,59 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.6.2](https://github.com/ahstn/oceans-llm/compare/v1.6.1...v1.6.2) - 2026-12-07
+
+### Changed
+- *(deps)* Bump lettre from 0.11.24 to 0.11.25 in the utilities group by @dependabot[bot] in [#765](https://github.com/ahstn/oceans-llm/pull/765)
+- *(deps)* Bump http from 1.5.0 to 1.6.0 in the web-api group by @dependabot[bot] in [#764](https://github.com/ahstn/oceans-llm/pull/764)
+- *(deps)* Bump openapi-sampler from 1.7.10 to 1.7.11 in /docs in the api-client group across 1 directory by @dependabot[bot] in [#762](https://github.com/ahstn/oceans-llm/pull/762)
+- *(deps)* Bump tailwind-merge from 3.7.1 to 3.7.2 in /crates/admin-ui/web in the styling group across 1 directory by @dependabot[bot] in [#761](https://github.com/ahstn/oceans-llm/pull/761)
+- *(deps-dev)* Bump @types/react from 19.3.0 to 19.3.3 in /crates/admin-ui/web in the react group across 1 directory by @dependabot[bot] in [#757](https://github.com/ahstn/oceans-llm/pull/757)
+- *(deps)* Bump @tanstack/react-virtual from 3.14.28 to 3.14.31 in /crates/admin-ui/web in the tanstack group across 1 directory by @dependabot[bot] in [#758](https://github.com/ahstn/oceans-llm/pull/758)
+- *(deps)* Bump the ui-components-and-assets group across 1 directory with 2 updates by @dependabot[bot] in [#759](https://github.com/ahstn/oceans-llm/pull/759)
+- *(admin)* Optimize Postgres admin queries, add SWR cache, and add watermarked observability rollups by @ahstn in [#766](https://github.com/ahstn/oceans-llm/pull/766)
+
+## [1.6.1](https://github.com/ahstn/oceans-llm/compare/v1.6.0...v1.6.1) - 2026-12-01
+
+### Changed
+- *(deps)* Bump curve25519-dalek from 5.0.0 to 5.1.0 by @ahstn in [#751](https://github.com/ahstn/oceans-llm/pull/751)
+- *(deps)* Bump ipnet from 2.12.2 to 2.12.3 by @dependabot[bot] in [#749](https://github.com/ahstn/oceans-llm/pull/749)
+- *(deps)* Bump zip from 9.8.2 to 9.9.0 by @dependabot[bot] in [#748](https://github.com/ahstn/oceans-llm/pull/748)
+- *(deps)* Bump mime from 0.3.17 to 0.3.18 by @dependabot[bot] in [#724](https://github.com/ahstn/oceans-llm/pull/724)
+- *(deps-dev)* Bump the review-agent-tooling group across 1 directory with 5 updates by @dependabot[bot] in [#746](https://github.com/ahstn/oceans-llm/pull/746)
+- *(deps)* Bump the pi group across 1 directory with 5 updates by @dependabot[bot] in [#745](https://github.com/ahstn/oceans-llm/pull/745)
+- *(deps-dev)* Bump vitest from 5.1.0 to 5.1.2 in /crates/admin-ui/web in the testing group across 1 directory by @dependabot[bot] in [#717](https://github.com/ahstn/oceans-llm/pull/717)
+- *(deps-dev)* Bump the code-quality group across 1 directory with 3 updates by @dependabot[bot] in [#728](https://github.com/ahstn/oceans-llm/pull/728)
+- *(deps)* Bump the styling group across 2 directories with 3 updates by @dependabot[bot] in [#744](https://github.com/ahstn/oceans-llm/pull/744)
+- *(deps)* Bump the ui-components-and-assets group across 1 directory with 3 updates by @dependabot[bot] in [#743](https://github.com/ahstn/oceans-llm/pull/743)
+- *(deps)* Bump the tanstack group across 1 directory with 4 updates by @dependabot[bot] in [#729](https://github.com/ahstn/oceans-llm/pull/729)
+- *(deps-dev)* Bump the plugin-tooling group across 1 directory with 6 updates by @dependabot[bot] in [#747](https://github.com/ahstn/oceans-llm/pull/747)
+- *(deps-dev)* Bump the opencode-runtime group across 1 directory with 4 updates by @dependabot[bot] in [#721](https://github.com/ahstn/oceans-llm/pull/721)
+- *(admin-ui)* Show navigation progress, skip repeat loads, open Attribution on 7 days by @ahstn in [#752](https://github.com/ahstn/oceans-llm/pull/752)
+- *(admin-ui)* Split route pages out of the client entry by @ahstn in [#754](https://github.com/ahstn/oceans-llm/pull/754)
+- *(admin-ui)* Warm sidebar route chunks once the page is idle by @ahstn in [#755](https://github.com/ahstn/oceans-llm/pull/755)
+- *(deps)* Bump aws-sdk-s3 from 1.162.0 to 1.163.0 in the aws-sdk group by @dependabot[bot] in [#750](https://github.com/ahstn/oceans-llm/pull/750)
+- *(admin-ui)* Reduce cold-load requests and serve precompressed assets by @ahstn in [#756](https://github.com/ahstn/oceans-llm/pull/756)
+
+## [1.6.0](https://github.com/ahstn/oceans-llm/compare/v1.5.0...v1.6.0) - 2026-11-29
+
+### :rocket: New features
+- *(admin-ui)* Paginate request logs, filter by cost, and search agent sessions by @ahstn in [#725](https://github.com/ahstn/oceans-llm/pull/725)
+
+### :bug: Bug fixes
+- *(admin-ui)* Bring dialogs and sheets in line with DESIGN.md by @ahstn in [#742](https://github.com/ahstn/oceans-llm/pull/742)
+- *(admin-ui)* Bring lagging pages in line with DESIGN.md by @ahstn in [#741](https://github.com/ahstn/oceans-llm/pull/741)
+- *(opencode)* Align the npm release with OpenCode 2.3.0 by @ahstn in [#735](https://github.com/ahstn/oceans-llm/pull/735)
+
+### Changed
+- *(deps)* Bump crc32fast from 1.5.5 to 1.5.6 by @dependabot[bot] in [#734](https://github.com/ahstn/oceans-llm/pull/734)
+- *(deps)* Bump hyper from 1.12.0 to 1.13.0 by @dependabot[bot] in [#733](https://github.com/ahstn/oceans-llm/pull/733)
+- *(deps)* Bump zip from 9.8.1 to 9.8.2 by @dependabot[bot] in [#727](https://github.com/ahstn/oceans-llm/pull/727)
+- *(admin)* Speed up usage, request log and observability pages on large datasets by @ahstn in [#739](https://github.com/ahstn/oceans-llm/pull/739)
+- *(deps)* Bump jdx/mise-action from 5.2.7 to 5.2.10 by @dependabot[bot] in [#738](https://github.com/ahstn/oceans-llm/pull/738)
+- *(deps)* Bump the utilities group across 1 directory with 2 updates by @dependabot[bot] in [#737](https://github.com/ahstn/oceans-llm/pull/737)
+- *(deps)* Bump the aws-sdk group across 1 directory with 3 updates by @dependabot[bot] in [#740](https://github.com/ahstn/oceans-llm/pull/740)
+
 ## [1.5.0](https://github.com/ahstn/oceans-llm/compare/v1.4.0...v1.5.0) - 2026-11-23
 
 ### :rocket: New features

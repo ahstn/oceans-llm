@@ -494,11 +494,16 @@ impl RequestLogRepository for LibsqlStore {
                 .unwrap_or_default();
         }
 
+        let has_more =
+            offset.saturating_add(i64::try_from(items.len()).unwrap_or(i64::MAX)) < total;
+
         Ok(RequestLogPage {
             items,
             page: u32::try_from(page).unwrap_or(u32::MAX),
             page_size: u32::try_from(page_size).unwrap_or(u32::MAX),
             total: u64::try_from(total.max(0)).unwrap_or(u64::MAX),
+            total_capped: false,
+            has_more,
         })
     }
 

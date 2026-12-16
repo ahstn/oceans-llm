@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import authHeroWave from '@/assets/auth-hero-wave.png'
 import oceansLogo from '@/assets/oceans-logo-rounded-square.png'
+import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 
 interface AuthLayoutProps {
@@ -52,6 +53,19 @@ export function AuthLayout({ title, description, children, cardClassName }: Auth
           </div>
         </section>
       </div>
+    </main>
+  )
+}
+
+/**
+ * The pending state for sign-in screens, which render outside the app shell and its progress bar.
+ * They are usually server-rendered; this covers a client navigation to one, such as the redirect
+ * to sign-in when a session ends.
+ */
+export function AuthLayoutPending() {
+  return (
+    <main className="bg-background text-muted-foreground flex min-h-screen items-center justify-center">
+      <Spinner className="size-6" />
     </main>
   )
 }

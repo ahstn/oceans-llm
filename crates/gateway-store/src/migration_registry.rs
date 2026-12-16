@@ -31,7 +31,9 @@ const LAST_STRICT_VERSION: u32 = 81;
 // V83 only replaces indexes.
 // V84 changes usage charges to nanodollars and requires nanos-aware readers.
 // V87 only adds and replaces indexes.
-// V88 only adds an index.
+// V88 adds watermarked observability rollups; older writers mutate raw tables without
+// reconciling persisted watermarks, so rollbacks must not start a V87 writer against V88.
+// V89 only adds an index.
 const READER_COMPATIBILITY: &[(u32, ReaderCompatibility)] = &[
     (82, ReaderCompatibility::RequiresReader(82)),
     (83, ReaderCompatibility::Additive),
@@ -39,7 +41,8 @@ const READER_COMPATIBILITY: &[(u32, ReaderCompatibility)] = &[
     (85, ReaderCompatibility::RequiresReader(85)),
     (86, ReaderCompatibility::RequiresReader(86)),
     (87, ReaderCompatibility::Additive),
-    (88, ReaderCompatibility::Additive),
+    (88, ReaderCompatibility::RequiresReader(88)),
+    (89, ReaderCompatibility::Additive),
 ];
 
 /// libsql migrations that rebuild a table other tables reference, with that
@@ -620,10 +623,17 @@ pub(crate) const MIGRATION_REGISTRY: &[MigrationManifest] = &[
     },
     MigrationManifest {
         version: 88,
+        name: "observability_usage_rollups",
+        checksum: "V88__observability_usage_rollups.sql",
+        libsql_sql: include_str!("../migrations/V88__observability_usage_rollups.sql"),
+        postgres_sql: include_str!("../migrations/postgres/V88__observability_usage_rollups.sql"),
+    },
+    MigrationManifest {
+        version: 89,
         name: "batch_jobs_route_index",
-        checksum: "V88__batch_jobs_route_index.sql",
-        libsql_sql: include_str!("../migrations/V88__batch_jobs_route_index.sql"),
-        postgres_sql: include_str!("../migrations/postgres/V88__batch_jobs_route_index.sql"),
+        checksum: "V89__batch_jobs_route_index.sql",
+        libsql_sql: include_str!("../migrations/V89__batch_jobs_route_index.sql"),
+        postgres_sql: include_str!("../migrations/postgres/V89__batch_jobs_route_index.sql"),
     },
 ];
 
