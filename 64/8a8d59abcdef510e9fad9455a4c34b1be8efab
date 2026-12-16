@@ -1,0 +1,32 @@
+.agents/skills/verify-oceans-admin/features/request-logs.md
+  h_2f452a9c375069 10,35-37,56
+Cargo.lock
+  h_2f452a9c375069 4411,4413
+crates/gateway-store/src/migration_registry.rs
+  h_2f452a9c375069 34-35,43
+crates/gateway-store/src/postgres_store/budgets.rs
+  h_2f452a9c375069 1014
+crates/gateway-store/src/postgres_store/request_logs.rs
+  h_2f452a9c375069 81-100,446
+crates/gateway-store/src/postgres_store/rollups/fold.rs
+  h_2f452a9c375069 36-311
+crates/gateway-store/src/postgres_store/rollups/mod.rs
+  h_2f452a9c375069 32-34,238-241,243,246-277,280-282,284,287-303
+crates/gateway-store/src/tests/observability_rollups.rs
+  h_2f452a9c375069 760-781,783,804-819,836-885
+crates/gateway/src/http/response_cache.rs
+  h_2f452a9c375069 284-293,295-298
+docs/adr/2026-12-07-observability-usage-rollups.md
+  h_2f452a9c375069 1-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "648a8d59abcdef510e9fad9455a4c34b1be8efab",
+  "prompts": {},
+  "humans": {
+    "h_2f452a9c375069": {
+      "author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}

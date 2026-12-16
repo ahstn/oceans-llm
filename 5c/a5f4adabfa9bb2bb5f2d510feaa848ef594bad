@@ -1,0 +1,62 @@
+.github/workflows/opencode-oceans.yml
+  s_817580ef58bbf7::t_17901e2c078eea 67,139
+actions/review-agent/package.json
+  s_817580ef58bbf7::t_17901e2c078eea 33-34
+  s_817580ef58bbf7::t_eac51ae9e6be43 26-28
+.github/workflows/opencode-oceans-published.yml
+  s_817580ef58bbf7::t_17901e2c078eea 35
+.github/workflows/review-agent-self-hosted-smoke.yml
+  s_817580ef58bbf7::t_17901e2c078eea 44
+.github/workflows/review-agent-ci.yml
+  s_817580ef58bbf7::t_17901e2c078eea 36
+actions/review-agent/action.yml
+  s_817580ef58bbf7::t_17901e2c078eea 66
+.github/workflows/helm-ci.yml
+  s_817580ef58bbf7::t_17901e2c078eea 41
+.github/workflows/docs-ci.yml
+  s_817580ef58bbf7::t_17901e2c078eea 38
+.github/workflows/ui-ci.yml
+  s_817580ef58bbf7::t_17901e2c078eea 36
+.github/workflows/repo-lint.yml
+  s_817580ef58bbf7::t_17901e2c078eea 49
+.github/workflows/oceans-review-agent.yml
+  s_817580ef58bbf7::t_17901e2c078eea 85
+.github/workflows/release-product.yml
+  s_817580ef58bbf7::t_17901e2c078eea 74,240
+.github/workflows/cli-ci.yml
+  s_817580ef58bbf7::t_17901e2c078eea 58
+packages/opencode-oceans/package.json
+  s_817580ef58bbf7::t_17901e2c078eea 39,46-47
+.github/workflows/ci.yml
+  s_817580ef58bbf7::t_17901e2c078eea 55
+Cargo.lock
+  s_817580ef58bbf7::t_25630e3afab981 1678,1680,1705,2111,2864,2866,3140,3751,3775,3828,3830,4176,4245,4937
+packages/opencode-oceans/bun.lock
+  s_817580ef58bbf7::t_e40696ee969535 8,15-16,83,85,87,89,91,93,95,97,139,201,203,205,207,209,211,213,215,217,219,221,223,225,227,229,231,233,235,237,251,253,255,257,259,261,263,265,267,269,271,273,275,277,279,281,283,285,287,581,583
+actions/review-agent/bun.lock
+  s_7d361febe49a1e::t_4cb6a60a2c3631 21-22,28-30,186,188,190,192,194,196,198,200,202,204,206,208,210,212,214,216,218,220,222,236,238,240,242,244,246,248,250,252,254,256,258,260,262,264,266,268,270,272,674,702,704
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5ca5f4adabfa9bb2bb5f2d510feaa848ef594bad",
+  "prompts": {},
+  "sessions": {
+    "s_7d361febe49a1e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a270c2-2bc0-7181-9ae7-7632b9440461",
+        "model": "unknown"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    },
+    "s_817580ef58bbf7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a270c1-e5c3-7052-ac56-e2278714704d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}

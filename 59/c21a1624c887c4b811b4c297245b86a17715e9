@@ -1,0 +1,21 @@
+tests/harness-integration/package-lock.json
+  s_817580ef58bbf7::t_171b7608ca6805 3982-3984
+tests/harness-integration/package.json
+  s_817580ef58bbf7::t_08217ab11ee652 23-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "59c21a1624c887c4b811b4c297245b86a17715e9",
+  "prompts": {},
+  "sessions": {
+    "s_817580ef58bbf7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a270c1-e5c3-7052-ac56-e2278714704d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}

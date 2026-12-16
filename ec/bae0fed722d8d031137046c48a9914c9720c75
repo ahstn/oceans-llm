@@ -1,0 +1,59 @@
+packages/opencode-oceans/package.json
+  s_817580ef58bbf7::t_cc97d3db8f742d 45-47
+.github/workflows/opencode-oceans.yml
+  s_817580ef58bbf7::t_cc97d3db8f742d 67,139
+.github/workflows/cli-ci.yml
+  s_817580ef58bbf7::t_cc97d3db8f742d 58
+actions/review-agent/action.yml
+  s_817580ef58bbf7::t_cc97d3db8f742d 66
+.github/workflows/docs-ci.yml
+  s_817580ef58bbf7::t_cc97d3db8f742d 38
+.github/workflows/release-product.yml
+  s_817580ef58bbf7::t_cc97d3db8f742d 74,240
+.github/workflows/repo-lint.yml
+  s_817580ef58bbf7::t_cc97d3db8f742d 49
+.github/workflows/review-agent-ci.yml
+  s_817580ef58bbf7::t_cc97d3db8f742d 36
+crates/admin-ui/web/package.json
+  s_817580ef58bbf7::t_cc97d3db8f742d 23-24,28-31,46,51,54,62,65,72,77
+.github/workflows/helm-ci.yml
+  s_817580ef58bbf7::t_cc97d3db8f742d 41
+.github/workflows/ci.yml
+  s_817580ef58bbf7::t_cc97d3db8f742d 55
+.github/workflows/ui-ci.yml
+  s_817580ef58bbf7::t_cc97d3db8f742d 36
+.github/workflows/opencode-oceans-published.yml
+  s_817580ef58bbf7::t_cc97d3db8f742d 35
+docs/package.json
+  s_817580ef58bbf7::t_cc97d3db8f742d 29
+.github/workflows/oceans-review-agent.yml
+  s_817580ef58bbf7::t_cc97d3db8f742d 85
+.github/workflows/review-agent-self-hosted-smoke.yml
+  s_817580ef58bbf7::t_cc97d3db8f742d 44
+actions/review-agent/package.json
+  s_817580ef58bbf7::t_cc97d3db8f742d 30-31
+Cargo.lock
+  s_817580ef58bbf7::t_c3b9c622d8dfec 303,305,334,336,370,372,396,398,432,434,455,457,478,480,504,506,537,539,590,592,614,616,636,638,649,651,672,674,700,702,711,713,722,734,736,746,748,1677,1679,1704,2110,2416,2418,2468,2470,2485,2864,2866,3140,3751,3775,3828,3830,3892,3894,4176,4245,4371,4373,4391,4393,4400,4402,4934,4937,5708
+actions/review-agent/bun.lock
+  s_817580ef58bbf7::t_f523f2abba20ec 21-22,183,185,187,189,191,193,195,197,199,201,203,205,207,209,211,213,215,217,219,233,235,237,239,241,243,245,247,249,251,253,255,257,259,261,263,265,267,269,699,701
+crates/admin-ui/web/bun.lock
+  s_817580ef58bbf7::t_30153f01d1a7e3 8-9,13-16,31,36,39,47,50,57,62,167,169,341,343,345,347,349,351,353,355,357,359,361,363,365,367,369,371,373,375,377,379,381,383,385,387,389,391,393,395,397,399,401,403,405,407,409,411,413,415,417,419,421,423,425,427,429,431,433,435,437,439,441,443,445,447,449,451,453,463,465,467,469,471,473,475,477,479,481,483,485,487,489,491,493,495,501,705,719,1179-1180,1243,1245,1271,1321,1337,1399,1489,1545-1546,1579-1582,1629,1639-1640,1671-1672
+docs/bun.lock
+  s_817580ef58bbf7::t_6a7fba54275743 20,293,343,345,347,349,351,353,355,357,359,361,363,365,367,369,371-373,459,895-896,1007,1063,1135,1237-1238,1267-1268
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ecbae0fed722d8d031137046c48a9914c9720c75",
+  "prompts": {},
+  "sessions": {
+    "s_817580ef58bbf7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a270c1-e5c3-7052-ac56-e2278714704d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
