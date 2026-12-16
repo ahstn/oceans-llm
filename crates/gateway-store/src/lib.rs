@@ -551,6 +551,52 @@ pub(crate) mod tests {
             .expect("batch after rename");
         assert_eq!(batch.route_id, route.id);
 
+        // Forcing a service tier makes it another route, so it takes a fresh row. The
+        // batch-referenced row keeps its tier, because batches without a pricing snapshot are
+        // priced from it. Reverting the tier returns the route to that row.
+        models[0].routes[0].service_tier = Some(gateway_core::ServiceTier::Flex);
+        seed(models.clone())
+            .await
+            .expect("reseed with a forced tier");
+        let routes = store
+            .list_routes_for_model(model.id)
+            .await
+            .expect("routes after tier change");
+        let enabled = routes
+            .iter()
+            .filter(|row| row.enabled)
+            .map(|row| (row.id, row.priority, row.service_tier))
+            .collect::<Vec<_>>();
+        let flex = crate::seed::route_uuid(
+            "fast",
+            Some("openai-prod"),
+            "openai-prod",
+            "gpt-4o-mini",
+            Some(gateway_core::ServiceTier::Flex),
+            10,
+            0,
+        );
+        assert_eq!(enabled, [(flex, 10, Some(gateway_core::ServiceTier::Flex))]);
+        assert!(
+            routes
+                .iter()
+                .any(|row| row.id == route.id && !row.enabled && row.service_tier.is_none()),
+            "the batch-referenced row keeps its tier, disabled"
+        );
+        models[0].routes[0].service_tier = None;
+        seed(models.clone())
+            .await
+            .expect("reseed with the tier removed");
+        let enabled = store
+            .list_routes_for_model(model.id)
+            .await
+            .expect("routes after tier revert")
+            .into_iter()
+            .filter(|row| row.enabled)
+            .map(|row| (row.id, row.priority))
+            .collect::<Vec<_>>();
+        assert_eq!(enabled, [(route.id, 10)]);
+
         // A priority change moves the route to its keyed id; the legacy row keeps its batch.
         let keyed = crate::seed::route_uuid(
             "fast",

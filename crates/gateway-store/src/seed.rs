@@ -22,12 +22,15 @@ use uuid::Uuid;
 
 use crate::GatewayStore;
 
-/// Batch-referenced route rows of one model that survived the reseed delete, by id and by
-/// `(provider, upstream, priority)` key.
+/// A route row's slot in the `(model, provider, upstream, priority)` unique key, within one model.
+type RouteSlot = (String, String, i64);
+
+/// Batch-referenced route rows of one model that survived the reseed delete, by id and by slot
+/// and forced service tier.
 #[derive(Default)]
 pub(crate) struct RouteSurvivors {
-    by_key: std::collections::HashMap<(String, String, i64), Uuid>,
-    by_id: std::collections::HashMap<Uuid, (String, String, i64)>,
+    by_key: std::collections::HashMap<(RouteSlot, Option<String>), Uuid>,
+    by_id: std::collections::HashMap<Uuid, (RouteSlot, Option<String>)>,
     /// Every survivor with its original key, kept after claims for [`Self::parking_plan`].
     all: Vec<(Uuid, (String, String, i64))>,
 }
@@ -39,11 +42,13 @@ impl RouteSurvivors {
         provider_key: String,
         upstream_model: String,
         priority: i64,
+        service_tier: Option<String>,
     ) {
-        let key = (provider_key, upstream_model, priority);
+        let slot = (provider_key, upstream_model, priority);
+        let key = (slot.clone(), service_tier);
         self.by_key.insert(key.clone(), id);
-        self.by_id.insert(id, key.clone());
-        self.all.push((id, key));
+        self.by_id.insert(id, key);
+        self.all.push((id, slot));
     }
 
     /// Survivor rows to move to an unused priority before upserting, given each configured
@@ -55,10 +60,7 @@ impl RouteSurvivors {
     /// upstream group, or above it, or in an unused gap when the group spans the whole i32
     /// range, so they cannot collide. Claimed rows then get their real priority from
     /// the upsert; unclaimed ones stay parked as disabled history.
-    pub(crate) fn parking_plan(
-        &self,
-        claimed: &[(Uuid, (String, String, i64))],
-    ) -> Vec<(Uuid, i64)> {
+    pub(crate) fn parking_plan(&self, claimed: &[(Uuid, RouteSlot)]) -> Vec<(Uuid, i64)> {
         let target_of = claimed
             .iter()
             .map(|(id, key)| (*id, key))
@@ -104,34 +106,38 @@ impl RouteSurvivors {
             .collect()
     }
 
-    /// The row each configured route should upsert, given each route's own deterministic id and
-    /// target `(provider, upstream, priority)`, in config order. Claims run in two passes so the
-    /// result does not depend on route order: first every route whose own id survived keeps it,
-    /// even when its priority changed; then each remaining route may reuse a survivor with the
-    /// same `(provider, upstream, priority)`, which covers a renamed route. A route whose own id
+    /// The row each configured route should upsert, given each route's own deterministic id,
+    /// target `(provider, upstream, priority)` and forced service tier, in config order. Claims
+    /// run in two passes so the result does not depend on route order: first every route whose
+    /// own id survived keeps it, even when its priority changed; then each remaining route may
+    /// reuse a survivor with the same `(provider, upstream, priority)` and service tier, which
+    /// covers a renamed route. A tier change gives a route a new id, like a new target, so it
+    /// never takes over a row with another tier: the upsert would overwrite that row's tier and
+    /// pricing, which batches without a pricing snapshot are priced from. A route whose own id
     /// already had a row before this seed (`established`) was not renamed, so it keeps its own id
     /// rather than taking another row. Each survivor is claimed once, so two configured routes
     /// never share a row.
     pub(crate) fn claim_all(
         &mut self,
-        routes: &[(Uuid, (String, String, i64))],
+        routes: &[(Uuid, RouteSlot, Option<String>)],
         established: &std::collections::HashSet<Uuid>,
     ) -> Vec<Uuid> {
         let mut claimed = routes
             .iter()
-            .map(|(own_id, _)| {
+            .map(|(own_id, _, _)| {
                 self.by_id.remove(own_id).map(|key| {
                     self.by_key.remove(&key);
                     *own_id
                 })
             })
             .collect::<Vec<_>>();
-        for ((own_id, key), slot) in routes.iter().zip(&mut claimed) {
+        for ((own_id, route_slot, service_tier), slot) in routes.iter().zip(&mut claimed) {
             if slot.is_none() {
                 let reused = if established.contains(own_id) {
                     None
                 } else {
-                    self.by_key.remove(key)
+                    self.by_key
+                        .remove(&(route_slot.clone(), service_tier.clone()))
                 };
                 let id = match reused {
                     Some(id) => {
@@ -1218,20 +1224,43 @@ mod route_survivor_tests {
     fn parks_above_the_group_when_below_would_leave_the_i32_range() {
         let route = Uuid::from_u128(1);
         let mut survivors = RouteSurvivors::default();
-        survivors.insert(route, "openai".to_string(), "gpt".to_string(), 10);
+        survivors.insert(route, "openai".to_string(), "gpt".to_string(), 10, None);
 
         // The route moves to i32::MIN, so it must be parked before its upsert, but nothing fits
         // below the group.
-        let targets = vec![(route, key(i64::from(i32::MIN)))];
+        let targets = vec![(route, key(i64::from(i32::MIN)), None)];
         let claimed = survivors
             .claim_all(&targets, &std::collections::HashSet::new())
             .into_iter()
-            .zip(targets.into_iter().map(|(_, key)| key))
+            .zip(targets.into_iter().map(|(_, key, _)| key))
             .collect::<Vec<_>>();
         let plan = survivors.parking_plan(&claimed);
 
         assert_eq!(plan, vec![(route, 11)]);
         assert!(i32::try_from(plan[0].1).is_ok());
+    }
+
+    #[test]
+    fn a_renamed_route_reuses_a_survivor_only_at_the_same_service_tier() {
+        let survivor = Uuid::from_u128(1);
+        let renamed = Uuid::from_u128(2);
+        let claim = |tier: Option<&str>| {
+            let mut survivors = RouteSurvivors::default();
+            survivors.insert(survivor, "openai".to_string(), "gpt".to_string(), 10, None);
+            let targets = vec![(renamed, key(10), tier.map(str::to_string))];
+            let claimed = survivors
+                .claim_all(&targets, &std::collections::HashSet::new())
+                .into_iter()
+                .zip(targets.into_iter().map(|(_, key, _)| key))
+                .collect::<Vec<_>>();
+            let plan = survivors.parking_plan(&claimed);
+            (claimed[0].0, plan)
+        };
+
+        assert_eq!(claim(None), (survivor, Vec::new()));
+        // A forced tier makes it another route: it takes a fresh row, and the survivor keeps its
+        // tier and pricing but moves off the slot the fresh row needs.
+        assert_eq!(claim(Some("flex")), (renamed, vec![(survivor, 9)]));
     }
 }
 

@@ -381,8 +381,8 @@ impl PostgresStore {
             group_providers.push(provider);
             group_upstreams.push(upstream);
         }
-        let survivor_rows: Vec<(String, String, String, String, i32)> = sqlx::query_as(
-            "SELECT id, model_id, provider_key, upstream_model, priority FROM model_routes WHERE (model_id, provider_key, upstream_model) IN (SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[]))",
+        let survivor_rows: Vec<(String, String, String, String, i32, Option<String>)> = sqlx::query_as(
+            "SELECT id, model_id, provider_key, upstream_model, priority, service_tier FROM model_routes WHERE (model_id, provider_key, upstream_model) IN (SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[]))",
         )
         .bind(&group_model_ids)
         .bind(&group_providers)
@@ -392,12 +392,13 @@ impl PostgresStore {
         .map_err(to_query_error)?;
         let mut survivors_by_model =
             std::collections::HashMap::<String, crate::seed::RouteSurvivors>::new();
-        for (id, model_id, provider_key, upstream_model, priority) in survivor_rows {
+        for (id, model_id, provider_key, upstream_model, priority, service_tier) in survivor_rows {
             survivors_by_model.entry(model_id).or_default().insert(
                 parse_uuid(&id)?,
                 provider_key,
                 upstream_model,
                 i64::from(priority),
+                service_tier,
             );
         }
 
@@ -431,13 +432,14 @@ impl PostgresStore {
                             route.upstream_model.clone(),
                             i64::from(route.priority),
                         ),
+                        route.service_tier.map(|tier| tier.as_str().to_string()),
                     )
                 })
                 .collect::<Vec<_>>();
             let claimed = survivors
                 .claim_all(&targets, &existing_route_ids)
                 .into_iter()
-                .zip(targets.into_iter().map(|(_, key)| key))
+                .zip(targets.into_iter().map(|(_, key, _)| key))
                 .collect::<Vec<_>>();
             for (route_id, parked) in survivors.parking_plan(&claimed) {
                 let parked = i32::try_from(parked).map_err(|_| {

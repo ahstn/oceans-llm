@@ -414,7 +414,7 @@ impl LibsqlStore {
                 .connection
                 .query(
                     &format!(
-                        "SELECT id, model_id, provider_key, upstream_model, priority FROM model_routes WHERE (model_id, provider_key, upstream_model) IN (VALUES {rows})"
+                        "SELECT id, model_id, provider_key, upstream_model, priority, service_tier FROM model_routes WHERE (model_id, provider_key, upstream_model) IN (VALUES {rows})"
                     ),
                     libsql::params::Params::Positional(chunk.concat()),
                 )
@@ -426,11 +426,13 @@ impl LibsqlStore {
                 let provider_key: String = row.get(2).map_err(to_query_error)?;
                 let upstream_model: String = row.get(3).map_err(to_query_error)?;
                 let priority: i64 = row.get(4).map_err(to_query_error)?;
+                let service_tier: Option<String> = row.get(5).map_err(to_query_error)?;
                 survivors_by_model.entry(model_id).or_default().insert(
                     parse_uuid(&id)?,
                     provider_key,
                     upstream_model,
                     priority,
+                    service_tier,
                 );
             }
         }
@@ -465,13 +467,14 @@ impl LibsqlStore {
                             route.upstream_model.clone(),
                             i64::from(route.priority),
                         ),
+                        route.service_tier.map(|tier| tier.as_str().to_string()),
                     )
                 })
                 .collect::<Vec<_>>();
             let claimed = survivors
                 .claim_all(&targets, &existing_route_ids)
                 .into_iter()
-                .zip(targets.into_iter().map(|(_, key)| key))
+                .zip(targets.into_iter().map(|(_, key, _)| key))
                 .collect::<Vec<_>>();
             for (route_id, parked) in survivors.parking_plan(&claimed) {
                 let parked = i32::try_from(parked).map_err(|_| {
