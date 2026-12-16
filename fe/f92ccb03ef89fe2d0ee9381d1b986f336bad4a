@@ -1,0 +1,27 @@
+crates/gateway-store/src/seed.rs
+  s_dd118f467446e0::t_95e693e2a7c319 1233-1240,1262-1269,1292-1299
+  s_dd118f467446e0::t_2391d6ab1ea516 28-29,46,50-52,117-122,1285-1291,1300-1309
+  s_dd118f467446e0::t_bc66950099ba0c 1310
+crates/gateway-store/src/postgres_store/seed.rs
+  s_dd118f467446e0::t_2391d6ab1ea516 273-274,323-335,404,406,411
+crates/gateway-store/src/lib.rs
+  s_dd118f467446e0::t_d746b68dc9294a 586-611
+crates/gateway-store/src/libsql_store/seed.rs
+  s_dd118f467446e0::t_2391d6ab1ea516 283-284,335-340,345-348,438,440,445
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fef92ccb03ef89fe2d0ee9381d1b986f336bad4a",
+  "prompts": {},
+  "sessions": {
+    "s_dd118f467446e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21c0d3cf-b22c-4ceb-ad0e-bc8cc68b4a60",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adam Houston <phazyy9@gmail.com>"
+    }
+  }
+}
