@@ -20,7 +20,7 @@
     "pi-intercom": "0.19.0",
     "pi-subagents": "0.90.0",
     "pi-web-access": "0.48.0",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typebox": "1.4.9"
   },
   "overrides": {
@@ -29,9 +29,9 @@
   "devDependencies": {
     "@types/node": "26.6.12",
     "bun-types": "1.4.5",
-    "typescript": "7.0.2",
-    "oxlint": "1.97.0",
-    "oxfmt": "0.82.0",
-    "oxlint-tsgolint": "7.0.2009"
+    "typescript": "7.1.2",
+    "oxlint": "1.98.0",
+    "oxfmt": "0.83.0",
+    "oxlint-tsgolint": "7.1.2000"
   }
 }
