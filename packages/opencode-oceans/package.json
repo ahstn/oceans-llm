@@ -36,17 +36,17 @@
     "pack": "bun pm pack --destination dist"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.76.2",
+    "@effect/tsgo": "0.79.0",
     "@opencode/cli": "2.5.1",
     "@opencode/client": "2.5.1",
     "@opencode/plugin": "2.5.1",
     "@types/node": "26.6.12",
-    "bun-types": "1.4.5",
+    "bun-types": "1.5.0",
     "effect": "4.1.0",
-    "oxfmt": "0.82.0",
-    "oxlint": "1.97.0",
-    "oxlint-tsgolint": "7.0.2009",
-    "typescript": "7.0.2"
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "typescript": "7.1.2"
   },
   "peerDependencies": {
     "@opencode/plugin": "2.5.1",
